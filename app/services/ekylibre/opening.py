@@ -14,8 +14,9 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from app.services.ekylibre.data import EkyData
+from app.services.ekylibre.data import EkyData, cents, day
 
+ROUNDING_TOLERANCE = 100   # centimes : écart d'arrondi des à-nouveaux absorbé, au-delà contrôle bloquant
 INDIVIDUAL_FORMS = {"EI", "EIRL", "ME", "AE", "EXPLOITANT", "INDIVIDUAL"}
 RESULT_LABELS = {"108": "Compte de l'exploitant", "110": "Report à nouveau - solde créditeur",
                  "119": "Report à nouveau - solde débiteur", "12": "Résultat de l'exercice",
@@ -53,7 +54,19 @@ def needed(data: EkyData, profile) -> bool:
 def compute(data: EkyData) -> Opening:
     before = data.balances_before(data.start)
     opening = Opening(balances=Counter({n: v for n, v in before.items() if _balance_sheet(n) and v}))
+    for entry in data.excluded_entries():
+        amount = sum(cents(i["real_debit"]) for i in data.items_by_entry[entry["id"]])
+        total = f"{amount / 100:,.2f}".replace(",", " ").replace(".", ",")
+        opening.notes.append(f"Écriture {entry['number']} du {day(entry['printed_on']):%d/%m/%Y} "
+                             f"({(entry.get('name') or '—').strip()}, {total} € au débit) écartée du calcul, à la demande.")
     result = sum(v for n, v in before.items() if not _balance_sheet(n))
+    # Lignes d'Ekylibre à plus de deux décimales : arrondies au centime, une écriture peut ne plus être équilibrée.
+    # Le petit écart cumulé va aux résultats antérieurs ; au-delà de la tolérance, le contrôle reste bloquant.
+    residue = sum(before.values())
+    if residue and abs(residue) <= ROUNDING_TOLERANCE:
+        result -= residue
+        opening.notes.append(f"Écart d'arrondi de {residue / 100:.2f} € (montants d'Ekylibre à plus de deux décimales) "
+                             "porté aux résultats antérieurs.")
     company = data.own_company() or {}
     legal = (company.get("legal_position_code") or "").strip().upper()
     opening.legal_form = legal

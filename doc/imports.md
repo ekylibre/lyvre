@@ -234,7 +234,21 @@ Le profil est détecté (SCI, exploitation agricole…) :
 - pour une exploitation : activités, campagnes, surfaces et dernier inventaire, avec le contrôle des comptes de stock
   et leur reclassement.
 
-Le même moteur sert au script (`scripts/import_ekylibre_sci.py`, `app/services/ekylibre/`).
+Le même moteur sert aux scripts (`scripts/restore_ekylibre.py`, `scripts/import_ekylibre_sci.py`,
+`app/services/ekylibre/`).
+
+À-nouveaux calculés, deux cas de sauvegardes réelles :
+
+- **écart d'arrondi** : des lignes d'Ekylibre à plus de deux décimales, arrondies au centime, peuvent déséquilibrer
+  une écriture ancienne. Un écart cumulé de 1,00 € au plus va aux résultats antérieurs (report à nouveau), signalé
+  au rapport ; au-delà, le contrôle reste bloquant ;
+- **écriture antérieure aberrante** (un inventaire saisi avec une quantité ou un prix faux, par exemple) : le script
+  l'écarte du calcul avec `--exclude-entry NUMERO` (répétable), noté au rapport. Seules les écritures antérieures à
+  la période reprise peuvent être écartées.
+
+```bash
+.venv/bin/python scripts/restore_ekylibre.py ARCHIVE.zip --exclude-entry CLOT000001 --dry-run --report rapport.md
+```
 
 ## Reprise de la SCI Chênes Verts depuis Ekylibre (ponctuel, avant la mise en production)
 

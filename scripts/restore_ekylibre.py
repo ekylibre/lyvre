@@ -13,7 +13,7 @@ Analyse à blanc (rien n'est écrit) :
 Import (base neuve, tout-ou-rien, méta-base explicite) :
   .venv/bin/python scripts/restore_ekylibre.py ARCHIVE.zip --meta-url sqlite:////chemin/meta.db \\
       --slug SLUG --label "Nom" [--chart agri] [--from-year 2024 | --all-history] [--until AAAA-MM-JJ] \\
-      [--replace] [--report rapport.md]
+      [--exclude-entry NUMERO ...] [--replace] [--report rapport.md]
 
 Aucun accès réseau ; les jetons bancaires d'Ekylibre (Nordigen) ne sont pas repris. Seuls les administrateurs
 voient l'instance créée.
@@ -38,6 +38,9 @@ def main(argv=None) -> int:
     period.add_argument("--from-year", type=int, help="premier exercice repris (année de début)")
     period.add_argument("--all-history", action="store_true", help="tous les exercices d'Ekylibre")
     parser.add_argument("--until", help="date limite incluse (AAAA-MM-JJ) ; défaut : fin du dernier exercice")
+    parser.add_argument("--exclude-entry", action="append", default=[], metavar="NUMERO",
+                        help="écriture antérieure (numéro Ekylibre) écartée des à-nouveaux calculés, ex. un inventaire "
+                             "aberrant ; répétable")
     parser.add_argument("--dry-run", action="store_true", help="analyse à blanc : rapport seulement")
     parser.add_argument("--meta-url", help="méta-base visée (sqlite:////chemin/meta.db), obligatoire pour l'import")
     parser.add_argument("--slug", help="identifiant de l'instance créée (obligatoire pour l'import)")
@@ -56,7 +59,8 @@ def main(argv=None) -> int:
             if year is None:
                 raise SystemExit(f"--from-year {args.from_year} : aucun exercice d'Ekylibre ne commence cette année-là.")
             start = day(year["started_on"])
-        return profile.standard(data, chart=args.chart, start=start, until=until, all_history=args.all_history)
+        return profile.standard(data, chart=args.chart, start=start, until=until, all_history=args.all_history,
+                                excluded_entries=tuple(args.exclude_entry))
 
     if args.dry_run:
         text, code = restore.dry_run(args.source, make_profile)

@@ -268,6 +268,60 @@ def test_opening_check_and_cumulative_control(farm):
     assert importer.compare_balances.__doc__ and "RE-C6" in importer.compare_balances.__doc__
 
 
+def _add_prior_entry(data, entry_id, number, printed_on, items):
+    """Écriture antérieure ajoutée au mini-dump : `items` = (compte, débit, crédit) au format d'Ekylibre."""
+    data.rows["journal_entries"].append({"id": entry_id, "journal_id": "2", "financial_year_id": "1", "number": number,
+                                         "state": "closed", "printed_on": printed_on, "name": number})
+    for position, (account, debit, credit) in enumerate(items, 1):
+        data.rows["journal_entry_items"].append({"id": f"{entry_id}{position}", "entry_id": entry_id, "account_id": account,
+                                                 "name": number, "real_debit": debit, "real_credit": credit,
+                                                 "position": str(position)})
+    data._index()
+
+
+def test_opening_absorbs_a_rounding_residue(farm):
+    """Montants à plus de deux décimales : l'écriture arrondie au centime n'est plus équilibrée ; l'écart va aux
+    résultats antérieurs, signalé, et le contrôle bloquant passe."""
+    data = _data(farm)
+    _add_prior_entry(data, "90", "ACHA0", "2024-05-01", [("6", "10.0050", "0.0000"), ("7", "0.0050", "0.0000"),
+                                                          ("2", "0.0000", "10.0100")])
+    std = profile.standard(data)
+    data.set_period(std.start, std.until)
+    from app.services.ekylibre import opening
+    computed = opening.compute(data)
+    assert computed.total == 0
+    assert any("Écart d'arrondi de 0.01 €" in n for n in computed.notes)
+    results = {c.key: c for c in checks.run(data, std, report.plan(data, Chart.from_file(chart_file("agri")), std)["entities"])}
+    assert results["opening_computed"].ok
+
+
+def test_opening_beyond_the_rounding_tolerance_stays_blocking(farm):
+    data = _data(farm)
+    _add_prior_entry(data, "90", "ACHA0", "2024-05-01", [("6", "12.00", "0.00"), ("2", "0.00", "10.00")])
+    std = profile.standard(data)
+    data.set_period(std.start, std.until)
+    from app.services.ekylibre import opening
+    assert opening.compute(data).total == 200
+
+
+def test_aberrant_prior_entry_can_be_excluded_from_the_opening(farm):
+    """Inventaire aberrant d'un exercice ancien : écarté à la demande, signalé ; refusé s'il est dans la période."""
+    data = _data(farm)
+    _add_prior_entry(data, "91", "CLOT1", "2024-12-31", [("8", "165500000992617.6454", "0.0000"),
+                                                          ("9", "0.0000", "165500000992617.6454")])
+    std = profile.standard(data, excluded_entries=("CLOT1",))
+    assert "CLOT1" in " ".join(std.describe())
+    data.set_period(std.start, std.until)
+    data.exclude_entries(std.excluded_entries)
+    mapping = report.plan(data, Chart.from_file(chart_file("agri")), std)
+    assert mapping["opening"].balances == {"51200000": 130000, "10100000": -100000}
+    assert any("CLOT1 du 31/12/2024" in n for n in mapping["opening"].notes)
+    with pytest.raises(ValueError, match="dans la période"):
+        data.exclude_entries(("ACHA1",))
+    with pytest.raises(ValueError, match="introuvable"):
+        data.exclude_entries(("NOPE",))
+
+
 def test_period_documents_loan_and_foreign_vat(app, tmp_path, monkeypatch):
     """Lot RE3 : pièces de la période (Q8), emprunt et TVA étrangère (D-R3) au rapport."""
     from app.extensions import db

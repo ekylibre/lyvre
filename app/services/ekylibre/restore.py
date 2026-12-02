@@ -175,6 +175,8 @@ def analyse(source_path: Path, make_profile, chart_obj=None):
         data = EkyData.load(source, WIDE_START, WIDE_UNTIL)
     profile = make_profile(data)
     data.set_period(profile.start, profile.until)
+    if profile.excluded_entries:
+        data.exclude_entries(profile.excluded_entries)
     chart = chart_obj or Chart.from_file(chart_file(profile.chart))
     mapping = report.plan(data, chart, profile)
     results = checks.run(data, profile, mapping["entities"])
