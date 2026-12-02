@@ -1,6 +1,6 @@
 # Conception — Commandes et livraisons clients (commandes, bons de livraison, facturation de 1 à n livraisons)
 
-> Statut : **lot L1 réalisé** (02/12/2026) ; lots L2 à L5 à faire. Besoins : `claudedocs/besoins_livraisons.md` (décisions D1–D14).
+> Statut : **lots L1 à L5 réalisés** (03/12/2026). Besoins : `claudedocs/besoins_livraisons.md` (décisions D1–D14).
 > Étape suivante : `/sc:implement`, lot par lot (§ 10).
 
 ## 1. Choix structurants

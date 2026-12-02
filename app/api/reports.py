@@ -173,6 +173,14 @@ def report_compte_resultat():
     return jsonify(items=rows, meta={**_meta(years, fy, prev), "export_urls": exports})
 
 
+def _stale_deliveries():
+    from flask import g
+
+    from app.services import delivery_invoicing
+    inst = getattr(g, "current_instance", None)
+    return delivery_invoicing.stale_summary() if inst is not None and inst.has_deliveries else None
+
+
 @bp.route("/dashboard")
 def dashboard():
     """Indicateurs et séries de l'exercice demandé (le plus récent par défaut)."""
@@ -190,5 +198,7 @@ def dashboard():
         drafts=validation.draft_counts(),
         # Saisies par clé d'API à vérifier (lot AK3).
         agent=agent_review.counts(),
+        # Lot L4 : bons livrés non facturés depuis plus de 30 jours (module Livraisons).
+        deliveries=_stale_deliveries(),
         meta=_meta(years, fy),
     )

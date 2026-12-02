@@ -56,7 +56,7 @@ def remove_member(instance, user_id):
 @bp.route("/access/members")
 @instance_admin_required
 def access_members():
-    return members_response(g.current_instance, meta={"roles": instance_access.role_options()})
+    return members_response(g.current_instance, meta={"roles": instance_access.role_options(g.current_instance)})
 
 
 @bp.route("/access/members", methods=["POST"])

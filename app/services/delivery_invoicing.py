@@ -4,8 +4,8 @@
 récapitulative, CGI art. 289-I-2) → une facture brouillon ordinaire (`Sale kind = invoice`), relue
 puis émise comme les autres (numéro `F-`, écriture VE, Qonto, PDP : inchangés).
 
-- Prix d'une ligne : celui du bon, sinon celui du catalogue (lot L2 : celui de la ligne de commande
-  avant le catalogue) ; absent → ligne à 0, signalée, et l'émission est bloquée (`issue_problems`).
+- Prix d'une ligne : celui du bon, sinon celui de la ligne de commande (lot L2), sinon celui du
+  catalogue ; absent → ligne à 0, signalée, et l'émission est bloquée (`issue_problems`).
 - Regroupement (D7) : `lines` (une ligne de facture par ligne de bon), `grouped` (par produit, libellé,
   unité, prix), `auto` (regroupé au-delà de 3 bons).
 - Le lien est posé dès le brouillon (`delivery_notes.invoice_id`, C4) : supprimer le brouillon libère
@@ -28,6 +28,8 @@ AUTO_GROUP_ABOVE = 3
 def resolve_price(line: DeliveryNoteLine) -> int | None:
     if line.unit_price_cents is not None:
         return line.unit_price_cents
+    if line.order_line is not None and line.order_line.unit_price_cents:  # lot L2 : prix de la commande
+        return line.order_line.unit_price_cents
     if line.product is not None and line.product.sale_price_cents is not None:
         return line.product.sale_price_cents
     return None
@@ -172,6 +174,9 @@ def build(notes: list[DeliveryNote], group: str = "auto") -> tuple[Sale, list[st
                 operation_type="goods" if natures == {"goods"} else "services" if natures == {"services"} else "both",
                 service_start=first if first != last else None, service_end=last if first != last else None,
                 purchase_order=", ".join(references)[:100] or None)
+    orders = {n.order_id for n in notes}
+    if len(orders) == 1 and None not in orders:
+        sale.order_id = orders.pop()  # lot L2 : commande d'origine (information)
     sale.vat_mode = vat_mode_for(today)
     sale.vat_regime = getattr(entity, "vat_regime", None) or "fr"
     addresses = {json.dumps(n.address, sort_keys=True) for n in notes}

@@ -6,8 +6,10 @@ import type { VatRegime } from "../entities/types";
 export const SALES_KEY = ["sales"];
 export const BILLING_KEY = ["billing-settings"];
 
-export type SaleKind = "invoice" | "credit_note" | "quote";
-export type SaleStatus = "draft" | "issued" | "partially_paid" | "paid" | "canceled" | "accepted" | "refused" | "expired" | "invoiced";
+export type SaleKind = "invoice" | "credit_note" | "quote" | "order";
+export type SaleStatus = "draft" | "issued" | "partially_paid" | "paid" | "canceled" | "accepted" | "refused" | "expired" | "invoiced"
+  /** Lot L2 : devis commandé ; commande client (état calculé). */
+  | "ordered" | "confirmed" | "partially_delivered" | "delivered" | "closed";
 
 export interface SaleRow {
   id: number; kind: SaleKind; kind_label: string; status: SaleStatus; status_label: string; number: string | null;
@@ -56,7 +58,10 @@ export interface SaleLineRow {
 export interface SaleDetail extends Omit<SaleRow, "client"> {
   client: { id: number; name: string; address_line1: string | null; address_line2: string | null; postal_code: string | null;
     city: string | null; country: string | null; siren: string | null; vat_number: string | null; email: string | null };
-  service_start: string | null; service_end: string | null; operation_type: string; purchase_order: string; terms: string;
+  service_start: string | null; service_end: string | null; operation_type: string;
+  /** Lot L2 : commande client — livraison souhaitée ; facture → commande d'origine ; devis → commandes. */
+  requested_date?: string | null; order?: { id: number; number: string | null } | null;
+  orders?: { id: number; number: string | null; status: string }[]; purchase_order: string; terms: string;
   header: string; footer: string; vat_mode: "none" | "receipts" | "debits" | null; credit_reason: string | null;
   /** Lot T2 : régime TVA de la pièce et mentions d'une vente sans TVA française (autoliquidation, export…). */
   vat_regime: VatRegime; vat_exemptions: string[];
@@ -97,9 +102,10 @@ export interface SaleFormOptions {
 export const STATUS_TONES: Record<SaleStatus, Tone> = {
   draft: "todo", issued: "info", partially_paid: "info", paid: "ok", canceled: "neutral",
   accepted: "ok", refused: "neutral", expired: "gap", invoiced: "ok",
+  ordered: "ok", confirmed: "info", partially_delivered: "gap", delivered: "ok", closed: "neutral",
 };
 
-export const KIND_TITLES: Record<SaleKind, string> = { invoice: "Facture", credit_note: "Avoir", quote: "Devis" };
+export const KIND_TITLES: Record<SaleKind, string> = { invoice: "Facture", credit_note: "Avoir", quote: "Devis", order: "Commande" };
 
 export const VAT_MODE_LABELS: Record<string, string> = {
   none: "Non assujetti : TVA non applicable (art. 293 B du CGI)",
@@ -149,7 +155,9 @@ export function fromProduct(row: SaleLineRow, product: SaleProductOption | undef
 // ------------------------------------------------------------------ lot S5
 
 export interface Recurrence {
-  id: number; label: string; frequency: "monthly" | "quarterly" | "yearly"; frequency_label: string; due_day: number;
+  id: number; label: string; frequency: "monthly" | "quarterly" | "yearly" | "weekly" | "biweekly"; frequency_label: string; due_day: number;
+  /** Lot L3 : commande permanente (`order`) ou facture récurrente ; jour de livraison 0 (lundi) à 6. */
+  target_kind?: "invoice" | "order"; weekday?: number | null; weekday_label?: string | null;
   start_date: string; end_date: string | null; in_advance: boolean; next_date: string; qonto_emit: boolean; active: boolean;
   client: { id: number; name: string }; total_cents: number; lease: { id: number; unit_label: string } | null; invoices: number;
   // détail

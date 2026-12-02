@@ -134,6 +134,7 @@ class Header:
     header: str | None
     footer: str | None
     vat_regime: str | None = None
+    requested_date: date | None = None       # commande client (lot L2) : livraison souhaitée
 
 
 def _client(data) -> Entity:
@@ -178,7 +179,8 @@ def parse_header(data: dict) -> Header:
     return Header(entity=_client(data), issue_date=issue, due_date=due, validity_date=validity,
                   service_start=start, service_end=end,
                   operation_type=operation, purchase_order=text("purchase_order", 100), terms=text("terms"),
-                  header=text("header"), footer=text("footer"), vat_regime=_regime(data))
+                  header=text("header"), footer=text("footer"), vat_regime=_regime(data),
+                  requested_date=parse_date(data.get("requested_date"), "Livraison souhaitée", "requested_date"))
 
 
 def _regime(data: dict) -> str | None:
@@ -254,6 +256,9 @@ def _apply(sale: Sale, header: Header, lines: list[SaleLine], settings) -> None:
     if sale.kind == "quote":
         sale.due_date = None
         sale.validity_date = header.validity_date or header.issue_date + timedelta(days=QUOTE_VALIDITY_DAYS)
+    if sale.kind == "order":  # lot L2 : ni échéance ni validité, une date de livraison souhaitée
+        sale.due_date, sale.validity_date = None, None
+        sale.requested_date = header.requested_date
     sale.service_start, sale.service_end = header.service_start, header.service_end
     sale.operation_type, sale.purchase_order = header.operation_type, header.purchase_order
     sale.terms, sale.header, sale.footer = header.terms, header.header, header.footer

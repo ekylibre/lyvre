@@ -210,8 +210,8 @@ def quote_status(quote: Sale) -> str:
 
 def set_quote_status(quote: Sale, status: str) -> Sale:
     """Accepté ou refusé (ou retour à « envoyé ») pour un devis émis non facturé."""
-    if quote.kind != "quote" or quote.status in ("draft", "invoiced"):
-        raise SaleError("Seul un devis émis et non facturé change de statut.", status=409)
+    if quote.kind != "quote" or quote.status in ("draft", "invoiced", "ordered"):
+        raise SaleError("Seul un devis émis, ni facturé ni commandé, change de statut.", status=409)
     if status not in ("issued", "accepted", "refused"):
         raise SaleError("Statut de devis inconnu.", "status")
     quote.status = status

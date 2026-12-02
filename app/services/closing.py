@@ -159,6 +159,11 @@ def checks(fy) -> list[Check]:
         found.append(Check("purchases_unpaid", f"{len(unpaid)} facture(s) d'achat non réglée(s) à la clôture : dette "
                            "fournisseur au bilan", len(unpaid), "info", "/purchases/?unpaid=1"))
 
+    from app.services import delivery_closing    # lot L4 : livraisons non facturées (factures à établir)
+
+    for key, label, count, severity in delivery_closing.checks(fy):
+        found.append(Check(key, label, count, severity, f"/fiscal-years/{fy.id}/closing"))
+
     from app.tenant import current_chart
     agri = current_chart() == "agri"
     if agri:
@@ -306,6 +311,30 @@ def add_inventory(fy, kind, account_code, amount_cents, label, counterpart_code=
         source=SOURCE_INVENTORY, source_ref=source_ref, commit=False)
     entry.inventory_kind = kind
     log(fy, "inventory", "add", user_id, entry=entry.reference, kind=kind, amount_cents=amount_cents)
+    db.session.commit()
+    return entry
+
+
+def add_inventory_lines(fy, kind, lines, label, user_id=None, source_ref=None):
+    """Écriture d'inventaire à plusieurs lignes (lot L4, factures à établir : 4181 / 70x / 44587), datée du dernier
+    jour de l'exercice et extournée à l'ouverture de N+1 comme les autres. `lines` : [{account_code, label?,
+    debit_cents, credit_cents}], équilibrées."""
+    if fy.status != FY_OPEN:
+        raise ClosingError("Exercice clôturé : rouvrez-le pour ajouter une écriture d'inventaire.")
+    spec = INVENTORY_KINDS.get(kind)
+    if spec is None or not _kind_applies(spec):
+        raise ClosingError("Type d'écriture d'inventaire inconnu.", 422)
+    rows = [l for l in lines if l.get("debit_cents") or l.get("credit_cents")]
+    if not rows or sum(l.get("debit_cents", 0) for l in rows) != sum(l.get("credit_cents", 0) for l in rows):
+        raise ClosingError("Écriture d'inventaire déséquilibrée.", 422)
+    text = (label or "").strip()[:300] or spec["label"]
+    entry = post_entry(fy.id, _journal().id, fy.end_date, f"{spec['label']} — {text}", [
+        {"account_id": _account(l["account_code"]).id, "label": (l.get("label") or text)[:300],
+         "debit_cents": l.get("debit_cents", 0), "credit_cents": l.get("credit_cents", 0)} for l in rows],
+        source=SOURCE_INVENTORY, source_ref=source_ref, commit=False)
+    entry.inventory_kind = kind
+    log(fy, "inventory", "add", user_id, entry=entry.reference, kind=kind,
+        amount_cents=sum(l.get("debit_cents", 0) for l in rows))
     db.session.commit()
     return entry
 

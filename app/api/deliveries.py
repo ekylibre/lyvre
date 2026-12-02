@@ -42,7 +42,8 @@ def _errors():
         db.session.rollback()
         if exc.status == 422:
             raise invalid(exc.message, exc.field) from None
-        raise ApiError("conflict" if exc.status == 409 else "not_found", exc.message, status=exc.status) from None
+        code = {409: "conflict", 502: "send_failed"}.get(exc.status, "not_found")
+        raise ApiError(code, exc.message, status=exc.status) from None
 
 
 def _iso(value):
@@ -68,7 +69,8 @@ def note_row(n: DeliveryNote) -> dict:
             "delivered_on": _iso(n.delivered_on), "client": {"id": n.entity_id, "name": n.entity.name},
             "lines_count": len(n.lines), "estimated_cents": delivery_invoicing.estimated_cents(n),
             "missing_prices": delivery_invoicing.missing_prices(n), "customer_reference": n.customer_reference or "",
-            "invoice": _invoice_ref(n), "source": n.source}
+            "invoice": _invoice_ref(n), "source": n.source,
+            "order": {"id": n.order_id, "number": n.order.number} if n.order is not None else None}
 
 
 def note_detail(n: DeliveryNote) -> dict:
@@ -76,11 +78,15 @@ def note_detail(n: DeliveryNote) -> dict:
             "note": n.note or "", "show_prices": n.show_prices, "address": n.address,
             "canceled_reason": n.canceled_reason, "copied_from_id": n.copied_from_id,
             "lines": [{"id": l.id, "product_id": str(l.product_id or ""), "label": l.label,
+                       "order_line_id": str(l.order_line_id or ""),
                        "description": l.description or "", "quantity": _qty(l.quantity_milli), "unit": l.unit or "",
                        "unit_price": _money(l.unit_price_cents),
                        "catalog_price": _money(l.product.sale_price_cents) if l.product is not None else ""}
                       for l in n.lines],
             "deliver_problems": delivery_notes.deliver_problems(n) if n.status == "draft" else [],
+            "recipients": delivery_notes.recipients_of(n),
+            "emails": [{"sent_at": _iso(e.sent_at), "recipients": e.recipients, "status": e.status, "error": e.error}
+                       for e in n.emails],
             "pdf_url": f"/api/v1/delivery-notes/{n.id}/pdf"}
 
 
@@ -218,6 +224,23 @@ def delivery_notes_pdf(note_id):
                      download_name=delivery_notes.filename(note))
 
 
+@bp.route("/delivery-notes/<int:note_id>/send", methods=["POST"])
+def delivery_notes_send(note_id):
+    """`{to, cc?, subject?, body?}` : PDF du bon par email (lot L4, SMTP de l'intégration)."""
+    from app.services import sale_issue
+    from . import require_integration
+    note = get_or_404(DeliveryNote, note_id, "Bon introuvable.")
+    _require_module()
+    require_integration("smtp")
+    data = json_body()
+    with _errors():
+        to = sale_issue.validate_emails(data.get("to"), "to")
+        cc = sale_issue.validate_emails(data.get("cc"), "cc")
+        delivery_notes.send(note, to=to or None, cc=cc, subject=(data.get("subject") or "").strip() or None,
+                            body=(data.get("body") or "").strip() or None)
+    return jsonify(item=note_detail(note), notices=[notice(f"Bon {note.number} envoyé.")])
+
+
 # ------------------------------------------------------------------ à facturer, facturation
 
 @bp.route("/delivery-notes/to-invoice")
@@ -268,3 +291,35 @@ def sales_release_note(sale_id):
     with _errors():
         delivery_invoicing.release(sale, note)
     return jsonify(notices=[notice(f"Bon {note.number} retiré de la facture : il est de nouveau à facturer.")])
+
+
+# ------------------------------------------------------------------ clôture : factures à établir (lot L4)
+
+def _fiscal_year(fy_id):
+    from app.models import FiscalYear
+    _require_module()
+    return get_or_404(FiscalYear, fy_id, "Exercice introuvable.")
+
+
+@bp.route("/fiscal-years/<int:fy_id>/delivery-accrual")
+def delivery_accrual(fy_id):
+    from app.services import delivery_closing
+    return jsonify(item=delivery_closing.accrual(_fiscal_year(fy_id)))
+
+
+@bp.route("/fiscal-years/<int:fy_id>/delivery-accrual", methods=["POST"])
+def delivery_accrual_post(fy_id):
+    from app.services import delivery_closing
+    fy = _fiscal_year(fy_id)
+    with _errors():
+        entry = delivery_closing.post_accrual(fy, _user_id())
+    return jsonify(item=delivery_closing.accrual(fy), notices=[notice(f"Factures à établir passées ({entry.reference}).")]), 201
+
+
+@bp.route("/fiscal-years/<int:fy_id>/delivery-accrual", methods=["DELETE"])
+def delivery_accrual_delete(fy_id):
+    from app.services import delivery_closing
+    fy = _fiscal_year(fy_id)
+    with _errors():
+        delivery_closing.delete_accrual(fy, _user_id())
+    return jsonify(item=delivery_closing.accrual(fy), notices=[notice("Écriture de factures à établir supprimée.")])

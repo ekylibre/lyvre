@@ -17,7 +17,8 @@ import { writeOnly } from "../../components/ReadOnlyPage";
 import { formatDate } from "../../lib/format";
 import { AppLink, useGoTo } from "../../app/navigation";
 import {
-  DELIVERIES_KEY, EMPTY_LINE, formatAddress, type DeliveryFormOptions, type DeliveryLineRow, type DeliveryNoteDetail,
+  DELIVERIES_KEY, EMPTY_LINE, ORDERS_KEY, formatAddress, type DeliveryFormOptions, type DeliveryLineRow, type DeliveryNoteDetail,
+  type OrderRow,
 } from "./types";
 
 type Header = { entity_id: string; delivered_on: string; mode: string; carrier_name: string; customer_reference: string;
@@ -38,6 +39,22 @@ function DeliveryNoteFormPage() {
   const [saving, setSaving] = useState<"draft" | "deliver" | null>(null);
   const quantityRefs = useRef<(HTMLInputElement | null)[]>([]);
   const focusLast = useRef(false);
+  const openOrders = useQuery({ queryKey: [...ORDERS_KEY, "to-deliver", header.entity_id], enabled: !editId && !!header.entity_id,
+    queryFn: () => api.get<{ items: OrderRow[] }>(`/api/v1/customer-orders/to-deliver?entity_id=${header.entity_id}`) });
+  const [preparing, setPreparing] = useState<number | null>(null);
+  const deliverOrder = async (orderId: number) => {  // lot L2 : bon préparé avec le reste à livrer de la commande
+    setPreparing(orderId);
+    try {
+      const r = await api.post<{ item: { id: number }; notices: Notice[] }>(`/api/v1/customer-orders/${orderId}/prepare-delivery`);
+      showNotices(r.notices);
+      void client.invalidateQueries({ queryKey: DELIVERIES_KEY });
+      goTo(`/delivery-notes/${r.item.id}/edit`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erreur inattendue.");
+    } finally {
+      setPreparing(null);
+    }
+  };
   const last = useQuery({ queryKey: [...DELIVERIES_KEY, "last", header.entity_id], enabled: !editId && !!header.entity_id,
     queryFn: () => api.get<{ item: DeliveryNoteDetail | null }>(`/api/v1/delivery-notes/last?entity_id=${header.entity_id}`) });
 
@@ -112,13 +129,21 @@ function DeliveryNoteFormPage() {
           {error && <Alert color="brique" role="alert">{error}</Alert>}
           <Paper p="md">
             <Stack>
-              <Select label="Client" required searchable data={o.clients} value={header.entity_id || null}
+              <Select label="Client" required searchable data={o.clients} value={header.entity_id || null} disabled={!!item?.order}
                 description={address ? `Livré à : ${formatAddress(address) || "adresse à compléter (fiche du tiers)"}` : undefined}
                 onChange={(v) => set({ entity_id: v ?? "" })} />
+              {!editId && (openOrders.data?.items.length ?? 0) > 0 && (
+                <Alert color="ardoise" p="xs">
+                  <Text size="sm" mb={4}>Commandes à livrer de ce client :</Text>
+                  <Group gap="xs">{openOrders.data!.items.map((order) => (
+                    <Button key={order.id} size="compact-sm" loading={preparing === order.id} onClick={() => void deliverOrder(order.id)}>
+                      Livrer {order.number}{order.requested_date ? ` (souhaitée le ${formatDate(order.requested_date)})` : ""}</Button>))}</Group>
+                </Alert>
+              )}
               {!editId && lastNote && (
                 <Group gap="xs">
                   <Button size="compact-sm" variant="light" leftSection={<Copy size={14} />}
-                    onClick={() => setRows(lastNote.lines.map(({ id: _id, catalog_price: _c, ...row }) => row))}>
+                    onClick={() => setRows(lastNote.lines.map(({ id: _id, catalog_price: _c, order_line_id: _o, ...row }) => row))}>
                     Reprendre le dernier bon</Button>
                   <Text size="xs" c="dimmed">{lastNote.number ?? "brouillon"} du {formatDate(lastNote.delivered_on)} — {lastNote.lines.length} ligne(s)</Text>
                 </Group>

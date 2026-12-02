@@ -29,6 +29,7 @@ import { FecPanel } from "./FecPanel";
 import { PrepaidPanel } from "./PrepaidPanel";
 import { DepreciationPanel } from "./DepreciationPanel";
 import { AidAccrualPanel } from "../aids/AidAccrualPanel";
+import { DeliveryAccrualPanel } from "../deliveries/DeliveryAccrualPanel";
 import { GrantReleasePanel } from "../aids/GrantReleasePanel";
 import { ClosingStockPanel } from "../stock/StockEntryBar";
 import { LivingWipPanel } from "../assets/LivingWipPanel";
@@ -226,6 +227,7 @@ function Inventory({ view }: { view: ClosingView }) {
   const session = useCurrentSession();
   const withAssociates = !!session.instance?.has_associates;
   const agri = session.instance?.chart === "agri";
+  const deliveries = !!session.instance?.has_deliveries;  // lot L4 : factures à établir des livraisons
   return (
     <Stack>
       {view.inventory.length ? (
@@ -255,6 +257,7 @@ function Inventory({ view }: { view: ClosingView }) {
       {agri && <LivingWipPanel fyId={fyId} editable={editable} />}
       {agri && <LivingImpairmentPanel fyId={fyId} editable={editable} />}
       <AidAccrualPanel fyId={fyId} editable={editable} />
+      {deliveries && <DeliveryAccrualPanel fyId={fyId} editable={editable} />}
       <GrantReleasePanel fyId={fyId} editable={editable} />
       {editable && <InventoryForm view={view} />}
       {withAssociates && <InterestPanel fyId={fyId} open={view.fiscal_year.status === "open"} />}

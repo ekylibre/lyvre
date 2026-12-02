@@ -131,6 +131,49 @@ sur une facture émise laisse ses bons facturés.
 **À facturer** : bons livrés non facturés par client, du plus ancien, total HT estimé ; ceux de plus
 de 30 jours sont signalés.
 
+## Commandes clients
+
+Avec le module Livraisons : Ventes › Livraisons › **Commandes clients** (lot L2). Une commande est
+facultative : un bon peut toujours être saisi sans commande.
+
+**Nouvelle commande** (ou **Copier** une commande, ou **Transformer en commande** un devis émis ou
+accepté, qui devient « Commandé ») : client, date de commande, **livraison souhaitée**, référence du
+client, lignes et prix. **Confirmer** : numéro `C-AAAA-NNNN`, **accusé de commande** en PDF, à
+**Envoyer** par email. Elle reste modifiable tant que rien n'est livré.
+
+**Préparer la livraison** (fiche de la commande, écran **À livrer**, ou nouveau bon : « Livrer C-… »)
+crée un bon brouillon avec le **reste à livrer** de chaque ligne ; on ajuste ce qui part réellement
+puis on valide. Plusieurs bons par commande : l'état se calcule (Confirmée, **Livrée en partie**,
+**Livrée**) ; un bon annulé remet ses quantités à livrer. **Solder** abandonne le reliquat (motif) ;
+**Annuler** une commande dont rien n'est livré.
+
+La commande ne se facture pas : on facture ses **bons** (prix de la commande repris, référence du
+client, commande d'origine sur la facture). **À livrer** : commandes par date souhaitée (retards
+signalés) et tableau du **commandé non livré** par produit et par semaine (aucune réservation de stock).
+
+**Commandes permanentes** (lot L3) : la même commande à chaque livraison (un magasin chaque mardi).
+Client, lignes, périodicité **hebdomadaire**, **toutes les deux semaines** (jour de livraison) ou
+mensuelle (jour du mois), début et fin. Chaque livraison est préparée en **commande brouillon une
+semaine avant**, jamais deux fois ; dans **À confirmer**, on ajuste les quantités puis on **confirme**
+en lot. `{periode}` dans une désignation devient « semaine du … ».
+
+**Envoyer** un bon validé par email (PDF joint, intégration SMTP) depuis sa fiche ; les envois sont
+listés sur la fiche.
+
+**Clôture** (lot L4) : à l'inventaire, le cadre « Livraisons non facturées : factures à établir »
+liste les bons livrés au plus tard le dernier jour de l'exercice et non facturés à cette date (sans
+facture, facture brouillon ou facture émise après) et propose l'écriture **D 4181** (TTC) / **C 70x**
+(HT par compte de vente) / **C 44587** (TVA, exercice assujetti), extournée à l'ouverture de
+l'exercice suivant. Tant qu'elle n'est pas passée, un contrôle de clôture le signale. Le tableau de
+bord signale les bons livrés non facturés depuis plus de 30 jours.
+
+**Reprise Ekylibre** (lot L5) : la restauration d'une sauvegarde reprend les bons de livraison (voir
+`doc/imports.md`) ; ceux livrés et non facturés apparaissent dans **À facturer**.
+
+**Rôle Livreur** (Configuration › Accès, proposé avec le module) : commandes et bons de livraison
+seulement — saisir, préparer, valider, envoyer —, sans facturation ni comptabilité ; son accueil est la
+liste des bons.
+
 ## Factures récurrentes
 
 Ventes › Factures récurrentes : client, lignes, **périodicité** (mensuelle, trimestrielle,

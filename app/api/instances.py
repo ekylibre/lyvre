@@ -352,7 +352,7 @@ def instances_import():
 def instances_members(instance_id):
     """Membres d'une instance, active ou non, depuis sa fiche (mêmes règles que la page Accès)."""
     inst = get_or_404(Instance, instance_id, "Instance introuvable.")
-    return members_response(inst, meta={"roles": instance_access.role_options()})
+    return members_response(inst, meta={"roles": instance_access.role_options(inst)})
 
 
 @bp.route("/instances/<int:instance_id>/members", methods=["POST"])

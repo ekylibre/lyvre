@@ -22,6 +22,7 @@ from app.utils.list_filters import apply_month_filter, month_options_for_fy, par
 from . import ApiError, bp, get_or_404, invalid, json_body, notice, require_integration
 
 KIND_LABELS = {"invoice": "Facture", "credit_note": "Avoir", "quote": "Devis"}
+ORDER_KIND_LABEL = "Commande"  # lot L2 : listée par /customer-orders, pas par /sales
 UNIT_OPTIONS = ["unité", "heure", "jour", "mois", "forfait", "kg", "m²"]
 
 
@@ -52,12 +53,17 @@ def _status(s: Sale) -> tuple[str, str]:
     if s.kind == "quote":
         status = sale_issue.quote_status(s)
         return status, QUOTE_STATUS_LABELS.get(status, status)
+    if s.kind == "order":
+        from app.models.sale import ORDER_STATUS_LABELS
+        from app.services.customer_orders import display_status
+        status = display_status(s)
+        return status, ORDER_STATUS_LABELS.get(status, status)
     return s.status, STATUS_LABELS.get(s.status, s.status)
 
 
 def sale_row(s: Sale) -> dict:
     status, label = _status(s)
-    return {"id": s.id, "kind": s.kind, "kind_label": KIND_LABELS.get(s.kind, s.kind), "status": status,
+    return {"id": s.id, "kind": s.kind, "kind_label": KIND_LABELS.get(s.kind, ORDER_KIND_LABEL if s.kind == "order" else s.kind), "status": status,
             "status_label": label, "number": s.number, "source": s.source, "validity_date": _iso(s.validity_date),
             "qonto_emit": s.qonto_emit, "qonto_status": s.qonto_status, "qonto_error": s.qonto_error,
             "pdp": ({"id": s.pdp_id, "status": s.pdp_status, "status_label": superpdp.label(s.pdp_status),
@@ -86,6 +92,7 @@ def sale_detail(s: Sale) -> dict:
         if s.kind == "invoice" else []
     return {**sale_row(s), "client": {**s.client, "id": s.entity_id},
             "service_start": _iso(s.service_start), "service_end": _iso(s.service_end),
+            "requested_date": _iso(s.requested_date),
             "operation_type": s.operation_type, "purchase_order": s.purchase_order or "", "terms": s.terms or "",
             "header": s.header or "", "footer": s.footer or "", "vat_mode": s.vat_mode,
             "vat_regime": vat_codes.sale_regime(s), "vat_exemptions": sale_documents.exemption_mentions(s),
@@ -96,6 +103,11 @@ def sale_detail(s: Sale) -> dict:
             "invoice": {"id": s.invoice.id, "number": s.invoice.number} if s.kind == "credit_note" and s.invoice else None,
             "quote": ({"id": s.quote_id, "number": db.session.get(Sale, s.quote_id).number}
                       if s.quote_id and db.session.get(Sale, s.quote_id) else None),
+            # Lot L2 : commande d'origine d'une facture ; commandes issues d'un devis.
+            "order": ({"id": s.order_id, "number": db.session.get(Sale, s.order_id).number}
+                      if s.order_id and db.session.get(Sale, s.order_id) else None),
+            "orders": [{"id": o.id, "number": o.number, "status": o.status}
+                       for o in Sale.query.filter_by(kind="order", quote_id=s.id).order_by(Sale.id)] if s.kind == "quote" else [],
             "invoices": [{"id": i.id, "number": i.number, "status": i.status, "total_cents": i.total_cents}
                          for i in sale_issue.quote_invoices(s)] if s.kind == "quote" else [],
             "credit_notes": [{"id": c.id, "number": c.number, "status": c.status, "total_cents": c.total_cents}
@@ -324,7 +336,8 @@ def sales_send_one(sale_id):
                                  body=(data.get("body") or "").strip() or None)
     if result["errors"]:
         raise ApiError("send_failed", "Envoi impossible : " + " ; ".join(result["errors"]), status=502)
-    return jsonify(item=sale_detail(sale), notices=[notice(f"{KIND_LABELS.get(sale.kind)} {sale.number} envoyé{'e' if sale.kind == 'invoice' else ''}.")])
+    label = "Accusé de commande" if sale.kind == "order" else KIND_LABELS.get(sale.kind)
+    return jsonify(item=sale_detail(sale), notices=[notice(f"{label} {sale.number} envoyé{'e' if sale.kind == 'invoice' else ''}.")])
 
 
 @bp.route("/sales/send", methods=["POST"])

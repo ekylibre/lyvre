@@ -54,6 +54,29 @@ def _resolve_nav(menus):
     return resolved
 
 
+# Livreur (lot L4) : seules ces entrées du menu Ventes › Livraisons.
+DELIVERY_NAV_KEYS = {"deliveries_list", "customer_orders", "customer_orders_to_deliver"}
+
+
+def _delivery_nav(nav: list[dict], role) -> list[dict]:
+    from app.models.instance_membership import ROLE_DELIVERY
+    if role != ROLE_DELIVERY:
+        return nav
+
+    def keep(entries):
+        out = []
+        for entry in entries:
+            if entry.get("items"):
+                items = keep(entry["items"])
+                if items:
+                    out.append({**entry, "items": items})
+            elif entry.get("key") in DELIVERY_NAV_KEYS:
+                out.append(entry)
+        return out
+
+    return keep(nav)
+
+
 def preferences_of(user) -> dict:
     try:
         value = json.loads(user.preferences or "{}")
@@ -145,8 +168,8 @@ def session_payload() -> dict:
                      if inst else None),
         "instances": [{"id": i.id, "label": i.label} for i in accessible_instances(current_user)],
         "role": role, "permissions": permissions(role),
-        "nav": _resolve_nav(build_nav(chart=inst.chart, is_admin=role == "admin", bookkeeping=inst.bookkeeping,
-                                      features=_features(inst)))
+        "nav": _delivery_nav(_resolve_nav(build_nav(chart=inst.chart, is_admin=role == "admin", bookkeeping=inst.bookkeeping,
+                                                    features=_features(inst))), role)
         if inst else [],
         # Menu de l'utilisateur (en-tête) : administration réservée aux admins.
         "admin_links": ([{"label": "Utilisateurs", "url": url_for("users.index")},

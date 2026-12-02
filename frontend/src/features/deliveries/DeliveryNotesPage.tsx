@@ -5,6 +5,7 @@ import { Alert, Anchor, Button, Group, Select, Text } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../../api/client";
 import { showNotices, useList, type Notice } from "../../api/resources";
+import { useCan } from "../../api/session";
 import { Can } from "../../components/Can";
 import { DataGrid, type GridColumn } from "../../components/DataGrid";
 import { FilterBar, SearchInput, useUrlParams } from "../../components/FilterBar";
@@ -57,6 +58,7 @@ export function useInvoiceNotes() {
 }
 
 export default function DeliveryNotesPage() {
+  const driver = useCan().deliveryOnly;  // livreur (lot L4) : ni facturation, ni « À facturer »
   const [params, setParams] = useUrlParams(FILTERS);
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
   const { data, isFetching } = useList<DeliveryNoteRow, Meta>(DELIVERIES_KEY, `/api/v1/delivery-notes${query ? `?${query}` : ""}`);
@@ -85,9 +87,9 @@ export default function DeliveryNotesPage() {
     <>
       <PageHeader title="Bons de livraison" description="Ce qui part chez le client, sans prix obligatoire : numéroté à la validation, facturé ensuite (un ou plusieurs bons d'un même mois par facture)."
         actions={<>
-          <Button variant="default" component={AppLink} href="/delivery-notes/to-invoice">À facturer</Button>
+          {!driver && <Button variant="default" component={AppLink} href="/delivery-notes/to-invoice">À facturer</Button>}
           <Can><Button component={AppLink} href="/delivery-notes/new">Nouveau bon</Button></Can></>} />
-      {meta && meta.stale.count > 0 && (
+      {!driver && meta && meta.stale.count > 0 && (
         <Alert color="paille" mb="md">
           {meta.stale.count} bon(s) livré(s) depuis plus de 30 jours ne sont pas facturés (<MoneyText cents={meta.stale.estimated_cents} size="sm" /> HT estimés).{" "}
           <Anchor component={AppLink} href="/delivery-notes/to-invoice" size="sm">Les facturer</Anchor>
@@ -105,7 +107,7 @@ export default function DeliveryNotesPage() {
       {meta && meta.drafts > 0 && <Text size="sm" c="dimmed" mb="sm">{meta.drafts} brouillon(s) à valider</Text>}
       <DataGrid id="delivery-notes" records={data?.items} columns={columns} fetching={isFetching}
         emptyText="Aucun bon de livraison : créez le premier."
-        selection={{
+        selection={driver ? undefined : {
           selected, onChange: setSelected,
           actions: () => <Can>
             <Button size="compact-sm" disabled={!billable.length || !sameClient} loading={invoice.pending}

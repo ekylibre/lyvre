@@ -17,10 +17,14 @@ export interface DeliveryNoteRow {
   id: number; number: string | null; status: DeliveryStatus; status_label: string; delivered_on: string;
   client: { id: number; name: string }; lines_count: number; estimated_cents: number; missing_prices: number;
   customer_reference: string; invoice: { id: number; number: string | null; status: string } | null; source: string;
+  /** Lot L2 : commande d'origine. */
+  order?: { id: number; number: string | null } | null;
 }
 
 export interface DeliveryLineRow {
   product_id: string; label: string; description: string; quantity: string; unit: string; unit_price: string;
+  /** Lot L2 : ligne de commande livrée (bon préparé depuis une commande). */
+  order_line_id?: string;
 }
 
 export interface DeliveryNoteDetail extends DeliveryNoteRow {
@@ -28,6 +32,8 @@ export interface DeliveryNoteDetail extends DeliveryNoteRow {
   canceled_reason: string | null; copied_from_id: number | null;
   lines: (DeliveryLineRow & { id: number; catalog_price: string })[];
   deliver_problems: string[]; pdf_url: string;
+  /** Lot L4 : destinataires proposés et envois par email. */
+  recipients: string[]; emails: { sent_at: string; recipients: string; status: "sent" | "failed"; error: string | null }[];
 }
 
 export interface DeliveryProductOption extends Option { unit: string; price: string; description: string }
@@ -53,3 +59,33 @@ export function previousMonth(today = new Date()): string {
   const d = new Date(today.getFullYear(), today.getMonth() - 1, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
+
+// ------------------------------------------------------------------ commandes clients (lot L2)
+
+export const ORDERS_KEY = ["customer-orders"];
+
+export type OrderStatus = "draft" | "confirmed" | "partially_delivered" | "delivered" | "closed" | "canceled";
+
+export const ORDER_TONES: Record<OrderStatus, Tone> = {
+  draft: "todo", confirmed: "info", partially_delivered: "gap", delivered: "ok", closed: "neutral", canceled: "neutral",
+};
+
+export interface OrderRow {
+  id: number; number: string | null; status: OrderStatus; status_label: string; client: { id: number; name: string };
+  issue_date: string | null; requested_date: string | null; late: boolean; purchase_order: string;
+  untaxed_cents: number; total_cents: number; lines_count: number;
+}
+
+export interface OrderLine {
+  id: number; product_id: string; label: string; description: string; quantity: string; unit: string; unit_price: string;
+  untaxed_cents: number; ordered: string; delivered: string; remaining: string; remaining_milli: number;
+}
+
+export interface OrderDetail extends Omit<OrderRow, "client"> {
+  client: { id: number; name: string; address_line1: string | null; address_line2: string | null; postal_code: string | null; city: string | null };
+  lines: OrderLine[]; header: string; terms: string; footer: string; vat_mode: string | null; closed_reason: string | null;
+  delivery_address: Address | null; quote: { id: number; number: string | null } | null; notes: DeliveryNoteRow[];
+  confirm_problems: string[]; recipients: string[]; pdf_url: string;
+}
+
+export interface BacklogRow { label: string; unit: string; total: string; weeks: Record<string, string> }

@@ -65,6 +65,7 @@
 <div class="meta">
   <div><b>Date</b>{{ date(sale.issue_date) }}</div>
   {% if sale.kind == "invoice" and sale.due_date %}<div><b>Échéance</b>{{ date(sale.due_date) }}</div>{% endif %}
+  {% if sale.kind == "order" and sale.requested_date %}<div><b>Livraison souhaitée</b>{{ date(sale.requested_date) }}</div>{% endif %}
   {% if sale.kind == "quote" and sale.validity_date %}<div><b>Valable jusqu'au</b>{{ date(sale.validity_date) }}</div>{% endif %}
   {% if sale.service_start or sale.service_end %}<div><b>{{ "Période de livraison" if deliveries else "Période" }}</b>{{ date(sale.service_start) }} – {{ date(sale.service_end) }}</div>{% endif %}
   <div><b>Opération</b>{{ operation }}</div>
@@ -109,6 +110,7 @@
   {% if sale.kind == "invoice" and settings.iban %}<div class="bank">Règlement par virement — IBAN <b>{{ iban }}</b>{% if settings.bic %} — BIC {{ settings.bic }}{% endif %} — référence : {{ sale.number or "" }}</div>{% endif %}
   {% if settings.footer %}<p class="desc">{{ settings.footer }}</p>{% endif %}
 </div>
+{% if sale.kind == "order" %}<p class="notes">Commande enregistrée : elle sera facturée d'après les quantités effectivement livrées.</p>{% endif %}
 {% if sale.kind == "quote" %}
 <div class="agreement">Bon pour accord — date, nom et signature du client :</div>
 {% endif %}

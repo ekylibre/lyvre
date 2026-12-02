@@ -75,7 +75,13 @@ def parse_header(data: dict) -> Header:
                   note=text("note"), show_prices=bool(data.get("show_prices")))
 
 
-def parse_lines(rows) -> list[DeliveryNoteLine]:
+def _order_line(row, allowed: set[int]) -> int | None:
+    """Lien vers la ligne de commande (bon préparé depuis une commande, lot L2) : gardé s'il appartient à la commande."""
+    value = row.get("order_line_id")
+    return int(value) if str(value or "").isdigit() and int(value) in allowed else None
+
+
+def parse_lines(rows, order_line_ids: set[int] | None = None) -> list[DeliveryNoteLine]:
     if not isinstance(rows, list):
         raise DeliveryError("Lignes attendues.", "lines")
     lines = []
@@ -99,7 +105,8 @@ def parse_lines(rows) -> list[DeliveryNoteLine]:
             description=str(row.get("description") or "").strip() or None,
             quantity_milli=_round(quantity * 1000),
             unit=str(row.get("unit") or "").strip()[:20] or (product.unit if product else None),
-            unit_price_cents=None if price is None else _round(price * 100)))
+            unit_price_cents=None if price is None else _round(price * 100),
+            order_line_id=_order_line(row, order_line_ids or set())))
     return lines
 
 
@@ -126,7 +133,10 @@ def create(data: dict, user_id=None) -> DeliveryNote:
 
 def update(note: DeliveryNote, data: dict) -> DeliveryNote:
     _require_draft(note)
-    header, lines = parse_header(data), parse_lines(data.get("lines"))
+    allowed = {l.id for l in note.order.lines} if note.order is not None else set()
+    header, lines = parse_header(data), parse_lines(data.get("lines"), allowed)
+    if note.order is not None and header.entity.id != note.entity_id:
+        raise DeliveryError("Bon d'une commande : le client ne change pas.", "entity_id")
     note.lines.clear()
     db.session.flush()
     _apply(note, header, lines)
@@ -141,9 +151,10 @@ def delete(note: DeliveryNote) -> None:
     db.session.commit()
 
 
-def _copy_lines(note: DeliveryNote) -> list[DeliveryNoteLine]:
+def _copy_lines(note: DeliveryNote, keep_order=False) -> list[DeliveryNoteLine]:
     return [DeliveryNoteLine(position=i, product_id=l.product_id, label=l.label, description=l.description,
-                             quantity_milli=l.quantity_milli, unit=l.unit, unit_price_cents=l.unit_price_cents)
+                             quantity_milli=l.quantity_milli, unit=l.unit, unit_price_cents=l.unit_price_cents,
+                             order_line_id=l.order_line_id if keep_order else None)
             for i, l in enumerate(note.lines)]
 
 
@@ -224,6 +235,9 @@ def correct(note: DeliveryNote, reason: str | None = None, user_id=None) -> Deli
     new = copy(note, user_id, commit=False)
     new.delivered_on = note.delivered_on
     new.copied_from_id = note.id
+    if note.order_id is not None and note.order is not None and note.order.status == "confirmed":
+        new.order_id = note.order_id  # la correction livre toujours la commande (lot L2)
+        new.lines = _copy_lines(note, keep_order=True)
     db.session.commit()
     return new
 
@@ -288,3 +302,67 @@ def pdf_file(note: DeliveryNote) -> Path | None:
 
 def filename(note: DeliveryNote) -> str:
     return f"bon-de-livraison-{note.number or f'brouillon-{note.id}'}.pdf"
+
+
+# ------------------------------------------------------------------ envoi par email (lot L4)
+
+DEFAULT_SUBJECT = "Bon de livraison {numero} — {organisation}"
+DEFAULT_BODY = ("Bonjour,\n\nVeuillez trouver ci-joint le bon de livraison {numero} du {date}.\n\n"
+                "Cordialement,\n{organisation}")
+
+
+def recipients_of(note: DeliveryNote) -> list[str]:
+    from app.models import Sale
+    from app.services.sale_issue import recipients_of as sale_recipients
+    return sale_recipients(Sale(entity=note.entity))
+
+
+def message_for(note: DeliveryNote) -> tuple[str, str]:
+    from app.services import organization
+    values = {"numero": note.number or "", "date": f"{note.delivered_on:%d/%m/%Y}", "organisation": organization.get().name,
+              "client": note.entity.name}
+    subject, body = DEFAULT_SUBJECT, DEFAULT_BODY
+    for key, value in values.items():
+        subject, body = subject.replace("{" + key + "}", value), body.replace("{" + key + "}", value)
+    return subject, body
+
+
+def send(note: DeliveryNote, to=None, cc=None, subject=None, body=None) -> None:
+    """Envoie le PDF d'un bon validé (SMTP de l'intégration), journal dans `sale_emails`."""
+    from app.models import SaleEmail
+    from app.services.membership_reminders import _build_message, _open_smtp, smtp_settings
+    from app.services.sale_issue import _html
+
+    if note.status != "delivered" or not note.number:
+        raise DeliveryError("Seul un bon validé s'envoie.", status=409)
+    recipients = list(to) if to else recipients_of(note)
+    path = pdf_file(note)
+    if not recipients:
+        raise DeliveryError("Aucune adresse email (fiche du client).", "to")
+    if path is None:
+        raise DeliveryError("PDF du bon introuvable.", status=409)
+    settings = smtp_settings()
+    default_subject, default_body = message_for(note)
+    text_subject = (subject or default_subject)[:255]
+    message = _build_message(settings["sender"], ", ".join(recipients), text_subject, _html(body or default_body))
+    if cc:
+        message["Cc"] = ", ".join(cc)
+    message.add_attachment(path.read_bytes(), maintype="application", subtype="pdf", filename=filename(note))
+    log = SaleEmail(delivery_note_id=note.id, purpose="send", channel="smtp", subject=text_subject,
+                    recipients=", ".join(recipients + list(cc or [])))
+    try:
+        server = _open_smtp(settings)
+        try:
+            server.send_message(message)
+        finally:
+            try:
+                server.quit()
+            except Exception:  # noqa: BLE001 — fermeture best-effort
+                pass
+        log.status = "sent"
+    except Exception as exc:  # noqa: BLE001 — échec journalisé, puis signalé
+        log.status, log.error = "failed", str(exc)[:500]
+    db.session.add(log)
+    db.session.commit()
+    if log.status == "failed":
+        raise DeliveryError(f"Envoi impossible : {log.error}", status=502)

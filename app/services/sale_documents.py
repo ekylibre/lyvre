@@ -14,7 +14,7 @@ from app.services import billing, einvoice, organization, vat_codes
 from app.services.attachments import instance_dir
 from app.utils.money import euros
 
-TITLES = {"invoice": "Facture", "credit_note": "Avoir", "quote": "Devis"}
+TITLES = {"invoice": "Facture", "credit_note": "Avoir", "quote": "Devis", "order": "Accusé de commande"}
 UNIT_CODES = {"heure": "HUR", "jour": "DAY", "mois": "MON", "kg": "KGM", "m²": "MTK", "forfait": "C62", "unité": "C62"}
 
 

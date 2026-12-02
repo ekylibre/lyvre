@@ -24,6 +24,7 @@ class DeliveryNote(db.Model):
     series_year = db.Column(db.Integer)
     series_seq = db.Column(db.Integer)
     entity_id = db.Column(db.Integer, db.ForeignKey("entities.id", ondelete="RESTRICT"), nullable=False)
+    order_id = db.Column(db.Integer, db.ForeignKey("sales.id", ondelete="SET NULL"), index=True)   # lot L2
     delivered_on = db.Column(db.Date, nullable=False, index=True)
     delivery_address = db.Column(db.Text)          # JSON figé à la validation
     mode = db.Column(db.String(8), nullable=False, default="own")
@@ -44,8 +45,10 @@ class DeliveryNote(db.Model):
 
     entity = db.relationship("Entity")
     invoice = db.relationship("Sale", foreign_keys=[invoice_id])
+    order = db.relationship("Sale", foreign_keys=[order_id])
     lines = db.relationship("DeliveryNoteLine", back_populates="note", cascade="all, delete-orphan",
                             order_by="DeliveryNoteLine.position")
+    emails = db.relationship("SaleEmail", cascade="all, delete-orphan", order_by="SaleEmail.sent_at.desc()")  # lot L4
 
     @property
     def address(self) -> dict:
@@ -76,3 +79,4 @@ class DeliveryNoteLine(db.Model):
 
     note = db.relationship("DeliveryNote", back_populates="lines")
     product = db.relationship("Product")
+    order_line = db.relationship("SaleLine", foreign_keys=[order_line_id])

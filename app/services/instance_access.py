@@ -43,8 +43,11 @@ class Grant:
     password: str | None = None
 
 
-def role_options() -> list[dict]:
-    return [{"value": r, "label": ROLE_LABELS[r]} for r in ROLES]
+def role_options(instance=None) -> list[dict]:
+    """Rôles proposés ; « Livreur » seulement si le module Livraisons est activé (lot L4)."""
+    from app.models.instance_membership import ROLE_DELIVERY
+    return [{"value": r, "label": ROLE_LABELS[r]} for r in ROLES
+            if r != ROLE_DELIVERY or (instance is not None and instance.has_deliveries)]
 
 
 def _user_by_email(email: str) -> User | None:
