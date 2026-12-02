@@ -58,6 +58,8 @@ class Context:
     transactions: dict = field(default_factory=dict)                  # id de ligne de relevé → transaction
     purchases: dict = field(default_factory=dict)                     # id d'achat Ekylibre → facture d'achat
     sales: dict = field(default_factory=dict)                         # id de vente Ekylibre → pièce de vente
+    sale_lines: dict = field(default_factory=dict)                    # id de ligne de vente Ekylibre → ligne (lot L5)
+    sale_products: dict = field(default_factory=dict)                 # article Ekylibre (nom) → produit de vente (L5)
     attachments: list = field(default_factory=list)                   # (n° de facture, fichier, empreinte)
     rules: list = field(default_factory=list)                         # (tiers, sorte, valeur)
     rules_skipped: list = field(default_factory=list)                 # (motif, raison)
@@ -599,12 +601,13 @@ def step_sales(ctx: Context) -> None:
         for position, item in enumerate(data.sale_items[row["id"]]):
             account = ctx.accounts.get(data.account_number(item.get("account_id")))
             quantity = abs(float(item.get("quantity") or 1))
-            sale.lines.append(SaleLine(position=position, label=(item.get("label") or "Prestation")[:300],
+            sale.lines.append(line := SaleLine(position=position, label=(item.get("label") or "Prestation")[:300],
                                        quantity_milli=int(round(quantity * 1000)),
                                        unit_price_cents=abs(cents(item.get("unit_pretax_amount"))),
                                        untaxed_cents=abs(cents(item.get("pretax_amount"))), vat_cents=abs(cents(item.get("amount"))) - abs(cents(item.get("pretax_amount"))),
                                        total_cents=abs(cents(item.get("amount"))), account_id=account.id if account else None,
                                        vat_rate_bp=0 if ctx.profile.is_sci else (_rate_bp(ctx, item.get("tax_id")) or 0)))
+            ctx.sale_lines[item["id"]] = line
         db.session.add(sale)
         db.session.flush()
         ctx.sales[row["id"]] = sale
@@ -641,6 +644,120 @@ def step_sales(ctx: Context) -> None:
         if sale.kind == "invoice" and sale.status != "draft":
             refresh_status(sale)
     db.session.flush()
+
+
+# ------------------------------------------------------------------ L5 bons de livraison
+
+EKY_DELIVERED = ("given", "prepared")   # états Ekylibre d'un colis parti (ou prêt) : bon livré
+
+
+def _shipment_product(ctx: Context, name: str, unit: str | None, price: int | None, sale_item: dict | None) -> Product:
+    """Produit de vente de l'article Ekylibre (par nom), créé au besoin : unité, prix, compte et TVA de la vente."""
+    product = ctx.sale_products.get(name)
+    if product is None:
+        product = Product.query.filter_by(name=name[:200]).first()
+        if product is None:
+            product = Product(name=name[:200], kind="sale", nature="goods", unit=unit[:20] if unit else None,
+                              sale_price_cents=price)
+            db.session.add(product)
+            ctx.stats["sale_products"] += 1
+        elif product.kind == "purchase":
+            product.kind = "both"
+        ctx.sale_products[name] = product
+    if sale_item is not None:
+        account = ctx.accounts.get(ctx.data.account_number(sale_item.get("account_id")))
+        if account is not None and product.sale_account_id is None:
+            product.sale_account_id = account.id
+        if product.vat_rate_bp is None and not ctx.profile.is_sci:
+            product.vat_rate_bp = _rate_bp(ctx, sale_item.get("tax_id"))
+    if product.sale_price_cents is None and price:
+        product.sale_price_cents = price
+    return product
+
+
+def step_shipments(ctx: Context) -> None:
+    """Colis sortants Ekylibre → bons de livraison (design_livraisons.md § 9, D9) : facturés (vente reprise) → bons
+    livrés liés à leur facture, lignes liées aux lignes de vente ; non facturés de l'exercice en cours → bons livrés
+    (partis) ou brouillons ; non facturés plus anciens → comptés au rapport, pas repris."""
+    from datetime import datetime as _dt
+
+    from app.models import DeliveryNote, DeliveryNoteLine
+
+    data = ctx.data
+    rows = data.shipments()
+    if not rows:
+        return
+    fy = data.fiscal_year(data.until)
+    current_start = day(fy["started_on"]) if fy else data.start
+    units = {u["id"]: u for u in data.rows.get("units", [])}
+    # Dernière ligne de vente de chaque article : compte et TVA des produits des bons non facturés.
+    latest_by_variant = {}
+    for item in sorted(data.rows["sale_items"], key=lambda i: int(i["id"])):
+        if item.get("variant_id"):
+            latest_by_variant[item["variant_id"]] = item
+    # Bons non facturés antérieurs à la période reprise : seulement comptés (D9).
+    old = sum(1 for p in data.rows.get("parcels", []) if p.get("type") == "Shipment" and not p.get("sale_id")
+              and p.get("state") in EKY_DELIVERED and day(p.get("given_at") or p.get("planned_at")) < data.start)
+    outside, no_client, earlier, old_cents = 0, 0, 0, 0
+    for row in rows:
+        when = day(row.get("given_at") or row.get("prepared_at") or row.get("planned_at"))
+        sale = ctx.sales.get(row.get("sale_id")) if row.get("sale_id") else None
+        items = data.parcel_items[row["id"]]
+        if row.get("sale_id") and (sale is None or sale.kind != "invoice"):
+            outside += 1          # facturé sur une vente hors période (ou non reprise)
+            continue
+        if sale is None and when < current_start:
+            earlier += 1
+            old_cents += sum(abs(cents(i.get("unit_pretax_sale_amount")))
+                             * abs(float(i.get("conditioning_quantity") or i.get("population") or 0)) for i in items)
+            continue
+        entity = ctx.entities.get(row.get("recipient_id"))
+        if entity is None:
+            no_client += 1
+            continue
+        delivered = sale is not None or row.get("state") in EKY_DELIVERED
+        number = (row.get("number") or "")[:40] or None
+        note = DeliveryNote(status="delivered" if delivered else "draft", source="ekylibre",
+                            number=number if delivered else None, external_ref=number, entity_id=entity.id,
+                            delivered_on=when, mode="own" if row.get("delivery_mode") in (None, "us") else "carrier",
+                            customer_reference=(row.get("reference_number") or "")[:100] or None,
+                            invoice_id=sale.id if sale is not None else None,
+                            delivered_at=_dt.combine(when, _dt.min.time()) if delivered else None)
+        used: set = set()
+        for position, item in enumerate(sorted(items, key=lambda i: int(i["id"]))):
+            variant = data.get("product_nature_variants", item.get("variant_id")) or {}
+            name = (variant.get("name") or item.get("product_name") or "Article").strip()
+            unit = (units.get(item.get("conditioning_unit_id")) or {}).get("name") or variant.get("unit_name")
+            quantity = abs(float(item.get("conditioning_quantity") or item.get("population") or 1))
+            price = abs(cents(item.get("unit_pretax_sale_amount"))) or None
+            sale_item = data.get("sale_items", item.get("sale_item_id")) if item.get("sale_item_id") else None
+            if sale_item is None and sale is not None:
+                # Ekylibre ne note pas toujours la ligne de vente du colis : même article dans la vente facturée.
+                same = [s for s in data.sale_items[row["sale_id"]] if s.get("variant_id") == item.get("variant_id")]
+                sale_item = next((s for s in same if s["id"] not in used), same[0] if same else None)
+            if sale_item is not None:
+                used.add(sale_item["id"])
+            reference = sale_item or latest_by_variant.get(item.get("variant_id"))
+            product = _shipment_product(ctx, name, unit, price, reference)
+            line = ctx.sale_lines.get(sale_item["id"]) if sale_item is not None else None
+            note.lines.append(DeliveryNoteLine(position=position, product=product, label=name[:300],
+                                               quantity_milli=int(round(quantity * 1000)), unit=unit[:20] if unit else None,
+                                               unit_price_cents=price, invoice_line_id=line.id if line is not None else None))
+        db.session.add(note)
+        ctx.stats["delivery_notes"] += 1
+        ctx.stats["delivery_notes_invoiced" if sale is not None
+                  else "delivery_notes_to_invoice" if delivered else "delivery_notes_draft"] += 1
+    db.session.flush()
+    if old:
+        ctx.notes.append(f"{old} bon(s) de livraison Ekylibre livré(s) et jamais facturé(s) avant la période reprise : "
+                         "non repris, à vérifier dans Ekylibre.")
+    if earlier:
+        ctx.notes.append(f"{earlier} bon(s) non facturé(s) de la période, antérieur(s) à l'exercice en cours, non repris "
+                         f"(≈ {old_cents / 100:.2f} € HT d'après les prix saisis).")
+    if outside:
+        ctx.notes.append(f"{outside} bon(s) de livraison facturé(s) sur une vente hors période : non repris.")
+    if no_client:
+        ctx.notes.append(f"{no_client} bon(s) de livraison sans client repris : non repris.")
 
 
 # ------------------------------------------------------------------ E8 immobilisations
@@ -965,6 +1082,8 @@ def run(data: EkyData, accounts_plan, entities_plan, chart: Chart, source=None, 
     step_bank(ctx)
     step_purchases(ctx)
     step_sales(ctx)
+    if not ctx.profile.is_sci:
+        step_shipments(ctx)                                              # lot L5 : bons de livraison
     step_assets(ctx)
     if not ctx.profile.is_sci and ctx.profile.chart == "agri":           # lot RE4 : agronomie (Q7)
         from app.services.ekylibre import agronomy

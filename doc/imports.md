@@ -232,7 +232,12 @@ Le profil est détecté (SCI, exploitation agricole…) :
 - emprunts et échéances (comparées aux écritures) ;
 - TVA étrangère (OSS) ;
 - pour une exploitation : activités, campagnes, surfaces et dernier inventaire, avec le contrôle des comptes de stock
-  et leur reclassement.
+  et leur reclassement ;
+- **bons de livraison** (colis sortants, hors SCI) : ceux facturés sur une vente reprise, liés à leur facture (ligne
+  à ligne, par l'article quand Ekylibre n'a pas noté la ligne de vente) ; les non facturés de l'exercice en cours,
+  livrés (partis) ou brouillons ; les articles deviennent des produits de vente (unité, prix, compte et TVA de leur
+  dernière vente). Les bons jamais facturés plus anciens sont seulement comptés au rapport. Le module Livraisons est
+  activé dès qu'un bon est repris (`claudedocs/design_livraisons.md` § 9).
 
 Le même moteur sert aux scripts (`scripts/restore_ekylibre.py`, `scripts/import_ekylibre_sci.py`,
 `app/services/ekylibre/`).

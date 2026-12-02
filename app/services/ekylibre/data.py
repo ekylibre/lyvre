@@ -20,6 +20,7 @@ TABLES = {
     # lot RE4 : agronomie (Q7) et dernier inventaire
     "activities", "activity_productions", "campaigns", "inventories", "inventory_items", "products",
     "product_nature_variants", "product_nature_categories",
+    "parcels", "parcel_items", "units",   # lot L5 (design_livraisons.md § 9) : bons de livraison (colis sortants)
 }
 WIDE_START, WIDE_UNTIL = date(1900, 1, 1), date(2999, 12, 31)   # chargement avant la détection de la période
 
@@ -66,6 +67,9 @@ class EkyData:
         self.sale_items = defaultdict(list)
         for item in self.rows["sale_items"]:
             self.sale_items[item["sale_id"]].append(item)
+        self.parcel_items = defaultdict(list)
+        for item in self.rows.get("parcel_items", []):   # absentes d'un jeu de données construit à la main
+            self.parcel_items[item["parcel_id"]].append(item)
         self.attachments = defaultdict(list)
         for att in self.rows["attachments"]:
             if not att.get("deleted_at"):
@@ -159,6 +163,13 @@ class EkyData:
 
     def sales(self) -> list[dict]:
         return [s for s in self.rows["sales"] if self.in_period(s.get("invoiced_at") or s.get("created_at"))]
+
+    def shipments(self) -> list[dict]:
+        """Colis sortants (bons de livraison) de la période, par date de livraison (lot L5)."""
+        def when(p):
+            return p.get("given_at") or p.get("prepared_at") or p.get("planned_at")
+        rows = [p for p in self.rows.get("parcels", []) if p.get("type") == "Shipment" and self.in_period(when(p))]
+        return sorted(rows, key=lambda p: (when(p) or "", int(p["id"])))
 
     def outgoing_payments(self) -> list[dict]:
         return [o for o in self.rows["outgoing_payments"] if self.in_period(o.get("paid_at") or o.get("to_bank_at"))]

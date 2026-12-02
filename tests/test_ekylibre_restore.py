@@ -399,3 +399,51 @@ def test_agronomy_inventory_and_stock_reclass(app, tmp_path):
     assert "## Reclassement des comptes de stock" in text and "| 37600000 | Vin bouteille | 35513 |" in text
     assert "| Vignes | vine_farming | main | perennial | 2,50 |" in text
     assert "| 35513 (37600000) | 500,00 € | 500,00 € | 0,00 € |" in text               # inventaire = solde : neutre
+
+
+def shipments_sql():
+    """Lot L5 (design_livraisons.md § 9) : colis sortants — facturé (V1, lien par article), à facturer, brouillon,
+    non facturé avant la période (compté), réception (ignorée)."""
+    return [
+        copy_block("units", ["id", "name"], [(1, "Bouteille")]),
+        copy_block("product_nature_variants", ["id", "name", "unit_name"], [(3, "Vin rouge 75 cl", "Unité")]),
+        copy_block("sale_items", ["id", "sale_id", "variant_id", "label", "quantity", "unit_pretax_amount", "pretax_amount",
+                                  "amount", "account_id", "tax_id"], [(5, 1, 3, "Vin", "1", "10.00", "10.00", "11.00", 9, None)]),
+        copy_block("parcels", ["id", "number", "type", "recipient_id", "sale_id", "state", "planned_at", "given_at",
+                               "delivery_mode", "reference_number"], [
+            (1, "BL-EKY-1", "Shipment", 2, 1, "given", "2025-03-30 08:00:00", "2025-03-30 09:00:00", "us", "CMD-1"),
+            (2, "BL-EKY-2", "Shipment", 3, None, "given", "2025-06-01 08:00:00", "2025-06-01 09:00:00", "transporter", None),
+            (3, "BL-EKY-3", "Shipment", 3, None, "draft", "2025-07-01 08:00:00", None, "us", None),
+            (4, "BL-EKY-0", "Shipment", 2, None, "given", "2024-05-01 08:00:00", "2024-05-01 09:00:00", "us", None),
+            (5, "REC-1", "Reception", 1, None, "given", "2025-05-01 08:00:00", "2025-05-01 09:00:00", "us", None)]),
+        copy_block("parcel_items", ["id", "parcel_id", "variant_id", "sale_item_id", "conditioning_quantity",
+                                    "conditioning_unit_id", "unit_pretax_sale_amount", "product_name"], [
+            (1, 1, 3, None, "1.0", 1, "10.00", None), (2, 2, 3, None, "6.0", 1, "9.50", None),
+            (3, 3, 3, None, "2.0", 1, None, None), (4, 4, 3, None, "3.0", 1, "9.00", None),
+            (5, 5, 3, None, "100.0", 1, "1.00", None)]),
+    ]
+
+
+def test_shipments_become_delivery_notes(app, tmp_path):
+    from app.models import DeliveryNote, Product, Sale
+    archive = tmp_path / "ferme-livraisons.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("ferme.sql", build_sql().rstrip("\n") + "\n" + "\n".join(shipments_sql()) + "\n")
+    ctx = _import_with(app, archive)
+    notes = {n.external_ref: n for n in DeliveryNote.query}
+    assert set(notes) == {"BL-EKY-1", "BL-EKY-2", "BL-EKY-3"}                    # réception et 2024 écartées
+    invoiced = notes["BL-EKY-1"]
+    sale = Sale.query.filter_by(number="V1").one()
+    assert invoiced.status == "delivered" and invoiced.number == "BL-EKY-1" and invoiced.invoice_id == sale.id
+    assert invoiced.customer_reference == "CMD-1" and invoiced.source == "ekylibre"
+    assert invoiced.lines[0].invoice_line_id == sale.lines[0].id               # retrouvée par l'article
+    to_invoice = notes["BL-EKY-2"]
+    assert to_invoice.status == "delivered" and to_invoice.invoice_id is None and to_invoice.mode == "carrier"
+    assert (to_invoice.lines[0].quantity_milli, to_invoice.lines[0].unit, to_invoice.lines[0].unit_price_cents) == (6000, "Bouteille", 950)
+    draft = notes["BL-EKY-3"]
+    assert draft.status == "draft" and draft.number is None and draft.lines[0].unit_price_cents is None
+    product = Product.query.filter_by(name="Vin rouge 75 cl").one()
+    assert product.kind == "sale" and product.sale_price_cents == 1000 and product.sale_account.code.startswith("701")
+    assert all(l.product_id == product.id for n in notes.values() for l in n.lines)
+    assert ctx.stats["delivery_notes"] == 3 and ctx.stats["delivery_notes_invoiced"] == 1
+    assert any("1 bon(s) de livraison Ekylibre livré(s) et jamais facturé(s)" in n for n in ctx.notes)
