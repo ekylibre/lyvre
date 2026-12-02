@@ -6,7 +6,7 @@ import { Alert, Anchor, Button, Checkbox, Collapse, Divider, Group, SegmentedCon
 import { useForm } from "@mantine/form";
 import { api } from "../../api/client";
 import { useAction, type Notice } from "../../api/resources";
-import { useIsAssociation } from "../../api/session";
+import { useCurrentSession, useIsAssociation } from "../../api/session";
 import { applyApiError, FormBody } from "../../components/ApiForm";
 import { SireneProposalModal } from "../../components/sirene/SireneProposalModal";
 import { SireneSearch } from "../../components/sirene/SireneSearch";
@@ -27,6 +27,7 @@ export function EntityForm({ entity, meta, onDone }: {
   entity: Entity | null; meta: EntitiesMeta | undefined; onDone: () => void;
 }) {
   const association = useIsAssociation();
+  const deliveries = !!useCurrentSession().instance?.has_deliveries;
   const [error, setError] = useState<string | null>(null);
   const initial = {
     name: entity?.name ?? "", entity_type: entity?.entity_type ?? "AUTRE", email: entity?.email ?? "",
@@ -36,6 +37,8 @@ export function EntityForm({ entity, meta, onDone }: {
     vat_number: entity?.vat_number ?? "", vat_regime: entity?.vat_regime ?? "", siret: entity?.siret ?? "", siren: entity?.siren ?? "", iban: entity?.iban ?? "",
     address_line1: entity?.address_line1 ?? "", address_line2: entity?.address_line2 ?? "",
     postal_code: entity?.postal_code ?? "", city: entity?.city ?? "", country: entity?.country ?? "",
+    delivery_line1: entity?.delivery_line1 ?? "", delivery_line2: entity?.delivery_line2 ?? "",
+    delivery_postal_code: entity?.delivery_postal_code ?? "", delivery_city: entity?.delivery_city ?? "",
     person_kind: entity?.person_kind ?? "", naf_code: entity?.naf_code ?? "", naf_nomenclature: entity?.naf_nomenclature ?? "",
   };
   const form = useForm({ initialValues: initial });
@@ -111,6 +114,16 @@ export function EntityForm({ entity, meta, onDone }: {
           <TextInput label="Pays" placeholder="France" {...form.getInputProps("country")} />
         </Group>
         {association && <Text size="sm" c="dimmed" mt={-8}>Exigées pour émettre un reçu fiscal à ce donateur.</Text>}
+        {deliveries && <>
+          <Divider label="Adresse de livraison (si différente)" labelPosition="left" />
+          <TextInput label="Adresse de livraison" description="Vide : l'adresse ci-dessus. Reprise sur les bons de livraison."
+            {...form.getInputProps("delivery_line1")} />
+          <TextInput label="Complément" {...form.getInputProps("delivery_line2")} />
+          <Group grow align="flex-start">
+            <TextInput label="Code postal" classNames={{ input: "lv-num" }} {...form.getInputProps("delivery_postal_code")} />
+            <TextInput label="Ville" {...form.getInputProps("delivery_city")} />
+          </Group>
+        </>}
         <Divider label="Fournisseur" labelPosition="left" />
         <Select label="Produit par défaut" placeholder="Achats divers" clearable data={meta?.products ?? []}
           description="Proposé sur les lignes de ses factures d'achat (compte de charge, TVA)."

@@ -83,6 +83,8 @@ export interface Session {
   user: { id: number; email: string; full_name: string | null; is_admin: boolean; must_change_password: boolean } | null;
   instance: { id: number; slug: string; label: string; chart: string; bookkeeping?: "double" | "simple";
     has_associates?: boolean;
+    /** Lot L1 : module Livraisons activé. */
+    has_deliveries?: boolean;
     /** Intégrations activées ; `proposed` : recommandées à proposer (administrateur de l'instance). */
     integrations?: { enabled: string[]; proposed: string[]; scopes?: Record<string, string[]> } } | null;
   instances: { id: number; label: string }[];

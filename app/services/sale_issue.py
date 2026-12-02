@@ -78,6 +78,8 @@ def issue_problems(sale: Sale) -> list[str]:
         problems.append(f"Compte de vente manquant (ligne {', '.join(missing)}).")
     if sale.total_cents <= 0:
         problems.append("Montant nul ou négatif.")
+    from app.services import delivery_invoicing
+    problems += delivery_invoicing.issue_problems(sale)
     if sale.kind == "credit_note":
         invoice = sale.invoice
         if invoice is None or invoice.status in ("draft", "canceled"):

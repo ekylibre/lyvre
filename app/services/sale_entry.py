@@ -293,6 +293,8 @@ def update(sale: Sale, data: dict) -> Sale:
         header.entity = sale.entity  # l'avoir reste au client de sa facture
     elif "qonto_emit" in data:
         sale.qonto_emit = _qonto_emit(data, sale.kind)
+    from app.services import delivery_invoicing
+    delivery_invoicing.on_lines_replaced(sale)  # lot L1 : les bons restent liés, les liens de ligne tombent
     sale.lines.clear()
     db.session.flush()
     _apply(sale, header, lines, billing.get())
@@ -313,6 +315,8 @@ def delete(sale: Sale) -> None:
         path = self_billing.received_path(sale)
         if path is not None:
             path.unlink(missing_ok=True)
+    from app.services import delivery_invoicing
+    delivery_invoicing.on_invoice_deleted(sale)  # lot L1 : les bons redeviennent « à facturer »
     db.session.delete(sale)
     db.session.flush()
     if quote is not None and quote.status == "invoiced" and not Sale.query.filter_by(kind="invoice", quote_id=quote.id).count():

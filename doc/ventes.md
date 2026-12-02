@@ -98,6 +98,39 @@ défaut). Émis `D-AAAA-NNNN`, PDF avec « Bon pour accord » ; pas d'écriture.
 facture reprenant le devis (« Devis D-… » en référence) ; le devis devient **Facturé** (de nouveau
 Accepté si ce brouillon est supprimé).
 
+## Bons de livraison
+
+Module à activer dans Configuration › Structure (case **Bons de livraison**) : il ajoute Ventes ›
+Livraisons. Conception : `claudedocs/design_livraisons.md` (lot L1).
+
+**Nouveau bon** : client (son **adresse de livraison**, si elle est renseignée sur sa fiche, sinon son
+adresse), date, livraison par nos soins ou par un transporteur, référence du client, lignes (produit
+du catalogue ou désignation libre, quantité, unité, prix **facultatif**). **Reprendre le dernier bon**
+recopie les lignes du dernier bon du client ; Entrée dans la quantité de la dernière ligne en ajoute
+une. **Enregistrer et valider** : numéro `BL-AAAA-NNNN` (continu, jamais réutilisé), adresse figée,
+PDF avec un cadre « Reçu par » à signer à la main. Un bon validé ne se modifie plus : **Corriger**
+l'annule (motif) et ouvre une copie à valider ; **Annuler le bon** (motif) s'il n'est pas facturé.
+Aucune écriture comptable à la livraison.
+
+**Facturer** un ou plusieurs bons livrés **d'un même client et d'un même mois civil** (facture
+récapitulative, CGI art. 289-I-2) : depuis la liste (sélection), la fiche du bon ou **À facturer**.
+On obtient une facture **brouillon** ordinaire, à relire puis émettre :
+
+- prix : celui du bon, sinon celui du catalogue ; sans prix, la ligne est à 0 et la facture ne
+  s'émet pas tant qu'il n'est pas saisi ;
+- lignes : une par ligne de bon (avec « BL-… du … »), ou regroupées par produit et prix
+  (automatique au-delà de 3 bons) ;
+- mentions : « Livraisons : BL-… du … », période de livraison, référence du client, adresse de
+  livraison si elle diffère de l'adresse de facturation.
+
+Des bons de plusieurs mois : l'application propose une facture par mois. **Facturer le mois**
+(À facturer) prépare une facture brouillon par client pour ses bons du mois choisi. Supprimer le
+brouillon remet ses bons « à facturer » ; **Retirer** un bon de la facture brouillon aussi. Un avoir
+sur une facture émise laisse ses bons facturés.
+
+**À facturer** : bons livrés non facturés par client, du plus ancien, total HT estimé ; ceux de plus
+de 30 jours sont signalés.
+
 ## Factures récurrentes
 
 Ventes › Factures récurrentes : client, lignes, **périodicité** (mensuelle, trimestrielle,

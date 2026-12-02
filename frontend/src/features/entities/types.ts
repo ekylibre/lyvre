@@ -12,6 +12,8 @@ export interface Entity {
   siren: string | null; naf_code: string | null; naf_nomenclature: string | null;
   address_line1: string | null; address_line2: string | null; postal_code: string | null; city: string | null;
   country: string | null; person_kind: "individual" | "company" | null;
+  /** Lot L1 : adresse de livraison facultative (vide : l'adresse principale). */
+  delivery_line1?: string | null; delivery_line2?: string | null; delivery_postal_code?: string | null; delivery_city?: string | null;
   last_helloasso_membership: string | null; last_pos_membership: string | null; transactions: number;
   /** Lot AK3 : créé par une clé d'API, à vérifier. */
   origin?: AgentOrigin | null;

@@ -7,7 +7,7 @@ from app.extensions import db
 
 KINDS = ("quote", "invoice", "credit_note", "template")
 # Séries de numéros de l'application (V7) : D-2026-0001, F-2026-0001, AV-2026-0001.
-SERIES = {"quote": "D", "invoice": "F", "credit_note": "AV"}
+SERIES = {"quote": "D", "invoice": "F", "credit_note": "AV", "delivery_note": "BL"}  # BL : bons de livraison (lot L1)
 STATUS_LABELS = {
     "draft": "Brouillon", "issued": "Émise", "partially_paid": "Payée en partie", "paid": "Payée",
     "canceled": "Annulée",
@@ -85,6 +85,8 @@ class Sale(db.Model):
     lifecycle_reason = db.Column(db.Text)
     lifecycle_at = db.Column(db.DateTime)
     received_file = db.Column(db.String(300))       # fichier déposé, relatif au dossier de l'instance
+    # Lot L1 (design_livraisons.md § 2.1) : adresse de livraison figée (JSON), si différente de celle du client.
+    delivery_address = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 

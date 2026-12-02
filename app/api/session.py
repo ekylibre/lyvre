@@ -99,7 +99,7 @@ def _features(inst) -> set[str]:
     déclarations de TVA (un exercice les prépare dans Lyvre, lot T3 ; toujours pour une exploitation, dont la page
     indique le régime à renseigner), calculettes (au moins une pour ce type de structure)."""
     from app.services.calculators import charts_covered
-    return {*(["associates"] if inst.has_associates else []), *(["vat_returns"] if inst.chart == "agri" or _vat_prepared(inst) else []),
+    return {*(["associates"] if inst.has_associates else []), *(["deliveries"] if inst.has_deliveries else []), *(["vat_returns"] if inst.chart == "agri" or _vat_prepared(inst) else []),
             *(["calculators"] if inst.chart in charts_covered() else []), *_enabled_integrations(inst)}
 
 
@@ -140,6 +140,7 @@ def session_payload() -> dict:
                  "must_change_password": bool(current_user.must_change_password)},
         "instance": ({"id": inst.id, "slug": inst.slug, "label": inst.label, "chart": inst.chart,
                       "bookkeeping": inst.bookkeeping, "has_associates": bool(inst.has_associates),
+                      "has_deliveries": bool(inst.has_deliveries),
                       "integrations": _integrations(inst, role)}
                      if inst else None),
         "instances": [{"id": i.id, "label": i.label} for i in accessible_instances(current_user)],

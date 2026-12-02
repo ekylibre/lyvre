@@ -1,6 +1,7 @@
 """Ventes (lot S1, claudedocs/design_ventes.md) : factures et avoirs de l'application — liste,
 brouillons, émission (numéro, écriture VE, PDF Factur-X), avoir, PDF, envoi manuel par email ;
 réglages de facturation (mentions, IBAN, conditions, logo, message d'envoi)."""
+import json
 from contextlib import contextmanager
 from datetime import date
 from io import BytesIO
@@ -12,7 +13,7 @@ from app.extensions import db
 from app.models import Account, BankAccount, BankTransaction, Entity, Lease, RentReceipt, Sale, SalePayment
 from app.models.sale import OPERATION_TYPES, PAYMENT_METHODS, QUOTE_STATUS_LABELS, STATUS_LABELS
 from app.services import (
-    billing, catalog, external_config, projects, qonto_sales, sale_documents, sale_entry, sale_issue, sale_settlement,
+    billing, catalog, delivery_invoicing, external_config, projects, qonto_sales, sale_documents, sale_entry, sale_issue, sale_settlement,
     self_billing, superpdp, vat_codes,
 )
 from app.services.sale_entry import SaleError
@@ -120,6 +121,10 @@ def sale_detail(s: Sale) -> dict:
             "lease": {"id": s.lease_id, "unit_label": db.session.get(Lease, s.lease_id).unit_label}
             if s.lease_id and db.session.get(Lease, s.lease_id) else None,
             "recurrence_id": s.recurrence_id,
+            # Lot L1 : bons de livraison repris (« Retirer ce bon » tant que la facture est un brouillon).
+            "delivery_notes": [{"id": n.id, "number": n.number, "delivered_on": _iso(n.delivered_on)}
+                               for n in delivery_invoicing.notes_of(s)],
+            "delivery_address": json.loads(s.delivery_address) if s.delivery_address else None,
             "rent_receipts": [{"id": r.id, "kind": r.kind, "label": "Quittance" if r.kind == "quittance" else "Reçu",
                                "paid_cents": r.paid_cents, "sent_at": _iso(r.sent_at), "pdf_url": f"/api/v1/rent-receipts/{r.id}/pdf"}
                               for r in RentReceipt.query.filter_by(sale_id=s.id).order_by(RentReceipt.id)]}

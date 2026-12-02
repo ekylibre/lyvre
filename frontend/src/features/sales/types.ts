@@ -64,6 +64,9 @@ export interface SaleDetail extends Omit<SaleRow, "client"> {
   vat_rows: { rate: number; base: number; tax: number }[];
   journal_entry: { id: number; reference: string } | null; invoice: { id: number; number: string } | null;
   quote: { id: number; number: string | null } | null;
+  /** Lot L1 : bons de livraison repris par la facture ; adresse de livraison si différente de celle du client. */
+  delivery_notes?: { id: number; number: string | null; delivered_on: string }[];
+  delivery_address?: { address_line1: string | null; address_line2: string | null; postal_code: string | null; city: string | null } | null;
   invoices: { id: number; number: string | null; status: SaleStatus; total_cents: number }[];
   credit_notes: { id: number; number: string | null; status: SaleStatus; total_cents: number }[];
   remaining_credit_cents: number; issue_problems: string[]; recipients: string[];

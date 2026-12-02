@@ -21,6 +21,8 @@ class Instance(db.Model):
     # Module « Associés » (sociétés) : activé par l'administrateur de l'instance, d'office pour une
     # instance créée au plan SCI ; pilote le menu (lu sans ouvrir la base de l'instance).
     has_associates = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Module « Livraisons » (lot L1, design_livraisons.md C11) : bons de livraison, facturation de 1 à n bons.
+    has_deliveries = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     # Intégrations (interrupteurs, propositions écartées) : {"enabled": [...], "dismissed": [...]} ;
     # NULL tant que l'instance n'a pas été initialisée (external_config.ensure_initialized). Lu
     # sans ouvrir la base de l'instance (menus, session) ; les réglages restent dans cette base.

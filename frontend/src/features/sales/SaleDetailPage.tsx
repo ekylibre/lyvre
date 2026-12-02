@@ -118,6 +118,8 @@ export default function SaleDetailPage() {
   const rentReceipt = useAction(() => api.post<{ item: { pdf_url: string }; notices: Notice[] }>(`/api/v1/sales/${id}/rent-receipt`),
     { invalidate: [SALES_KEY] });
   const unpay = useAction((paymentId: number) => api.delete<{ item: SaleDetail; notices: Notice[] }>(`/api/v1/sale-payments/${paymentId}`));
+  const releaseNote = useAction((noteId: number) => api.post<{ notices: Notice[] }>(`/api/v1/sales/${id}/release-note`, { note_id: noteId }),
+    { invalidate: [SALES_KEY, ["delivery-notes"]] });
   const pdpSend = useAction(() => api.post<{ item: SaleDetail; notices: Notice[] }>(`/api/v1/sales/${id}/superpdp`), { invalidate: [SALES_KEY] });
 
   if (error) return <Alert color="brique" mt="md">{(error as Error).message}</Alert>;
@@ -258,6 +260,26 @@ export default function SaleDetailPage() {
           <Text fw={700}>Total {s.vat_mode === "none" ? "" : "TTC "}<MoneyText cents={s.total_cents} fw={700} /></Text>
         </Stack>
       </Paper>
+
+      {(s.delivery_notes?.length ?? 0) > 0 && (
+        <Paper p="md" mb="md">
+          <Title order={3} mb="xs">Bons livrés</Title>
+          {s.delivery_address && <Text size="sm" mb="xs">Adresse de livraison : {[s.delivery_address.address_line1, s.delivery_address.address_line2,
+            [s.delivery_address.postal_code, s.delivery_address.city].filter(Boolean).join(" ")].filter(Boolean).join(", ")}</Text>}
+          <Stack gap={4}>
+            {s.delivery_notes!.map((n) => (
+              <Group key={n.id} gap="sm">
+                <Anchor component={AppLink} href={`/delivery-notes/${n.id}`} size="sm" className="lv-num">{n.number}</Anchor>
+                <Text size="sm" className="lv-num">du {formatDate(n.delivered_on)}</Text>
+                {draft && <Can><ConfirmButton size="compact-sm" variant="subtle" title={`Retirer le bon ${n.number} ?`} confirmLabel="Retirer"
+                  message="Ses quantités sont retirées des lignes de la facture et le bon redevient « à facturer »."
+                  loading={releaseNote.isPending} onConfirm={() => releaseNote.mutate(n.id, {
+                    onSuccess: () => void client.invalidateQueries({ queryKey: key }) })}>Retirer</ConfirmButton></Can>}
+              </Group>
+            ))}
+          </Stack>
+        </Paper>
+      )}
 
       {s.kind === "invoice" && !draft && (
         <Paper p="md" mb="md">

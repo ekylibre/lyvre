@@ -51,6 +51,10 @@ def _ensure_instance_has_associates_column() -> None:
     _ensure_column("instances", "has_associates", "BOOLEAN NOT NULL DEFAULT 0")
 
 
+def _ensure_instance_has_deliveries_column() -> None:
+    _ensure_column("instances", "has_deliveries", "BOOLEAN NOT NULL DEFAULT 0")
+
+
 def _ensure_instance_integrations_column() -> None:
     _ensure_column("instances", "integrations", "TEXT")
 
@@ -107,6 +111,7 @@ def main() -> int:
         _ensure_instance_chart_column()
         _ensure_instance_bookkeeping_column()
         _ensure_instance_has_associates_column()
+        _ensure_instance_has_deliveries_column()
         _ensure_instance_integrations_column()
         _ensure_user_preferences_column()
         _ensure_user_must_change_password_column()
