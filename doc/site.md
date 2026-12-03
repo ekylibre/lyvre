@@ -153,7 +153,7 @@ Contrôles en production (sans serveur local) : un fichier de configuration Play
   Tilleuls » (factures, devis, bail, quittance, abonnements), « Atelier Bois & Cie » (société, factures),
   « EARL des Pins (fictive) » (jeu d'essai agricole `tests/fixtures/agri`, copié dans l'image). Puis le
   **GAEC JOULIN** de la démo unifiée Lyvre, Fourmy et Aiffel (§ ci-dessous).
-- **Compte** : `DEMO_EMAIL` / `DEMO_PASSWORD` (défaut `demo@lyvre.org` / `demo-lyvre`, les valeurs de la page
+- **Compte** : `DEMO_EMAIL` / `DEMO_PASSWORD` (défaut `demo@ekylibre.org` / `demo-gaec-joulin`, compte visiteur commun aux démos Lyvre, Fourmy et Aiffel ; les valeurs de la page
   `/demo/` du site), administrateur de chaque instance mais pas administrateur global. L'administrateur de
   `seed_meta.py` reçoit un mot de passe aléatoire et est désactivé.
 - **Remise à zéro** : à chaque démarrage (`DEMO_RESET_ON_START=1`) et chaque nuit à `DEMO_RESET_AT` (heure UTC,

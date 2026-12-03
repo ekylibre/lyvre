@@ -25,8 +25,8 @@ import re
 import smtplib
 from urllib.parse import urlsplit
 
-DEFAULT_EMAIL = "demo@lyvre.org"
-DEFAULT_PASSWORD = "demo-lyvre"
+DEFAULT_EMAIL = "demo@ekylibre.org"   # même compte visiteur dans Lyvre, Fourmy et Aiffel (demo-data, J8)
+DEFAULT_PASSWORD = "demo-gaec-joulin"
 MESSAGE = "Démonstration : action désactivée (données fictives partagées, remises à zéro chaque nuit)."
 NETWORK_MESSAGE = "Démonstration : les services externes sont désactivés."
 

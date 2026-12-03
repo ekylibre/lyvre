@@ -2,8 +2,9 @@
 # Même image que l'application, en mode démonstration (app/demo.py) : données fabriquées par
 # scripts/demo_seed.py, recréées à chaque démarrage et chaque nuit (DEMO_RESET_AT, heure UTC), appels
 # externes et SMTP coupés, écritures sensibles refusées. Les données vivent dans le conteneur.
-# Variables Dokploy (.env) : SECRET_KEY (obligatoire), DEMO_EMAIL / DEMO_PASSWORD (défaut demo@lyvre.org /
-# demo-lyvre, affichés sur la page de connexion et sur lyvre.org).
+# Variables Dokploy (.env) : SECRET_KEY (obligatoire), DEMO_EMAIL / DEMO_PASSWORD (défaut demo@ekylibre.org /
+# demo-gaec-joulin, le compte visiteur commun aux démos Lyvre, Fourmy et Aiffel ; affichés sur la page de
+# connexion et sur lyvre.org).
 # Démo unifiée GAEC JOULIN (ekylibre/demo-data, doc/site.md) : LYVRE_DEMO_ADMIN_TOKEN (rechargement par
 # l'orchestration, 32 caractères au moins) et LYVRE_DEMO_SERVICE_KEY (clé lyv_… de Duke, demo.aiffel.org),
 # depuis Infisical ; LYVRE_DEMO_GAEC=0 pour ne pas la charger. Seul volume : le cache des archives.

@@ -56,7 +56,7 @@ def test_instance_creation_and_password_refused(app, login_as):
 
 
 def test_password_forgot_refused_without_login(app):
-    _refused(app.test_client().post("/api/v1/session/password-forgot", json={"email": "demo@lyvre.org"}))
+    _refused(app.test_client().post("/api/v1/session/password-forgot", json={"email": "demo@ekylibre.org"}))
 
 
 def test_no_outgoing_call_nor_email(app):
@@ -75,17 +75,17 @@ def test_allowed_host_goes_through(app, monkeypatch):
 
 def test_credentials_on_login_page_and_session(app, login_as, monkeypatch):
     page = app.test_client().get("/login").get_data(as_text=True)
-    assert 'name="lyvre-demo" data-email="demo@lyvre.org" data-password="demo-lyvre"' in page
+    assert 'name="lyvre-demo" data-email="demo@ekylibre.org" data-password="demo-gaec-joulin"' in page
     body = login_as().get("/api/v1/session").get_json()
-    assert {k: body["demo"][k] for k in ("email", "password")} == {"email": "demo@lyvre.org", "password": "demo-lyvre"}
+    assert {k: body["demo"][k] for k in ("email", "password")} == {"email": "demo@ekylibre.org", "password": "demo-gaec-joulin"}
     assert body["demo"]["reloading"] is False      # démo GAEC JOULIN (lot W4) : version chargée dans « dataset »
 
 
 def test_seed_skipped_when_demo_account_exists(app):
     from scripts import demo_seed
 
-    user = User(email="demo@lyvre.org", is_admin=False)
-    user.set_password("demo-lyvre")
+    user = User(email="demo@ekylibre.org", is_admin=False)
+    user.set_password("demo-gaec-joulin")
     db.session.add(user)
     db.session.commit()
     before = db.session.query(Instance).count()

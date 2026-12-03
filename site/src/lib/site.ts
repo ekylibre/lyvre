@@ -8,8 +8,8 @@ export const CONTACT_EMAIL = import.meta.env.PUBLIC_CONTACT_EMAIL ?? "contact@ly
 
 /** Identifiants publics de la démonstration (données fictives, remises à zéro chaque nuit). */
 export const DEMO_LOGIN = {
-  email: import.meta.env.PUBLIC_DEMO_EMAIL ?? "demo@lyvre.org",
-  password: import.meta.env.PUBLIC_DEMO_PASSWORD ?? "demo-lyvre",
+  email: import.meta.env.PUBLIC_DEMO_EMAIL ?? "demo@ekylibre.org",
+  password: import.meta.env.PUBLIC_DEMO_PASSWORD ?? "demo-gaec-joulin",
 };
 
 export const NAV = [
