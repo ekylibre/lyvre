@@ -3,6 +3,9 @@
 - `flask agenda send-weekly [--date AAAA-MM-JJ] [--dry-run]` : résumé du lundi de l'échéancier aux abonnés des
   exploitations (lot AG9a.d) ; une ligne par envoi sur la sortie ; à planifier chaque lundi à 7 h
   (`doc/agenda.md`).
+- `flask demo load [--ref TAG] [--path DOSSIER] [--today AAAA-MM-JJ]` : démo unifiée GAEC JOULIN depuis
+  ekylibre/demo-data (`app/services/demo_load.py`, `doc/site.md` « Démo en ligne ») ; lancée au démarrage de la
+  démo et par `POST /api/v1/demo/reload`.
 """
 from datetime import date
 
@@ -30,5 +33,36 @@ def send_weekly_command(day, dry_run):
         raise SystemExit(1)
 
 
+demo_cli = AppGroup("demo", help="Démo unifiée GAEC JOULIN (ekylibre/demo-data).")
+
+
+@demo_cli.command("load")
+@click.option("--ref", default=None, help="Étiquette de ekylibre/demo-data (défaut : dernière version publiée).")
+@click.option("--path", default=None, help="Clone local de demo-data (au lieu de GitHub).")
+@click.option("--today", default=None, help="Jour du chargement (AAAA-MM-JJ, tests du décalage des dates).")
+def demo_load_command(ref, path, today):
+    """Charge le GAEC JOULIN ; l'ancienne base reste en place en cas d'échec."""
+    from app.services import demo_load
+
+    try:
+        day = date.fromisoformat(today) if today else None
+    except ValueError:
+        raise click.BadParameter("date attendue au format AAAA-MM-JJ", param_hint="--today") from None
+    wanted = path or ref or "latest"
+    demo_load.write_state(state="running", ref=wanted, started_at=demo_load.now_iso(), finished_at=None, error=None)
+    try:
+        summary = demo_load.load(ref=ref, path=path, today=day)
+    except Exception as exc:  # noqa: BLE001 — état écrit pour la route de suivi, code de sortie non nul
+        demo_load.write_state(state="failed", finished_at=demo_load.now_iso(), error=str(exc)[:1000])
+        click.echo(f"Échec du chargement de la démo ({wanted}) : {exc}", err=True)
+        raise SystemExit(1) from None
+    demo_load.write_state(state="done", ref=summary["ref"], version=summary["version"],
+                          finished_at=demo_load.now_iso(), error=None)
+    loaded = ", ".join(f"{k} {v}" for k, v in summary["counts"].items())
+    click.echo(f"Démo {summary['version']} chargée (jour {summary['today']}, décalage {summary['delta']} an(s)) : "
+               f"{loaded} ; clé de Duke {'posée' if summary['service_key'] else 'absente (LYVRE_DEMO_SERVICE_KEY)'}.")
+
+
 def register_commands(app):
     app.cli.add_command(agenda_cli)
+    app.cli.add_command(demo_cli)

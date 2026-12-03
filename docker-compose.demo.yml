@@ -1,9 +1,12 @@
 # Lyvre — démonstration publique (demo.lyvre.org, service Compose Dokploy « demo », lot L7 du site).
 # Même image que l'application, en mode démonstration (app/demo.py) : données fabriquées par
 # scripts/demo_seed.py, recréées à chaque démarrage et chaque nuit (DEMO_RESET_AT, heure UTC), appels
-# externes et SMTP coupés, écritures sensibles refusées. Aucun volume : les données vivent dans le conteneur.
+# externes et SMTP coupés, écritures sensibles refusées. Les données vivent dans le conteneur.
 # Variables Dokploy (.env) : SECRET_KEY (obligatoire), DEMO_EMAIL / DEMO_PASSWORD (défaut demo@lyvre.org /
 # demo-lyvre, affichés sur la page de connexion et sur lyvre.org).
+# Démo unifiée GAEC JOULIN (ekylibre/demo-data, doc/site.md) : LYVRE_DEMO_ADMIN_TOKEN (rechargement par
+# l'orchestration, 32 caractères au moins) et LYVRE_DEMO_SERVICE_KEY (clé lyv_… de Duke, demo.aiffel.org),
+# depuis Infisical ; LYVRE_DEMO_GAEC=0 pour ne pas la charger. Seul volume : le cache des archives.
 # En local : docker compose -f docker-compose.demo.yml -f docker-compose.demo.local.yml up --build, puis
 # http://localhost:5001.
 services:
@@ -35,9 +38,19 @@ services:
       ANTHROPIC_API_KEY: ""
       LEXICON_API_KEY: ""
       MAIL_SERVER: ""
+      # Démo unifiée GAEC JOULIN : archives de GitHub (seuls appels sortants permis), cache en volume.
+      LYVRE_DEMO_GAEC: ${LYVRE_DEMO_GAEC:-1}
+      LYVRE_DEMO_REF: ${LYVRE_DEMO_REF:-latest}
+      LYVRE_DEMO_CACHE_DIR: /app/demo-cache
+      DEMO_ALLOWED_HOSTS: api.github.com,codeload.github.com
+    volumes:
+      - demo-cache:/app/demo-cache
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:5000/login"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 120s
+      start_period: 180s
+
+volumes:
+  demo-cache:

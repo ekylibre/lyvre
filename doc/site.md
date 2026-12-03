@@ -151,18 +151,19 @@ Contrôles en production (sans serveur local) : un fichier de configuration Play
   structures fictives, créées comme dans l'application (migrations, plan comptable, règles) puis remplies par
   l'API : « Les Jardins Partagés » (association, adhérents HelloAsso, écritures, relevé à rapprocher), « SCI des
   Tilleuls » (factures, devis, bail, quittance, abonnements), « Atelier Bois & Cie » (société, factures),
-  « EARL des Pins (fictive) » (jeu d'essai agricole `tests/fixtures/agri`, copié dans l'image).
+  « EARL des Pins (fictive) » (jeu d'essai agricole `tests/fixtures/agri`, copié dans l'image). Puis le
+  **GAEC JOULIN** de la démo unifiée Lyvre, Fourmy et Aiffel (§ ci-dessous).
 - **Compte** : `DEMO_EMAIL` / `DEMO_PASSWORD` (défaut `demo@lyvre.org` / `demo-lyvre`, les valeurs de la page
   `/demo/` du site), administrateur de chaque instance mais pas administrateur global. L'administrateur de
   `seed_meta.py` reçoit un mot de passe aléatoire et est désactivé.
 - **Remise à zéro** : à chaque démarrage (`DEMO_RESET_ON_START=1`) et chaque nuit à `DEMO_RESET_AT` (heure UTC,
-  défaut `02:00`) : le conteneur arrête son processus principal, `restart: unless-stopped` le relance. Pas de
-  volume. Le dossier d'instance n'est vidé que s'il est vide ou porte le marqueur `.lyvre-demo` : posé par
+  défaut `02:00`) : le conteneur arrête son processus principal, `restart: unless-stopped` le relance. Seul
+  volume : le cache des archives du GAEC JOULIN. Le dossier d'instance n'est vidé que s'il est vide ou porte le marqueur `.lyvre-demo` : posé par
   erreur sur une vraie instance, `LYVRE_DEMO=1` arrête le conteneur sans rien effacer.
 - **Garde** : aucun appel sortant (`requests` limité à `DEMO_ALLOWED_HOSTS`, vide par défaut ; SMTP coupé) ;
   refus (403 `demo`) des écritures sur les instances, les utilisateurs, les mots de passe, les réglages
   d'intégration, les clés d'API, les paramètres réglementaires, la restauration Ekylibre, l'assistant, l'agent
-  et le serveur MCP ; pièces limitées à `DEMO_MAX_UPLOAD_MB` (10 Mo). Bandeau en tête de chaque page,
+  et le serveur MCP (sauf requêtes par clé d'API, § ci-dessous) ; pièces limitées à `DEMO_MAX_UPLOAD_MB` (10 Mo). Bandeau en tête de chaque page,
   identifiants sur la page de connexion.
 
 Les propositions « Activer … » (tableau de bord, intégrations, fenêtre « intégration désactivée ») sont masquées
@@ -176,4 +177,38 @@ Dans Dokploy : service **Compose** `demo` (projet « Lyvre », composeId `2Hhm4O
 docker compose -f docker-compose.demo.yml -f docker-compose.demo.local.yml up --build   # http://localhost:5001
 ```
 
-Tests : `.venv/bin/python -m pytest tests/test_demo.py`.
+Tests : `.venv/bin/python -m pytest tests/test_demo.py tests/test_demo_load.py`.
+
+### GAEC JOULIN (démo unifiée)
+
+La même ferme que sur demo.fourmy.org et demo.aiffel.org (assistant Duke), chargée depuis
+[ekylibre/demo-data](https://github.com/ekylibre/demo-data) (partie `lyvre/`, format `lyvre-demo/1`, licence
+CC-BY-SA) par `app/services/demo_load.py` :
+
+- **Commande** : `flask demo load [--ref TAG] [--path DOSSIER] [--today AAAA-MM-JJ]` ; sans option, la dernière
+  version publiée. Lancée par `docker/entrypoint.sh` après `demo_seed.py` (`LYVRE_DEMO_GAEC=1` par défaut,
+  étiquette `LYVRE_DEMO_REF`) ; sans GitHub, la dernière archive du cache (`LYVRE_DEMO_CACHE_DIR`, volume
+  `demo-cache`).
+- **Dates** : le jeu est daté de 2026 ; tout est décalé de `année du jour (Paris) − 2026` (29 février → 28) et ce
+  qui tombe après aujourd'hui est écarté. Mêmes cas que Fourmy et Aiffel (`ref/date-shift-cases.json`).
+- **Contenu** : exercices N-2 (import FEC) et N-1 (à-nouveaux puis écritures du FEC, clôture provisoire), puis
+  l'exercice N saisi par l'API comme un utilisateur : identité de la structure, tiers, catalogue, factures émises et
+  encaissées, bons de livraison des récoltes facturés ensemble (module Livraisons), achats comptabilisés et réglés
+  (relevé rapproché), investissement et registre des immobilisations (cumul au 31/12/N-1), dossiers d'aides PAC,
+  inventaire d'ouverture (cheptel), salaires et MSA.
+- **Tout ou rien** : la base est construite à part (`tenants/gaec-joulin.db.part`, instance temporaire
+  `gaec-joulin-chargement`), contrôlée (résultats des FEC, nombre de pièces), puis remplace l'ancienne d'un seul
+  renommage ; en cas d'échec, l'ancienne reste. Les autres processus rouvrent la base au changement de
+  `demo-version.json`.
+- **Comptes** : le visiteur (`DEMO_EMAIL`) est administrateur de la structure, comme des autres ; Duke
+  (`duke@demo.ekylibre.org`) est expert-comptable (lecture seule), avec la clé d'API `LYVRE_DEMO_SERVICE_KEY`
+  (`lyv_…`, Infisical) recréée à l'identique à chaque chargement. La garde de la démonstration laisse passer les
+  requêtes par clé sur `/mcp` et `/api/v1/agent/tools` (création de clés toujours refusée).
+- **Rechargement** par l'orchestration de demo-data (`reload-demos.yml`) : `POST /api/v1/demo/reload {ref}`
+  (202, sous-processus `flask demo load`) et `GET /api/v1/demo/status`, avec
+  `Authorization: Bearer $LYVRE_DEMO_ADMIN_TOKEN` (32 caractères au moins ; sinon 404). Le bandeau affiche la
+  version chargée et « Mise à jour de la démo en cours » pendant un rechargement.
+- **Réseau** : `DEMO_ALLOWED_HOSTS=api.github.com,codeload.github.com` (compose).
+
+Variables Dokploy en plus : `LYVRE_DEMO_ADMIN_TOKEN`, `LYVRE_DEMO_SERVICE_KEY` (Infisical `/demo-lyvre` et
+`/demo-shared`).

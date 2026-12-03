@@ -70,6 +70,12 @@ export interface Preferences {
 
 export interface DemoCredentials { email: string; password: string }
 
+/** Démo unifiée GAEC JOULIN (ekylibre/demo-data) : version chargée, rechargement en cours. */
+export interface DemoSession extends DemoCredentials {
+  dataset?: { version: string | null; license: string | null; loaded_at: string | null } | null;
+  reloading?: boolean;
+}
+
 /** Identifiants de la démonstration, lus avant la connexion dans la page (balise meta `lyvre-demo`). */
 export function demoCredentials(): DemoCredentials | null {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="lyvre-demo"]');
@@ -100,7 +106,7 @@ export interface Session {
   /** Services du serveur : Sirene si la clé de l'INSEE est configurée (lot G3). */
   services?: { sirene: boolean };
   /** Démonstration publique (LYVRE_DEMO) : identifiants partagés, bandeau ; absent ou null sinon. */
-  demo?: DemoCredentials | null;
+  demo?: DemoSession | null;
   csrf_token: string;
 }
 

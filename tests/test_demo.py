@@ -77,7 +77,8 @@ def test_credentials_on_login_page_and_session(app, login_as, monkeypatch):
     page = app.test_client().get("/login").get_data(as_text=True)
     assert 'name="lyvre-demo" data-email="demo@lyvre.org" data-password="demo-lyvre"' in page
     body = login_as().get("/api/v1/session").get_json()
-    assert body["demo"] == {"email": "demo@lyvre.org", "password": "demo-lyvre"}
+    assert {k: body["demo"][k] for k in ("email", "password")} == {"email": "demo@lyvre.org", "password": "demo-lyvre"}
+    assert body["demo"]["reloading"] is False      # démo GAEC JOULIN (lot W4) : version chargée dans « dataset »
 
 
 def test_seed_skipped_when_demo_account_exists(app):

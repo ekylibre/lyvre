@@ -20,7 +20,9 @@ bp = Blueprint("api", __name__, url_prefix="/api/v1")
 
 # Seules routes accessibles sans être connecté (toutes les autres : 401 JSON).
 PUBLIC_ENDPOINTS = {"api.login", "api.logout", "api.password_forgot", "api.password_reset_check",
-                    "api.password_reset", "api.app_version"}
+                    "api.password_reset", "api.app_version",
+                    # Démo unifiée (lot W4.4) : jeton d'administration de la démo, vérifié par la route.
+                    "api.demo_reload", "api.demo_status"}
 
 # Écritures permises en lecture seule (expert-comptable) : session et préférences personnelles.
 READ_ONLY_ALLOWED = {"api.login", "api.logout", "api.select_instance", "api.update_preferences",
@@ -239,7 +241,7 @@ def register_api(app):
 # Routes are attached to ``bp`` by these modules (import for side effects).
 from . import (  # noqa: E402,F401
     access, activity_report, agent, api_keys, assets, brevo, data_import, associate_expenses, associates, bank_accounts, bank_statements,
-    budgets, calculators, cash, cash_forecast, chart, coop_statements, customer_orders, deliveries, documents, ekylibre, entities, entries, ereporting, fiscal_years,
+    budgets, calculators, cash, cash_forecast, chart, coop_statements, customer_orders, deliveries, demo_load, documents, ekylibre, entities, entries, ereporting, fiscal_years,
     impact, imports, lettering,
     instances, integrations, journals, leases, lookups, members, notifications, odoo, organization, payouts,
     products, projects, purchases, receipts, reconciliation, regulatory, reports, rules, sales, search, session,
