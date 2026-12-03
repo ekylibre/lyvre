@@ -44,6 +44,8 @@ def demo_load_command(ref, path, today):
     """Charge le GAEC JOULIN ; l'ancienne base reste en place en cas d'échec."""
     from app.services import demo_load
 
+    _drop_root_privileges()
+
     try:
         day = date.fromisoformat(today) if today else None
     except ValueError:
@@ -61,6 +63,24 @@ def demo_load_command(ref, path, today):
     loaded = ", ".join(f"{k} {v}" for k, v in summary["counts"].items())
     click.echo(f"Démo {summary['version']} chargée (jour {summary['today']}, décalage {summary['delta']} an(s)) : "
                f"{loaded} ; clé de Duke {'posée' if summary['service_key'] else 'absente (LYVRE_DEMO_SERVICE_KEY)'}.")
+
+
+def _drop_root_privileges() -> None:
+    """Lancée en root (`docker exec … flask demo load`), la commande prend l'identité du propriétaire du
+    dossier d'instance (appuser dans l'image) : sinon la base et les fichiers d'état seraient à root, et le
+    serveur ne pourrait plus y écrire (« attempt to write a readonly database »)."""
+    import os
+
+    from flask import current_app
+
+    if not hasattr(os, "geteuid") or os.geteuid() != 0:
+        return
+    st = os.stat(current_app.instance_path)
+    if st.st_uid == 0:
+        return
+    os.setgroups([])
+    os.setgid(st.st_gid)
+    os.setuid(st.st_uid)
 
 
 def register_commands(app):

@@ -718,6 +718,24 @@ def _service_api_key(db, instance, user) -> bool:
     return True
 
 
+def _drop_staging(db, Instance) -> None:
+    """Supprime l'instance de chargement et tout ce qui la cite dans la méta-base (adhésions, clés…).
+    `query().delete()` ne déclenche pas les `ON DELETE CASCADE` (clés étrangères non appliquées par SQLite
+    ici) : sans ce ménage, une adhésion orpheline reprend l'identifiant libéré au chargement suivant."""
+    ids = [i for (i,) in db.session.query(Instance.id).filter_by(slug=STAGING_SLUG)]
+    if not ids:
+        return
+    # Par les classes du modèle (et non des tables nues) : la requête part vers la méta-base (bind).
+    for mapper in Instance.registry.mappers:
+        table = mapper.local_table
+        if table is Instance.__table__ or table.metadata is not Instance.metadata:
+            continue
+        for column in table.columns:
+            if any(fk.column.table is Instance.__table__ for fk in column.foreign_keys):
+                db.session.query(mapper.class_).filter(column.in_(ids)).delete(synchronize_session=False)
+    db.session.query(Instance).filter(Instance.id.in_(ids)).delete(synchronize_session=False)
+
+
 def load(ref: str | None = None, path: str | None = None, today: date | None = None, app=None) -> dict:
     """Charge le GAEC JOULIN ; renvoie le résumé (écrit aussi dans demo-version.json). Lève DemoLoadError."""
     from flask import current_app
@@ -743,7 +761,7 @@ def load(ref: str | None = None, path: str | None = None, today: date | None = N
     profile_src = bundle.json("profile.json")
     with app.app_context():
         provision_sqlite_database(f"sqlite:///{part}", chart=profile_src.get("chart") or "agri")
-        db.session.query(Instance).filter_by(slug=STAGING_SLUG).delete()
+        _drop_staging(db, Instance)
         staging = Instance(slug=STAGING_SLUG, label=f"{profile_src['label']} (chargement)", database_url=f"sqlite:///{part}",
                            chart=profile_src.get("chart") or "agri", bookkeeping="double", has_associates=True,
                            has_deliveries=True, is_active=True, integrations='{"enabled": [], "dismissed": []}')
@@ -793,7 +811,7 @@ def load(ref: str | None = None, path: str | None = None, today: date | None = N
     except BaseException:
         with app.app_context():
             db.session.rollback()
-            db.session.query(Instance).filter_by(slug=STAGING_SLUG).delete()
+            _drop_staging(db, Instance)
             db.session.commit()
             clear_engine_cache(staging_id)
         part.unlink(missing_ok=True)
@@ -802,7 +820,7 @@ def load(ref: str | None = None, path: str | None = None, today: date | None = N
     # 3. Remplacement atomique et inscription dans la méta-base.
     with app.app_context():
         clear_engine_cache(staging_id)
-        db.session.query(Instance).filter_by(slug=STAGING_SLUG).delete()
+        _drop_staging(db, Instance)
         db.session.commit()
         part.replace(final)
         instance = db.session.query(Instance).filter_by(slug=SLUG).first()

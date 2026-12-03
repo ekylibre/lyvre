@@ -19,14 +19,19 @@ SERVICE_KEY = "lyv_dukedemo01_" + "s" * 43
 ADMIN_TOKEN = "t" * 40
 
 
-@pytest.fixture(autouse=True)
-def app_env(monkeypatch):
+def _set_env(monkeypatch):
     monkeypatch.setenv("LYVRE_DEMO", "1")
     monkeypatch.setenv("LYVRE_DEMO_SERVICE_KEY", SERVICE_KEY)
     monkeypatch.setenv("LYVRE_DEMO_ADMIN_TOKEN", ADMIN_TOKEN)
     monkeypatch.delenv("DEMO_ALLOWED_HOSTS", raising=False)
     monkeypatch.setattr(requests.Session, "send", requests.Session.send)
     monkeypatch.setattr(smtplib.SMTP, "connect", smtplib.SMTP.connect)
+
+
+@pytest.fixture(autouse=True)
+def app_env(monkeypatch):
+    """Avant l'application (tests/conftest.py)."""
+    _set_env(monkeypatch)
 
 
 @pytest.fixture()
@@ -120,6 +125,15 @@ def test_full_load_then_failed_reload_keeps_the_base(demo_app, monkeypatch):
     assert final.stat().st_mtime_ns == before and not final.with_suffix(".db.part").exists()
     assert db.session.query(Instance).filter_by(slug=demo_load.STAGING_SLUG).first() is None
 
+    # Rechargement réussi ensuite : la base est remplacée. Régression (recette W6) : au troisième chargement,
+    # une adhésion orpheline de l'instance de chargement reprenait l'identifiant libéré (UNIQUE refusé).
+    monkeypatch.undo()
+    _set_env(monkeypatch)
+    again = demo_load.load(path=str(FIXTURE), today=date(2026, 3, 15), app=demo_app)
+    assert again["counts"] == summary["counts"] and final.stat().st_mtime_ns != before
+    staging_ids = {i for (i,) in db.session.query(Instance.id)}
+    assert all(m.instance_id in staging_ids for m in db.session.query(InstanceMembership))
+
 
 def test_reload_routes(demo_app, monkeypatch):
     started = []
@@ -145,3 +159,21 @@ def test_mcp_key_requests_pass_the_demo_guard():
     assert demo.blocked("POST", "/mcp", "") is True
     assert demo.blocked("POST", "/api/v1/agent/tools/get_balances", "Bearer lyv_abc_def") is False
     assert demo.blocked("POST", "/api/v1/agent/tools/get_balances", "") is True
+
+
+def test_cli_run_as_root_takes_the_instance_owner(demo_app, monkeypatch):
+    """`docker exec … flask demo load` tourne en root : les fichiers doivent rester au propriétaire de l'instance."""
+    import os
+    from types import SimpleNamespace
+
+    from app import commands
+
+    calls = []
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+    monkeypatch.setattr(os, "stat", lambda p, *a, **k: SimpleNamespace(st_uid=1000, st_gid=1000))
+    monkeypatch.setattr(os, "setgroups", lambda g: calls.append(("groups", g)))
+    monkeypatch.setattr(os, "setgid", lambda g: calls.append(("gid", g)))
+    monkeypatch.setattr(os, "setuid", lambda u: calls.append(("uid", u)))
+    with demo_app.app_context():
+        commands._drop_root_privileges()
+    assert calls == [("groups", []), ("gid", 1000), ("uid", 1000)]
