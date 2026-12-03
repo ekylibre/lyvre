@@ -37,6 +37,23 @@ READ_ONLY_ALLOWED = {"api.login", "api.logout", "api.select_instance", "api.upda
                      "api.agent_tools_call"}
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
+# Livreur (lot L4, design_livraisons.md § 6) : liste blanche, tout le reste est refusé (lecture comprise).
+DELIVERY_ALLOWED = {
+    "api.login", "api.logout", "api.select_instance", "api.update_preferences", "api.change_password",
+    "api.password_forgot", "api.password_reset_check", "api.password_reset", "api.session_info", "api.app_version",
+    "api.changelog", "api.notifications_list", "api.notifications_mark_read",
+    "api.delivery_notes_list", "api.delivery_notes_form_options", "api.delivery_notes_last", "api.delivery_notes_create",
+    "api.delivery_notes_detail", "api.delivery_notes_update", "api.delivery_notes_delete", "api.delivery_notes_deliver",
+    "api.delivery_notes_cancel", "api.delivery_notes_correct", "api.delivery_notes_copy", "api.delivery_notes_pdf",
+    "api.delivery_notes_send",
+    "api.customer_orders_list", "api.customer_orders_to_deliver", "api.customer_orders_detail", "api.customer_orders_create",
+    "api.customer_orders_update", "api.customer_orders_delete", "api.customer_orders_copy", "api.customer_orders_confirm",
+    "api.customer_orders_prepare_delivery", "api.customer_orders_due", "api.customer_orders_confirm_batch",
+    "api.sales_form_options",
+}
+# Routes des ventes permises au livreur pour une commande client seulement (saisie, accusé de commande, envoi).
+DELIVERY_ORDER_ENDPOINTS = {"api.sales_detail", "api.sales_pdf", "api.sales_send_one"}
+
 _HTTP_CODES = {
     400: "bad_request",
     401: "unauthenticated",
@@ -147,6 +164,23 @@ def _read_only_accountant():
 
 
 @bp.before_request
+def _delivery_scope():
+    """Livreur : commandes et bons de livraison seulement (ni facturation, ni comptabilité, ni réglages)."""
+    from app.access import current_role
+    from app.models.instance_membership import ROLE_DELIVERY
+
+    if current_role() != ROLE_DELIVERY or request.endpoint in DELIVERY_ALLOWED:
+        return None
+    if request.endpoint in DELIVERY_ORDER_ENDPOINTS:
+        from app.extensions import db
+        from app.models import Sale
+        sale = db.session.get(Sale, (request.view_args or {}).get("sale_id") or 0)
+        if sale is not None and sale.kind == "order":
+            return None
+    return error_response("delivery_scope", "Accès réservé aux commandes et bons de livraison (rôle livreur).", 403)
+
+
+@bp.before_request
 def _api_key_scope():
     """Clé d'API (lot AK1) : lecture seulement, dans les domaines de la clé (app/api_auth.py)."""
     from app.api_auth import authorize
@@ -205,7 +239,7 @@ def register_api(app):
 # Routes are attached to ``bp`` by these modules (import for side effects).
 from . import (  # noqa: E402,F401
     access, activity_report, agent, api_keys, assets, brevo, data_import, associate_expenses, associates, bank_accounts, bank_statements,
-    budgets, calculators, cash, cash_forecast, chart, coop_statements, documents, ekylibre, entities, entries, ereporting, fiscal_years,
+    budgets, calculators, cash, cash_forecast, chart, coop_statements, customer_orders, deliveries, documents, ekylibre, entities, entries, ereporting, fiscal_years,
     impact, imports, lettering,
     instances, integrations, journals, leases, lookups, members, notifications, odoo, organization, payouts,
     products, projects, purchases, receipts, reconciliation, regulatory, reports, rules, sales, search, session,

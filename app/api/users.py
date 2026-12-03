@@ -75,7 +75,8 @@ def users_list():
     instances = db.session.query(Instance).order_by(Instance.label).all()
     return jsonify(items=[user_payload(u) for u in users], meta={
         "instances": [{"value": str(i.id), "label": i.label} for i in instances],
-        "roles": [{"value": r, "label": ROLE_LABELS[r]} for r in ROLES]})
+        # Livreur (lot L4) : attribué depuis les accès d'une instance au module Livraisons, pas d'ici.
+        "roles": [{"value": r, "label": ROLE_LABELS[r]} for r in ROLES if r != "delivery"]})
 
 
 @bp.route("/users", methods=["POST"])

@@ -14,7 +14,7 @@ from app.services import billing, einvoice, organization, vat_codes
 from app.services.attachments import instance_dir
 from app.utils.money import euros
 
-TITLES = {"invoice": "Facture", "credit_note": "Avoir", "quote": "Devis"}
+TITLES = {"invoice": "Facture", "credit_note": "Avoir", "quote": "Devis", "order": "Accusé de commande"}
 UNIT_CODES = {"heure": "HUR", "jour": "DAY", "mois": "MON", "kg": "KGM", "m²": "MTK", "forfait": "C62", "unité": "C62"}
 
 
@@ -123,7 +123,19 @@ def render_html(sale: Sale) -> str:
         operation=OPERATION_TYPES.get(sale.operation_type, ""),
         iban=" ".join((settings.iban or "")[i:i + 4] for i in range(0, len(settings.iban or ""), 4)),
         default_penalty=billing.DEFAULT_LATE_PENALTY,
-        footer_line=f"{title} {sale.number or 'brouillon'} — {org.name}")
+        footer_line=f"{title} {sale.number or 'brouillon'} — {org.name}",
+        deliveries=_deliveries(sale), delivery_address=_delivery_address(sale))
+
+
+def _deliveries(sale: Sale) -> list:
+    """Lot L1 : bons de livraison repris par la facture (mention « Livraisons : BL-… du … »)."""
+    from app.services.delivery_invoicing import notes_of
+    return notes_of(sale)
+
+
+def _delivery_address(sale: Sale) -> dict | None:
+    import json
+    return json.loads(sale.delivery_address) if sale.delivery_address else None
 
 
 def einvoice_document(sale: Sale) -> einvoice.Document:

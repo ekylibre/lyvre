@@ -1,7 +1,7 @@
 // Membres d'une instance et lignes « utilisateur + rôle » saisies à la création d'une instance
 // (claudedocs/design_acces_instances.md §5).
 
-export type Role = "admin" | "treasurer" | "accountant";
+export type Role = "admin" | "treasurer" | "accountant" | "delivery";
 export type RoleOption = { value: string; label: string };
 
 export interface Member {
@@ -17,6 +17,7 @@ export const ROLE_HELP: Record<string, string> = {
   admin: "Tout, dont les accès, les intégrations et la clôture définitive.",
   treasurer: "Saisie, rapprochement, imports, clôture provisoire.",
   accountant: "Consulte toute la comptabilité et exporte le FEC, sans rien modifier.",
+  delivery: "Commandes et bons de livraison seulement : ni facturation, ni comptabilité.",
 };
 
 export interface MemberRow {

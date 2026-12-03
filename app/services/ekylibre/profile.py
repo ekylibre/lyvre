@@ -31,6 +31,7 @@ class Profile:
     copy_access_from: str | None = None
     dedupe_entity_names: bool = True      # Q5 : « nom (ville) », sinon « nom (#n° Ekylibre) »
     stock_reclass: bool = False           # RE4 : comptes de stock de l'ancien plan agricole → plan agricole Lyvre
+    excluded_entries: tuple = ()          # numéros Ekylibre d'écritures antérieures écartées des à-nouveaux calculés
     notes: tuple = ()                     # raisons des réglages détectés, pour le rapport
 
     @property
@@ -75,7 +76,7 @@ def first_open_year(data: EkyData) -> dict | None:
 
 
 def standard(data: EkyData, chart: str | None = None, start: date | None = None, until: date | None = None,
-             all_history: bool = False) -> Profile:
+             all_history: bool = False, excluded_entries: tuple = ()) -> Profile:
     """Profil `standard` réglé d'après la sauvegarde ; les arguments explicites l'emportent."""
     notes = []
     if chart is None:
@@ -98,7 +99,10 @@ def standard(data: EkyData, chart: str | None = None, start: date | None = None,
     reclass = chart == "agri"
     if reclass:
         notes.append("Comptes de stock reclassés de l'ancien plan agricole d'Ekylibre vers le plan agricole de Lyvre")
+    if excluded_entries:
+        notes.append(f"Écritures antérieures écartées des à-nouveaux : {', '.join(excluded_entries)}")
     return Profile(name="standard", chart=chart, start=start, until=until, absorb_purchase_vat=not subjected,
+                   excluded_entries=tuple(excluded_entries),
                    attachments_from=start.year if start else None, stock_reclass=reclass,
                    agronomy=AGRONOMY if chart == "agri" else frozenset(),
                    notes=tuple(notes))

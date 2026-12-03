@@ -1,6 +1,7 @@
 // Tableau de bord : « À traiter » et échéancier en tête (lot DB1), indicateurs de l'exercice, suivi du budget
 // (s'il y en a un), résultat, ventes et solde bancaire mensuels. Graphiques Mantine Charts (FM6), couleurs de la charte.
 import type { ReactNode } from "react";
+import { Navigate } from "react-router";
 import { Alert, Anchor, Center, Group, Loader, Paper, Select, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { AreaChart, BarChart, CompositeChart } from "@mantine/charts";
 import { useQuery } from "@tanstack/react-query";
@@ -25,6 +26,8 @@ interface Dashboard {
   /** Écritures en brouillard des exercices ouverts ; `old` : plus de 3 mois (lot F1). */
   drafts?: { drafts: number; old: number };
   agent?: { purchases: number; entities: number; entries: number; total: number };
+  /** Lot L4 : bons livrés non facturés depuis plus de 30 jours (module Livraisons). */
+  deliveries?: { count: number; estimated_cents: number } | null;
   monthly: Month[];
   meta: ReportMeta;
 }
@@ -79,6 +82,11 @@ function BudgetCard({ fyId }: { fyId: number }) {
 }
 
 export default function DashboardPage() {
+  // Livreur (lot L4) : pas de tableau de bord, accueil sur les bons de livraison.
+  return useCan().deliveryOnly ? <Navigate to="/delivery-notes/" replace /> : <DashboardContent />;
+}
+
+function DashboardContent() {
   const [params, setParams] = useUrlParams({ fy_id: "" });
   const can = useCan();
   const bookkeeping = useBookkeeping();
@@ -102,7 +110,7 @@ export default function DashboardPage() {
       ) : (
         <Stack gap="lg">
           <SimpleGrid cols={{ base: 1, lg: farm ? 2 : 1 }}>
-            <AttentionCard agent={can.write ? data.agent : null} drafts={can.write && bookkeeping === "double" ? data.drafts?.old ?? 0 : 0}
+            <AttentionCard agent={can.write ? data.agent : null} deliveries={data.deliveries ?? null} drafts={can.write && bookkeeping === "double" ? data.drafts?.old ?? 0 : 0}
               overdue={data.sales?.has_sales ? { count: data.sales.overdue_count, cents: data.sales.overdue_cents } : null} />
             {farm && <AgendaWeekCard />}
           </SimpleGrid>

@@ -52,6 +52,11 @@ class Entity(db.Model):
     city = db.Column(db.String(100))
     country = db.Column(db.String(60))
     person_kind = db.Column(db.String(12))       # individual | company
+    # Lot L1 (livraisons) : adresse de livraison facultative (vide : l'adresse principale).
+    delivery_line1 = db.Column(db.String(200))
+    delivery_line2 = db.Column(db.String(200))
+    delivery_postal_code = db.Column(db.String(10))
+    delivery_city = db.Column(db.String(100))
     # Ventes : compte client 411NNN (créé à la première facture) ; emails en copie des envois.
     customer_account_code = db.Column(db.String(20))
     billing_emails = db.Column(db.Text)

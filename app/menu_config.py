@@ -206,11 +206,25 @@ MENUS = [
         "label": "Ventes",
         "charts": _ALL,
         "bookkeeping": _DOUBLE,   # journal VE, comptes clients 411
-        "active": ["sales", "leases", "rent_indices"],
+        "active": ["sales", "leases", "rent_indices", "deliveries", "customer_orders"],
         "items": [
             {"key": "sales_list", "label": "Factures, avoirs et devis", "icon": "file-text", "endpoint": "sales.index", "charts": _ALL},
             {"key": "sales_due", "label": "À émettre", "icon": "file-clock", "endpoint": "sales.due", "charts": _ALL},
             {"key": "sales_recurring", "label": "Factures récurrentes", "icon": "repeat-2", "endpoint": "sales.recurring", "charts": _ALL},
+            {"key": "deliveries", "label": "Livraisons", "icon": "truck", "charts": _ALL, "feature": "deliveries",
+             "items": [                                                         # lot L1 (Instance.has_deliveries)
+                {"key": "deliveries_list", "label": "Bons de livraison", "icon": "package", "endpoint": "deliveries.index",
+                 "charts": _ALL, "feature": "deliveries"},
+                {"key": "deliveries_to_invoice", "label": "À facturer", "icon": "file-clock",
+                 "endpoint": "deliveries.to_invoice", "charts": _ALL, "feature": "deliveries"},
+                {"key": "customer_orders", "label": "Commandes clients", "icon": "shopping-cart",   # lot L2
+                 "endpoint": "customer_orders.index", "charts": _ALL, "feature": "deliveries"},
+                {"key": "customer_orders_to_deliver", "label": "À livrer", "icon": "calendar-clock",
+                 "endpoint": "customer_orders.to_deliver", "charts": _ALL, "feature": "deliveries"},
+                {"key": "customer_orders_recurring", "label": "Commandes permanentes", "icon": "repeat-2",   # lot L3
+                 "endpoint": "customer_orders.recurring", "charts": _ALL, "feature": "deliveries",
+                 "also": ["customer_orders.due"]},
+            ]},
             {"key": "cooperatives", "label": "Coopératives", "icon": "warehouse", "pictogram": "barn", "charts": ["agri"],
              "items": [
                 {"key": "sales_self_billed", "label": "Autofactures reçues", "icon": "file-input",

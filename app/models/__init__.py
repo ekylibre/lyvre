@@ -199,3 +199,4 @@ __all__ = [
     "BrevoLink",
 ]
 from .vat_return import VatReturn
+from .delivery import DeliveryNote, DeliveryNoteLine  # noqa: E402  (lot L1, livraisons)

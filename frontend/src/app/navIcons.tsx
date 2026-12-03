@@ -9,7 +9,7 @@ import {
   Handshake, Heart, HeartPulse, History, IdCard, KeyRound, Landmark, LayoutDashboard, ListChecks, ListFilter, ListTree,
   Megaphone, NotebookPen, Package, Percent, PiggyBank, Plug, Receipt, ReceiptEuro, ReceiptText, Recycle, Repeat,
   Repeat2, Ruler, Scale, ScrollText, Send, Settings, Settings2, ShieldCheck, ShoppingBag, ShoppingCart, Split, Sprout,
-  Store, Tags, Tractor, TrendingUp, Users, Wallet, Warehouse, Wrench, Zap,
+  Store, Tags, Tractor, TrendingUp, Truck, Users, Wallet, Warehouse, Wrench, Zap,
 } from "lucide-react";
 
 export const NAV_ICONS: Record<string, LucideIcon> = {
@@ -27,7 +27,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   "receipt-euro": ReceiptEuro, "receipt-text": ReceiptText, recycle: Recycle, repeat: Repeat, "repeat-2": Repeat2,
   ruler: Ruler, scale: Scale, "scroll-text": ScrollText, send: Send, settings: Settings, "settings-2": Settings2,
   "shield-check": ShieldCheck, "shopping-bag": ShoppingBag, "shopping-cart": ShoppingCart, split: Split,
-  sprout: Sprout, store: Store, tags: Tags, tractor: Tractor, "trending-up": TrendingUp, users: Users, wallet: Wallet,
+  sprout: Sprout, store: Store, tags: Tags, tractor: Tractor, "trending-up": TrendingUp, truck: Truck, users: Users, wallet: Wallet,
   warehouse: Warehouse, wrench: Wrench, zap: Zap,
 };
 

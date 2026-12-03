@@ -77,18 +77,21 @@ export function demoCredentials(): DemoCredentials | null {
   return email && password ? { email, password } : null;
 }
 
-export type InstanceRole = "admin" | "treasurer" | "accountant";
+export type InstanceRole = "admin" | "treasurer" | "accountant" | "delivery";
 
 export interface Session {
   user: { id: number; email: string; full_name: string | null; is_admin: boolean; must_change_password: boolean } | null;
   instance: { id: number; slug: string; label: string; chart: string; bookkeeping?: "double" | "simple";
     has_associates?: boolean;
+    /** Lot L1 : module Livraisons activé. */
+    has_deliveries?: boolean;
     /** Intégrations activées ; `proposed` : recommandées à proposer (administrateur de l'instance). */
     integrations?: { enabled: string[]; proposed: string[]; scopes?: Record<string, string[]> } } | null;
   instances: { id: number; label: string }[];
   /** Rôle sur l'instance courante ; `permissions` en découle (le serveur reste seul juge). */
   role?: InstanceRole | null;
-  permissions?: { write: boolean; instance_admin: boolean };
+  /** `scope = delivery` : livreur (lot L4), commandes et bons de livraison seulement. */
+  permissions?: { write: boolean; instance_admin: boolean; scope?: "delivery" };
   nav: NavMenu[];
   admin_links: { label: string; url: string }[];
   preferences: Preferences;
@@ -143,12 +146,14 @@ export function useDemo(): boolean {
   return !!useCurrentSession().demo;
 }
 
-export function useCan(): { write: boolean; instanceAdmin: boolean; role: InstanceRole | null } {
+export function useCan(): { write: boolean; instanceAdmin: boolean; role: InstanceRole | null; deliveryOnly: boolean } {
   const session = useCurrentSession();
   return {
     write: session.permissions?.write ?? true,
     instanceAdmin: session.permissions?.instance_admin ?? false,
     role: session.role ?? null,
+    /** Livreur (lot L4) : ni facturation, ni comptabilité. */
+    deliveryOnly: session.permissions?.scope === "delivery",
   };
 }
 

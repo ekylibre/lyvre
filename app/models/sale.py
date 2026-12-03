@@ -5,9 +5,9 @@ from datetime import datetime
 
 from app.extensions import db
 
-KINDS = ("quote", "invoice", "credit_note", "template")
+KINDS = ("quote", "invoice", "credit_note", "template", "order")  # order : commande client (lot L2)
 # Séries de numéros de l'application (V7) : D-2026-0001, F-2026-0001, AV-2026-0001.
-SERIES = {"quote": "D", "invoice": "F", "credit_note": "AV"}
+SERIES = {"quote": "D", "invoice": "F", "credit_note": "AV", "delivery_note": "BL", "order": "C"}  # BL, C : livraisons (L1, L2)
 STATUS_LABELS = {
     "draft": "Brouillon", "issued": "Émise", "partially_paid": "Payée en partie", "paid": "Payée",
     "canceled": "Annulée",
@@ -15,7 +15,13 @@ STATUS_LABELS = {
 # Devis (lot S3) : émis, accepté, refusé, facturé ; « expiré » se lit (émis, date de validité passée).
 QUOTE_STATUS_LABELS = {
     "draft": "Brouillon", "issued": "Envoyé", "accepted": "Accepté", "refused": "Refusé", "expired": "Expiré",
-    "invoiced": "Facturé",
+    "invoiced": "Facturé", "ordered": "Commandé",
+}
+# Commande client (lot L2, design_livraisons.md § 3.2) : statuts stockés draft, confirmed, closed, canceled ;
+# « livrée en partie » et « livrée » se calculent des bons livrés (customer_orders.display_status).
+ORDER_STATUS_LABELS = {
+    "draft": "Brouillon", "confirmed": "Confirmée", "partially_delivered": "Livrée en partie", "delivered": "Livrée",
+    "closed": "Soldée", "canceled": "Annulée",
 }
 QUOTE_VALIDITY_DAYS = 30
 OPERATION_TYPES = {"goods": "Livraison de biens", "services": "Prestation de services", "both": "Biens et services"}
@@ -85,6 +91,12 @@ class Sale(db.Model):
     lifecycle_reason = db.Column(db.Text)
     lifecycle_at = db.Column(db.DateTime)
     received_file = db.Column(db.String(300))       # fichier déposé, relatif au dossier de l'instance
+    # Lot L1 (design_livraisons.md § 2.1) : adresse de livraison figée (JSON), si différente de celle du client.
+    delivery_address = db.Column(db.Text)
+    # Lot L2 : commande client — date de livraison souhaitée, motif du solde ; facture → commande d'origine.
+    requested_date = db.Column(db.Date)
+    closed_reason = db.Column(db.Text)
+    order_id = db.Column(db.Integer, db.ForeignKey("sales.id", ondelete="SET NULL"))
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
@@ -178,7 +190,9 @@ class SaleEmail(db.Model):
     __tablename__ = "sale_emails"
 
     id = db.Column(db.Integer, primary_key=True)
-    sale_id = db.Column(db.Integer, db.ForeignKey("sales.id", ondelete="CASCADE"), nullable=False, index=True)
+    # Lot L4 : envoi d'une vente, ou d'un bon de livraison (`delivery_note_id`, `sale_id` vide).
+    sale_id = db.Column(db.Integer, db.ForeignKey("sales.id", ondelete="CASCADE"), index=True)
+    delivery_note_id = db.Column(db.Integer, db.ForeignKey("delivery_notes.id", ondelete="CASCADE"), index=True)
     purpose = db.Column(db.String(10), nullable=False, default="send")   # send | reminder
     channel = db.Column(db.String(6), nullable=False, default="smtp")    # smtp | qonto
     recipients = db.Column(db.Text, nullable=False)
@@ -211,7 +225,12 @@ class BillingSettings(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
-FREQUENCIES = {"monthly": "Mensuelle", "quarterly": "Trimestrielle", "yearly": "Annuelle"}
+FREQUENCIES = {"monthly": "Mensuelle", "quarterly": "Trimestrielle", "yearly": "Annuelle",
+               # Lot L3 : commandes permanentes seulement (jour de livraison `Recurrence.weekday`).
+               "weekly": "Hebdomadaire", "biweekly": "Toutes les deux semaines"}
+WEEKLY_FREQUENCIES = ("weekly", "biweekly")
+RECURRENCE_TARGETS = ("invoice", "order")
+WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 
 
 class Recurrence(db.Model):
@@ -230,6 +249,10 @@ class Recurrence(db.Model):
     next_date = db.Column(db.Date, nullable=False)
     qonto_emit = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    # Lot L3 (design_livraisons.md § 2.3) : échéances préparées en factures (`invoice`) ou en commandes clients
+    # (`order`, commandes permanentes) ; jour de livraison 0 (lundi) à 6 des fréquences hebdomadaires.
+    target_kind = db.Column(db.String(8), nullable=False, default="invoice", server_default="invoice")
+    weekday = db.Column(db.Integer)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     template = db.relationship("Sale", foreign_keys=[template_id], cascade="all, delete-orphan", single_parent=True)

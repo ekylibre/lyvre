@@ -89,7 +89,8 @@ def _sales():
     from app.services import sale_documents
     for s in Sale.query.filter(Sale.pdf_path.isnot(None)):
         yield Doc("sale", sale_documents.filename(s), s.issue_date, f"/api/v1/sales/{s.id}/pdf",
-                  f"Pièce {s.number or s.id}", f"/sales/{s.id}", party=s.entity.name if s.entity else None,
+                  f"Pièce {s.number or s.id}", f"/customer-orders/{s.id}" if s.kind == "order" else f"/sales/{s.id}",
+                  party=s.entity.name if s.entity else None,
                   mime="application/pdf", path=_instance_file(s.pdf_path))
 
 

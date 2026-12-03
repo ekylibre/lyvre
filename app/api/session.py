@@ -54,6 +54,29 @@ def _resolve_nav(menus):
     return resolved
 
 
+# Livreur (lot L4) : seules ces entrées du menu Ventes › Livraisons.
+DELIVERY_NAV_KEYS = {"deliveries_list", "customer_orders", "customer_orders_to_deliver"}
+
+
+def _delivery_nav(nav: list[dict], role) -> list[dict]:
+    from app.models.instance_membership import ROLE_DELIVERY
+    if role != ROLE_DELIVERY:
+        return nav
+
+    def keep(entries):
+        out = []
+        for entry in entries:
+            if entry.get("items"):
+                items = keep(entry["items"])
+                if items:
+                    out.append({**entry, "items": items})
+            elif entry.get("key") in DELIVERY_NAV_KEYS:
+                out.append(entry)
+        return out
+
+    return keep(nav)
+
+
 def preferences_of(user) -> dict:
     try:
         value = json.loads(user.preferences or "{}")
@@ -99,7 +122,7 @@ def _features(inst) -> set[str]:
     déclarations de TVA (un exercice les prépare dans Lyvre, lot T3 ; toujours pour une exploitation, dont la page
     indique le régime à renseigner), calculettes (au moins une pour ce type de structure)."""
     from app.services.calculators import charts_covered
-    return {*(["associates"] if inst.has_associates else []), *(["vat_returns"] if inst.chart == "agri" or _vat_prepared(inst) else []),
+    return {*(["associates"] if inst.has_associates else []), *(["deliveries"] if inst.has_deliveries else []), *(["vat_returns"] if inst.chart == "agri" or _vat_prepared(inst) else []),
             *(["calculators"] if inst.chart in charts_covered() else []), *_enabled_integrations(inst)}
 
 
@@ -140,12 +163,13 @@ def session_payload() -> dict:
                  "must_change_password": bool(current_user.must_change_password)},
         "instance": ({"id": inst.id, "slug": inst.slug, "label": inst.label, "chart": inst.chart,
                       "bookkeeping": inst.bookkeeping, "has_associates": bool(inst.has_associates),
+                      "has_deliveries": bool(inst.has_deliveries),
                       "integrations": _integrations(inst, role)}
                      if inst else None),
         "instances": [{"id": i.id, "label": i.label} for i in accessible_instances(current_user)],
         "role": role, "permissions": permissions(role),
-        "nav": _resolve_nav(build_nav(chart=inst.chart, is_admin=role == "admin", bookkeeping=inst.bookkeeping,
-                                      features=_features(inst)))
+        "nav": _delivery_nav(_resolve_nav(build_nav(chart=inst.chart, is_admin=role == "admin", bookkeeping=inst.bookkeeping,
+                                                    features=_features(inst))), role)
         if inst else [],
         # Menu de l'utilisateur (en-tête) : administration réservée aux admins.
         "admin_links": ([{"label": "Utilisateurs", "url": url_for("users.index")},

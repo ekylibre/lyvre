@@ -84,6 +84,7 @@ def run_import(source_path, make_profile, meta_url: str, slug: str, label: str, 
                                    attachments_from=profile.attachments_from, profile=profile)
             db.session.commit()
             text = report.render(data, mapping, results, str(source_path), dry_run=False, imported=ctx, profile=profile)
+            deliveries = bool(ctx.stats.get("delivery_notes"))   # lot L5 : module Livraisons activé si bons repris
             db.session.remove()
             db.engine.dispose()
     except BaseException:
@@ -98,7 +99,7 @@ def run_import(source_path, make_profile, meta_url: str, slug: str, label: str, 
         instance = db.session.query(Instance).filter_by(slug=slug).first()
         if instance is None:
             instance = Instance(slug=slug, label=label, chart=profile.chart, bookkeeping="double",
-                                database_url=f"sqlite:///{final}", has_associates=associates,
+                                database_url=f"sqlite:///{final}", has_associates=associates, has_deliveries=deliveries,
                                 integrations='{"enabled": [], "dismissed": []}')
             db.session.add(instance)
             db.session.flush()
@@ -109,5 +110,6 @@ def run_import(source_path, make_profile, meta_url: str, slug: str, label: str, 
                     db.session.add(InstanceMembership(user_id=member.user_id, instance_id=instance.id, role=member.role))
         else:
             instance.database_url = f"sqlite:///{final}"
+            instance.has_deliveries = instance.has_deliveries or deliveries
         db.session.commit()
     return text, 0

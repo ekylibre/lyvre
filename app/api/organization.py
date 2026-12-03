@@ -18,7 +18,7 @@ COMPANY_FIELDS = ("has_associates", "associate_interest_rate", "jei_since")
 def organization_payload(org) -> dict:
     return {**{key: getattr(org, key) for key in organization.FIELDS}, "fec_ready": bool(org.siren),
             "share_capital": organization.share_capital_text(org), "rcs_mention": organization.rcs_mention(org),
-            "has_associates": associates.enabled(),
+            "has_associates": associates.enabled(), "has_deliveries": bool(getattr(g.get("current_instance"), "has_deliveries", False)),
             "associate_interest_rate": format_rate(org.associate_interest_rate_bp).replace(" %", ""),
             "jei_since": org.jei_since.isoformat() if org.jei_since else None,
             "vat_due_day": str(org.vat_due_day) if org.vat_due_day else "",
@@ -43,6 +43,9 @@ def organization_update():
         raise ApiError("validation_error", "Champs invalides.", status=422, fields=errors)
     if "has_associates" in data:
         instance.has_associates = bool(data["has_associates"])  # base méta, même session
+        db.session.commit()
+    if "has_deliveries" in data:  # lot L1 : module Livraisons (toutes structures)
+        instance.has_deliveries = bool(data["has_deliveries"])
         db.session.commit()
     notices = [notice("Identité de la structure enregistrée.")]
     if was_enabled and not instance.has_associates:

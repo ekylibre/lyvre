@@ -65,12 +65,15 @@
 <div class="meta">
   <div><b>Date</b>{{ date(sale.issue_date) }}</div>
   {% if sale.kind == "invoice" and sale.due_date %}<div><b>Échéance</b>{{ date(sale.due_date) }}</div>{% endif %}
+  {% if sale.kind == "order" and sale.requested_date %}<div><b>Livraison souhaitée</b>{{ date(sale.requested_date) }}</div>{% endif %}
   {% if sale.kind == "quote" and sale.validity_date %}<div><b>Valable jusqu'au</b>{{ date(sale.validity_date) }}</div>{% endif %}
-  {% if sale.service_start or sale.service_end %}<div><b>Période</b>{{ date(sale.service_start) }} – {{ date(sale.service_end) }}</div>{% endif %}
+  {% if sale.service_start or sale.service_end %}<div><b>{{ "Période de livraison" if deliveries else "Période" }}</b>{{ date(sale.service_start) }} – {{ date(sale.service_end) }}</div>{% endif %}
   <div><b>Opération</b>{{ operation }}</div>
   {% if sale.purchase_order %}<div><b>Votre référence</b>{{ sale.purchase_order }}</div>{% endif %}
   {% if invoice %}<div><b>Facture d'origine</b>{{ invoice.number }} du {{ date(invoice.issue_date) }}</div>{% endif %}
 </div>
+{% if deliveries %}<p><b>Livraisons :</b> {% for d in deliveries %}{{ d.number }} du {{ date(d.delivered_on) }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+{% if delivery_address %}<p><b>Adresse de livraison :</b> {{ delivery_address.address_line1 or "" }}{% if delivery_address.address_line2 %}, {{ delivery_address.address_line2 }}{% endif %}, {{ delivery_address.postal_code or "" }} {{ delivery_address.city or "" }}</p>{% endif %}
 {% if sale.header %}<p>{{ sale.header }}</p>{% endif %}
 {% if sale.credit_reason %}<p><b>Motif :</b> {{ sale.credit_reason }}</p>{% endif %}
 
@@ -107,6 +110,7 @@
   {% if sale.kind == "invoice" and settings.iban %}<div class="bank">Règlement par virement — IBAN <b>{{ iban }}</b>{% if settings.bic %} — BIC {{ settings.bic }}{% endif %} — référence : {{ sale.number or "" }}</div>{% endif %}
   {% if settings.footer %}<p class="desc">{{ settings.footer }}</p>{% endif %}
 </div>
+{% if sale.kind == "order" %}<p class="notes">Commande enregistrée : elle sera facturée d'après les quantités effectivement livrées.</p>{% endif %}
 {% if sale.kind == "quote" %}
 <div class="agreement">Bon pour accord — date, nom et signature du client :</div>
 {% endif %}

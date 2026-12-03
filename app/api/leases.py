@@ -11,7 +11,7 @@ from app.extensions import db
 from app.models import (
     Account, BankAccount, Lease, LeaseItem, LeaseRevision, LeaseSignature, Recurrence, RentIndex, RentReceipt, Sale,
 )
-from app.models.sale import FREQUENCIES
+from app.models.sale import FREQUENCIES, WEEKDAYS, WEEKLY_FREQUENCIES
 from app.access import instance_admin_required
 from app.services import (
     external_config, geodata, lease_documents, lease_signatures, leases, organization, recurrence, sale_entry,
@@ -48,7 +48,10 @@ def recurrence_payload(rec: Recurrence, detail: bool = False) -> dict:
            "in_advance": rec.in_advance, "next_date": _iso(rec.next_date), "qonto_emit": rec.qonto_emit,
            "active": rec.active, "client": {"id": t.entity_id, "name": t.entity.name}, "total_cents": t.total_cents,
            "lease": {"id": lease.id, "unit_label": lease.unit_label} if lease else None,
-           "invoices": Sale.query.filter_by(recurrence_id=rec.id).count()}
+           "invoices": Sale.query.filter_by(recurrence_id=rec.id).count(),
+           # Lot L3 : commande permanente (cible) et jour de livraison des fréquences hebdomadaires.
+           "target_kind": rec.target_kind, "weekday": rec.weekday,
+           "weekday_label": WEEKDAYS[rec.weekday] if rec.weekday is not None else None}
     if detail:
         row.update(operation_type=t.operation_type, terms=t.terms or "", header=t.header or "", footer=t.footer or "",
                    purchase_order=t.purchase_order or "", lines=[_line(l) for l in t.lines])
@@ -59,9 +62,14 @@ def recurrence_payload(rec: Recurrence, detail: bool = False) -> dict:
 
 @bp.route("/recurrences")
 def recurrences_list():
-    rows = Recurrence.query.order_by(Recurrence.active.desc(), Recurrence.next_date).all()
+    """`?target=order` : commandes permanentes (lot L3) ; sinon les factures récurrentes."""
+    target = "order" if request.args.get("target") == "order" else "invoice"
+    rows = (Recurrence.query.filter(Recurrence.target_kind == target)
+            .order_by(Recurrence.active.desc(), Recurrence.next_date).all())
+    frequencies = {k: v for k, v in FREQUENCIES.items() if target == "order" or k not in WEEKLY_FREQUENCIES}
     return jsonify(items=[recurrence_payload(r) for r in rows],
-                   meta={"frequencies": [{"value": k, "label": v} for k, v in FREQUENCIES.items()]})
+                   meta={"frequencies": [{"value": k, "label": v} for k, v in frequencies.items()],
+                         "weekdays": [{"value": str(i), "label": d} for i, d in enumerate(WEEKDAYS)]})
 
 
 @bp.route("/recurrences", methods=["POST"])

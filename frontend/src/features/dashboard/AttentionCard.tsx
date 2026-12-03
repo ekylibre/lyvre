@@ -35,8 +35,10 @@ export function agentSignalHref(agent: AgentCounts): string {
   return "/entities/";
 }
 
-export function AttentionCard({ drafts, overdue, agent }: {
+export function AttentionCard({ drafts, overdue, agent, deliveries }: {
   drafts: number; overdue: { count: number; cents: number } | null; agent?: AgentCounts | null;
+  /** Lot L4 : bons livrés non facturés depuis plus de 30 jours. */
+  deliveries?: { count: number; estimated_cents: number } | null;
 }) {
   const { data: forecast } = useForecast();
   const proposed = useCurrentSession().instance?.integrations?.proposed ?? [];
@@ -54,6 +56,12 @@ export function AttentionCard({ drafts, overdue, agent }: {
     signals.push({ key: "overdue", tone: "brique", icon: <IconTile icon="file-clock" size={32} color="brique" />,
       title: `${overdue.count} facture(s) échue(s) à relancer`, detail: <><MoneyText cents={overdue.cents} size="xs" /> restant dû</>,
       action: <Anchor component={AppLink} href="/sales/?overdue=1" size="sm">Relancer</Anchor> });
+  }
+  if (deliveries?.count) {
+    signals.push({ key: "deliveries", tone: "paille", icon: <IconTile icon="truck" size={32} color="paille" />,
+      title: `${deliveries.count} bon(s) de livraison non facturé(s) depuis plus de 30 jours`,
+      detail: <><MoneyText cents={deliveries.estimated_cents} size="xs" /> HT estimés</>,
+      action: <Anchor component={AppLink} href="/delivery-notes/to-invoice" size="sm">Facturer</Anchor> });
   }
   if (agent?.total) {
     const parts = [agent.purchases && `${agent.purchases} facture(s) d'achat`, agent.entities && `${agent.entities} tiers`,

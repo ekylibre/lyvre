@@ -193,6 +193,8 @@ def list_sales(args: dict) -> dict:
     kind = args.get("kind")
     if kind in ("quote", "invoice", "credit_note"):
         query = query.filter(Sale.kind == kind)
+    else:  # commandes clients (lot L2) et modèles récurrents : pas des pièces de vente
+        query = query.filter(Sale.kind.in_(("quote", "invoice", "credit_note")))
     if start:
         query = query.filter(Sale.issue_date >= start)
     if end:

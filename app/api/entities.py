@@ -76,7 +76,9 @@ def tiers_list():
                           for e in entities], meta=_meta())
 
 
-ADDRESS_FIELDS = {"address_line1": 200, "address_line2": 200, "postal_code": 10, "city": 100, "country": 60}
+ADDRESS_FIELDS = {"address_line1": 200, "address_line2": 200, "postal_code": 10, "city": 100, "country": 60,
+                  # Lot L1 : adresse de livraison facultative (vide : l'adresse principale).
+                  "delivery_line1": 200, "delivery_line2": 200, "delivery_postal_code": 10, "delivery_city": 100}
 PERSON_KINDS = ("individual", "company")
 
 

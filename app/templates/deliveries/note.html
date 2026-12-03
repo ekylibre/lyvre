@@ -1,0 +1,87 @@
+{#- Bon de livraison (lot L1, design_livraisons.md § 5) : vendeur, client, adresse de livraison, date,
+    mode, lignes (prix si demandé), cadre de réception à signer à la main (D2). Pas de valeur fiscale. -#}
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bon de livraison {{ note.number or "brouillon" }}</title>
+<style>
+  @page { size: A4; margin: 15mm 15mm 22mm;
+    @bottom-center { content: "{{ footer_line }} — page " counter(page) " / " counter(pages); font-family: "DejaVu Sans", sans-serif; font-size: 7.5pt; color: #555; } }
+  body { font-family: "DejaVu Sans", sans-serif; font-size: 9pt; color: #111; line-height: 1.35; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8mm; }
+  .seller img { max-height: 20mm; max-width: 60mm; display: block; margin-bottom: 2mm; }
+  .seller .name { font-size: 11pt; font-weight: bold; }
+  .doc { text-align: right; }
+  .doc h1 { font-size: 16pt; margin: 0; letter-spacing: 0.5pt; }
+  .doc .number { font-size: 11pt; font-weight: bold; margin-top: 1mm; }
+  .draft { color: #b3261e; font-weight: bold; font-size: 12pt; }
+  .client { margin: 0 0 6mm 95mm; padding: 3mm 4mm; border: 0.3mm solid #999; }
+  .client .label { font-size: 7.5pt; color: #555; text-transform: uppercase; }
+  .meta { display: flex; gap: 8mm; margin-bottom: 5mm; font-size: 8.5pt; }
+  .meta b { display: block; font-size: 7.5pt; color: #555; font-weight: normal; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 7.5pt; text-transform: uppercase; color: #333; border-bottom: 0.4mm solid #222; padding: 1.5mm; text-align: left; }
+  td { border-bottom: 0.2mm solid #bbb; padding: 1.5mm; vertical-align: top; }
+  .num { text-align: right; white-space: nowrap; }
+  .desc { color: #444; font-size: 8pt; }
+  .totals { width: 75mm; margin: 4mm 0 0 auto; }
+  .totals td { border: none; padding: 0.8mm 1.5mm; }
+  .totals .grand td { border-top: 0.4mm solid #222; font-weight: bold; font-size: 10.5pt; }
+  .notes { margin-top: 6mm; font-size: 8pt; }
+  .notes p { margin: 0 0 1.5mm; }
+  .bank { margin-top: 4mm; padding: 2mm 3mm; background: #f1f3ef; font-size: 8.5pt; }
+  .received { margin-top: 10mm; display: flex; gap: 6mm; }
+  .received div { flex: 1; height: 28mm; border: 0.3mm solid #999; padding: 2mm 3mm; font-size: 8.5pt; }
+  .agreement { margin-top: 8mm; margin-left: auto; width: 80mm; height: 30mm; border: 0.3mm solid #999; padding: 2mm 3mm; font-size: 8.5pt; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="seller">
+    {% if logo_src %}<img src="{{ logo_src }}" alt="">{% endif %}
+    <div class="name">{{ org.name }}</div>
+    <div>{{ org.address_line1 or "" }}{% if org.address_line2 %}<br>{{ org.address_line2 }}{% endif %}</div>
+    <div>{{ org.postal_code or "" }} {{ org.city or "" }}</div>
+    {% if rcs_mention %}<div>{{ rcs_mention }}</div>{% endif %}
+  </div>
+  <div class="doc">
+    <h1>BON DE LIVRAISON</h1>
+    {% if note.number %}<div class="number">N° {{ note.number }}</div>{% else %}<div class="draft">BROUILLON</div>{% endif %}
+    {% if note.status == "canceled" %}<div class="draft">ANNULÉ</div>{% endif %}
+  </div>
+</div>
+
+<div class="client">
+  <div class="label">Livré à</div>
+  <b>{{ client.name }}</b><br>
+  {{ address.address_line1 or "" }}{% if address.address_line2 %}<br>{{ address.address_line2 }}{% endif %}<br>
+  {{ address.postal_code or "" }} {{ address.city or "" }}
+</div>
+
+<div class="meta">
+  <div><b>Date de livraison</b>{{ date(note.delivered_on) }}</div>
+  <div><b>Livraison</b>{{ mode }}{% if note.carrier_name %} — {{ note.carrier_name }}{% endif %}</div>
+  {% if note.customer_reference %}<div><b>Votre référence</b>{{ note.customer_reference }}</div>{% endif %}
+</div>
+{% if note.note %}<p>{{ note.note }}</p>{% endif %}
+
+<table>
+  <thead><tr><th>Désignation</th><th class="num">Quantité</th>{% if note.show_prices %}<th class="num">PU HT</th><th class="num">Total HT</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for line in note.lines %}
+    <tr><td>{{ line.label }}{% if line.description %}<div class="desc">{{ line.description }}</div>{% endif %}</td>
+      <td class="num">{{ qty(line.quantity_milli) }}{% if line.unit %} {{ line.unit }}{% endif %}</td>
+      {% if note.show_prices %}{% set price = prices.get(line.id) %}
+      <td class="num">{{ money(price) if price is not none else "" }}</td>
+      <td class="num">{{ money((line.quantity_milli * price / 1000)|round|int) if price is not none else "" }}</td>{% endif %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<div class="received">
+  <div>Livré par — date et signature :</div>
+  <div>Reçu par (nom) — date, réserves éventuelles et signature :</div>
+</div>
+</body>
+</html>

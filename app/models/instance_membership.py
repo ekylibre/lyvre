@@ -5,8 +5,11 @@ from app.extensions import db
 ROLE_ADMIN = "admin"
 ROLE_TREASURER = "treasurer"
 ROLE_ACCOUNTANT = "accountant"
-ROLES = (ROLE_ADMIN, ROLE_TREASURER, ROLE_ACCOUNTANT)
-ROLE_LABELS = {ROLE_ADMIN: "Administrateur", ROLE_TREASURER: "Trésorier", ROLE_ACCOUNTANT: "Expert-comptable"}
+# Lot L4 (design_livraisons.md § 6, D10) : livreur — commandes et bons de livraison seulement, sans facturation.
+ROLE_DELIVERY = "delivery"
+ROLES = (ROLE_ADMIN, ROLE_TREASURER, ROLE_ACCOUNTANT, ROLE_DELIVERY)
+ROLE_LABELS = {ROLE_ADMIN: "Administrateur", ROLE_TREASURER: "Trésorier", ROLE_ACCOUNTANT: "Expert-comptable",
+               ROLE_DELIVERY: "Livreur"}
 
 
 class InstanceMembership(db.Model):

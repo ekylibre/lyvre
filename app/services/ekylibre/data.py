@@ -20,6 +20,7 @@ TABLES = {
     # lot RE4 : agronomie (Q7) et dernier inventaire
     "activities", "activity_productions", "campaigns", "inventories", "inventory_items", "products",
     "product_nature_variants", "product_nature_categories",
+    "parcels", "parcel_items", "units",   # lot L5 (design_livraisons.md § 9) : bons de livraison (colis sortants)
 }
 WIDE_START, WIDE_UNTIL = date(1900, 1, 1), date(2999, 12, 31)   # chargement avant la détection de la période
 
@@ -40,6 +41,7 @@ class EkyData:
     until: date
     rows: dict = field(default_factory=dict)
     opening_account_ids: set = field(default_factory=set)   # comptes portés par les à-nouveaux calculés (RE2)
+    excluded_entry_ids: set = field(default_factory=set)    # écritures antérieures écartées des à-nouveaux (aberrantes)
 
     # ---------------------------------------------------------------- chargement
 
@@ -65,6 +67,9 @@ class EkyData:
         self.sale_items = defaultdict(list)
         for item in self.rows["sale_items"]:
             self.sale_items[item["sale_id"]].append(item)
+        self.parcel_items = defaultdict(list)
+        for item in self.rows.get("parcel_items", []):   # absentes d'un jeu de données construit à la main
+            self.parcel_items[item["parcel_id"]].append(item)
         self.attachments = defaultdict(list)
         for att in self.rows["attachments"]:
             if not att.get("deleted_at"):
@@ -95,12 +100,34 @@ class EkyData:
     def set_period(self, start: date, until: date) -> None:
         self.start, self.until = start, until
 
+    def exclude_entries(self, numbers) -> list[dict]:
+        """Écarte des à-nouveaux calculés des écritures antérieures à la période, désignées par leur numéro
+        Ekylibre (inventaire aberrant…) ; à appeler après `set_period`. Un numéro inconnu, ambigu ou dans la
+        période est refusé : l'écriture serait reprise telle quelle."""
+        excluded = []
+        for number in numbers:
+            found = [e for e in self.rows["journal_entries"] if e.get("number") == number]
+            if len(found) != 1:
+                raise ValueError(f"Écriture {number} : {'introuvable' if not found else 'numéro ambigu'} dans la sauvegarde.")
+            if day(found[0]["printed_on"]) >= self.start:
+                raise ValueError(f"Écriture {number} du {found[0]['printed_on']} : dans la période reprise, "
+                                 "seules les écritures antérieures peuvent être écartées.")
+            excluded.append(found[0])
+        self.excluded_entry_ids = {e["id"] for e in excluded}
+        return excluded
+
+    def excluded_entries(self) -> list[dict]:
+        return [e for e in self.rows["journal_entries"] if e["id"] in self.excluded_entry_ids]
+
     def balances_before(self, when: date, fiscal_year_id: str | None = None) -> Counter:
         """Solde (débit − crédit, centimes) par numéro de compte des lignes datées avant `when`, tous états
-        confondus (lot RE2 : à-nouveaux calculés) ; `fiscal_year_id` : lignes de cet exercice seulement."""
+        confondus (lot RE2 : à-nouveaux calculés), hors écritures écartées ; `fiscal_year_id` : lignes de cet
+        exercice seulement."""
         result = Counter()
         for entry in self.rows["journal_entries"]:
             if day(entry["printed_on"]) >= when or (fiscal_year_id and entry["financial_year_id"] != fiscal_year_id):
+                continue
+            if entry["id"] in self.excluded_entry_ids:
                 continue
             for item in self.items_by_entry[entry["id"]]:
                 result[self.account_number(item["account_id"])] += cents(item["real_debit"]) - cents(item["real_credit"])
@@ -136,6 +163,13 @@ class EkyData:
 
     def sales(self) -> list[dict]:
         return [s for s in self.rows["sales"] if self.in_period(s.get("invoiced_at") or s.get("created_at"))]
+
+    def shipments(self) -> list[dict]:
+        """Colis sortants (bons de livraison) de la période, par date de livraison (lot L5)."""
+        def when(p):
+            return p.get("given_at") or p.get("prepared_at") or p.get("planned_at")
+        rows = [p for p in self.rows.get("parcels", []) if p.get("type") == "Shipment" and self.in_period(when(p))]
+        return sorted(rows, key=lambda p: (when(p) or "", int(p["id"])))
 
     def outgoing_payments(self) -> list[dict]:
         return [o for o in self.rows["outgoing_payments"] if self.in_period(o.get("paid_at") or o.get("to_bank_at"))]

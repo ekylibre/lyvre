@@ -78,6 +78,8 @@ def issue_problems(sale: Sale) -> list[str]:
         problems.append(f"Compte de vente manquant (ligne {', '.join(missing)}).")
     if sale.total_cents <= 0:
         problems.append("Montant nul ou négatif.")
+    from app.services import delivery_invoicing
+    problems += delivery_invoicing.issue_problems(sale)
     if sale.kind == "credit_note":
         invoice = sale.invoice
         if invoice is None or invoice.status in ("draft", "canceled"):
@@ -208,8 +210,8 @@ def quote_status(quote: Sale) -> str:
 
 def set_quote_status(quote: Sale, status: str) -> Sale:
     """Accepté ou refusé (ou retour à « envoyé ») pour un devis émis non facturé."""
-    if quote.kind != "quote" or quote.status in ("draft", "invoiced"):
-        raise SaleError("Seul un devis émis et non facturé change de statut.", status=409)
+    if quote.kind != "quote" or quote.status in ("draft", "invoiced", "ordered"):
+        raise SaleError("Seul un devis émis, ni facturé ni commandé, change de statut.", status=409)
     if status not in ("issued", "accepted", "refused"):
         raise SaleError("Statut de devis inconnu.", "status")
     quote.status = status

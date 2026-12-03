@@ -33,6 +33,8 @@ export interface Organization {
   fec_ready: boolean;
   /** Module « Associés » : option de l'instance et taux d'intérêt des comptes courants par défaut. */
   has_associates: boolean; associate_interest_rate: string;
+  /** Lot L1 : module Livraisons (bons de livraison, facturation de 1 à n bons). */
+  has_deliveries: boolean;
   /** Jeune entreprise innovante depuis cette date (sociétés), AAAA-MM-JJ. */
   jei_since: string | null;
   /** Lot T3 : jour d'échéance de la CA3 (15 à 24), vide : 24. */
@@ -50,7 +52,7 @@ const SIRENE_FIELDS: Record<string, string> = {
   city: "Ville", country: "Pays",
 };
 type Values = Record<(typeof FIELDS)[number] | "associate_interest_rate", string>
-  & { has_associates: boolean; jei_since: string | null; vat_due_day: string };
+  & { has_associates: boolean; has_deliveries: boolean; jei_since: string | null; vat_due_day: string };
 
 export default function OrganizationPage() {
   const can = useCan();
@@ -63,10 +65,10 @@ export default function OrganizationPage() {
     queryFn: () => api.get<{ item: Organization }>("/api/v1/organization") });
   const [error, setError] = useState<string | null>(null);
   const form = useForm<Values>({ initialValues: { ...Object.fromEntries(FIELDS.map((f) => [f, ""])),
-    has_associates: false, associate_interest_rate: "", jei_since: null, vat_due_day: "" } as Values });
+    has_associates: false, has_deliveries: false, associate_interest_rate: "", jei_since: null, vat_due_day: "" } as Values });
   useEffect(() => {
     if (data) form.setValues({ ...Object.fromEntries(FIELDS.map((f) => [f, data.item[f] ?? ""])),
-      has_associates: data.item.has_associates, associate_interest_rate: data.item.associate_interest_rate,
+      has_associates: data.item.has_associates, has_deliveries: !!data.item.has_deliveries, associate_interest_rate: data.item.associate_interest_rate,
       jei_since: data.item.jei_since, vat_due_day: data.item.vat_due_day ?? "" } as Values);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
@@ -102,7 +104,7 @@ export default function OrganizationPage() {
         save.mutate(values, {
           onSuccess: (body) => {
             client.setQueryData(ORGANIZATION_KEY, { item: body.item });
-            void client.invalidateQueries({ queryKey: SESSION_KEY }); // menu « Associés »
+            void client.invalidateQueries({ queryKey: SESSION_KEY }); // menus « Associés » et « Livraisons »
             void client.invalidateQueries({ queryKey: BILLING_KEY }); // mentions obligatoires des factures
           },
           onError: (e) => setError(applyApiError(form, e)),
@@ -184,6 +186,11 @@ export default function OrganizationPage() {
             </Stack>
           </Fieldset>
           )}
+          <Fieldset legend="Livraisons">
+            <Checkbox label="Bons de livraison" disabled={readOnly}
+              description="Active le menu Ventes › Livraisons : bons de livraison numérotés, facturation d'un ou plusieurs bons d'un client."
+              {...form.getInputProps("has_deliveries", { type: "checkbox" })} />
+          </Fieldset>
           {!readOnly && <Group><Button type="submit" loading={save.isPending}>Enregistrer</Button></Group>}
         </Stack>
       </form>

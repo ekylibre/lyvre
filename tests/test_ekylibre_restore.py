@@ -268,6 +268,60 @@ def test_opening_check_and_cumulative_control(farm):
     assert importer.compare_balances.__doc__ and "RE-C6" in importer.compare_balances.__doc__
 
 
+def _add_prior_entry(data, entry_id, number, printed_on, items):
+    """Écriture antérieure ajoutée au mini-dump : `items` = (compte, débit, crédit) au format d'Ekylibre."""
+    data.rows["journal_entries"].append({"id": entry_id, "journal_id": "2", "financial_year_id": "1", "number": number,
+                                         "state": "closed", "printed_on": printed_on, "name": number})
+    for position, (account, debit, credit) in enumerate(items, 1):
+        data.rows["journal_entry_items"].append({"id": f"{entry_id}{position}", "entry_id": entry_id, "account_id": account,
+                                                 "name": number, "real_debit": debit, "real_credit": credit,
+                                                 "position": str(position)})
+    data._index()
+
+
+def test_opening_absorbs_a_rounding_residue(farm):
+    """Montants à plus de deux décimales : l'écriture arrondie au centime n'est plus équilibrée ; l'écart va aux
+    résultats antérieurs, signalé, et le contrôle bloquant passe."""
+    data = _data(farm)
+    _add_prior_entry(data, "90", "ACHA0", "2024-05-01", [("6", "10.0050", "0.0000"), ("7", "0.0050", "0.0000"),
+                                                          ("2", "0.0000", "10.0100")])
+    std = profile.standard(data)
+    data.set_period(std.start, std.until)
+    from app.services.ekylibre import opening
+    computed = opening.compute(data)
+    assert computed.total == 0
+    assert any("Écart d'arrondi de 0.01 €" in n for n in computed.notes)
+    results = {c.key: c for c in checks.run(data, std, report.plan(data, Chart.from_file(chart_file("agri")), std)["entities"])}
+    assert results["opening_computed"].ok
+
+
+def test_opening_beyond_the_rounding_tolerance_stays_blocking(farm):
+    data = _data(farm)
+    _add_prior_entry(data, "90", "ACHA0", "2024-05-01", [("6", "12.00", "0.00"), ("2", "0.00", "10.00")])
+    std = profile.standard(data)
+    data.set_period(std.start, std.until)
+    from app.services.ekylibre import opening
+    assert opening.compute(data).total == 200
+
+
+def test_aberrant_prior_entry_can_be_excluded_from_the_opening(farm):
+    """Inventaire aberrant d'un exercice ancien : écarté à la demande, signalé ; refusé s'il est dans la période."""
+    data = _data(farm)
+    _add_prior_entry(data, "91", "CLOT1", "2024-12-31", [("8", "165500000992617.6454", "0.0000"),
+                                                          ("9", "0.0000", "165500000992617.6454")])
+    std = profile.standard(data, excluded_entries=("CLOT1",))
+    assert "CLOT1" in " ".join(std.describe())
+    data.set_period(std.start, std.until)
+    data.exclude_entries(std.excluded_entries)
+    mapping = report.plan(data, Chart.from_file(chart_file("agri")), std)
+    assert mapping["opening"].balances == {"51200000": 130000, "10100000": -100000}
+    assert any("CLOT1 du 31/12/2024" in n for n in mapping["opening"].notes)
+    with pytest.raises(ValueError, match="dans la période"):
+        data.exclude_entries(("ACHA1",))
+    with pytest.raises(ValueError, match="introuvable"):
+        data.exclude_entries(("NOPE",))
+
+
 def test_period_documents_loan_and_foreign_vat(app, tmp_path, monkeypatch):
     """Lot RE3 : pièces de la période (Q8), emprunt et TVA étrangère (D-R3) au rapport."""
     from app.extensions import db
@@ -345,3 +399,51 @@ def test_agronomy_inventory_and_stock_reclass(app, tmp_path):
     assert "## Reclassement des comptes de stock" in text and "| 37600000 | Vin bouteille | 35513 |" in text
     assert "| Vignes | vine_farming | main | perennial | 2,50 |" in text
     assert "| 35513 (37600000) | 500,00 € | 500,00 € | 0,00 € |" in text               # inventaire = solde : neutre
+
+
+def shipments_sql():
+    """Lot L5 (design_livraisons.md § 9) : colis sortants — facturé (V1, lien par article), à facturer, brouillon,
+    non facturé avant la période (compté), réception (ignorée)."""
+    return [
+        copy_block("units", ["id", "name"], [(1, "Bouteille")]),
+        copy_block("product_nature_variants", ["id", "name", "unit_name"], [(3, "Vin rouge 75 cl", "Unité")]),
+        copy_block("sale_items", ["id", "sale_id", "variant_id", "label", "quantity", "unit_pretax_amount", "pretax_amount",
+                                  "amount", "account_id", "tax_id"], [(5, 1, 3, "Vin", "1", "10.00", "10.00", "11.00", 9, None)]),
+        copy_block("parcels", ["id", "number", "type", "recipient_id", "sale_id", "state", "planned_at", "given_at",
+                               "delivery_mode", "reference_number"], [
+            (1, "BL-EKY-1", "Shipment", 2, 1, "given", "2025-03-30 08:00:00", "2025-03-30 09:00:00", "us", "CMD-1"),
+            (2, "BL-EKY-2", "Shipment", 3, None, "given", "2025-06-01 08:00:00", "2025-06-01 09:00:00", "transporter", None),
+            (3, "BL-EKY-3", "Shipment", 3, None, "draft", "2025-07-01 08:00:00", None, "us", None),
+            (4, "BL-EKY-0", "Shipment", 2, None, "given", "2024-05-01 08:00:00", "2024-05-01 09:00:00", "us", None),
+            (5, "REC-1", "Reception", 1, None, "given", "2025-05-01 08:00:00", "2025-05-01 09:00:00", "us", None)]),
+        copy_block("parcel_items", ["id", "parcel_id", "variant_id", "sale_item_id", "conditioning_quantity",
+                                    "conditioning_unit_id", "unit_pretax_sale_amount", "product_name"], [
+            (1, 1, 3, None, "1.0", 1, "10.00", None), (2, 2, 3, None, "6.0", 1, "9.50", None),
+            (3, 3, 3, None, "2.0", 1, None, None), (4, 4, 3, None, "3.0", 1, "9.00", None),
+            (5, 5, 3, None, "100.0", 1, "1.00", None)]),
+    ]
+
+
+def test_shipments_become_delivery_notes(app, tmp_path):
+    from app.models import DeliveryNote, Product, Sale
+    archive = tmp_path / "ferme-livraisons.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("ferme.sql", build_sql().rstrip("\n") + "\n" + "\n".join(shipments_sql()) + "\n")
+    ctx = _import_with(app, archive)
+    notes = {n.external_ref: n for n in DeliveryNote.query}
+    assert set(notes) == {"BL-EKY-1", "BL-EKY-2", "BL-EKY-3"}                    # réception et 2024 écartées
+    invoiced = notes["BL-EKY-1"]
+    sale = Sale.query.filter_by(number="V1").one()
+    assert invoiced.status == "delivered" and invoiced.number == "BL-EKY-1" and invoiced.invoice_id == sale.id
+    assert invoiced.customer_reference == "CMD-1" and invoiced.source == "ekylibre"
+    assert invoiced.lines[0].invoice_line_id == sale.lines[0].id               # retrouvée par l'article
+    to_invoice = notes["BL-EKY-2"]
+    assert to_invoice.status == "delivered" and to_invoice.invoice_id is None and to_invoice.mode == "carrier"
+    assert (to_invoice.lines[0].quantity_milli, to_invoice.lines[0].unit, to_invoice.lines[0].unit_price_cents) == (6000, "Bouteille", 950)
+    draft = notes["BL-EKY-3"]
+    assert draft.status == "draft" and draft.number is None and draft.lines[0].unit_price_cents is None
+    product = Product.query.filter_by(name="Vin rouge 75 cl").one()
+    assert product.kind == "sale" and product.sale_price_cents == 1000 and product.sale_account.code.startswith("701")
+    assert all(l.product_id == product.id for n in notes.values() for l in n.lines)
+    assert ctx.stats["delivery_notes"] == 3 and ctx.stats["delivery_notes_invoiced"] == 1
+    assert any("1 bon(s) de livraison Ekylibre livré(s) et jamais facturé(s)" in n for n in ctx.notes)

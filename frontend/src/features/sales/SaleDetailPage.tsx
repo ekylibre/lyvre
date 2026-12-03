@@ -21,6 +21,7 @@ import { PageHeader } from "../../components/PageHeader";
 import { StatusBadge } from "../../components/StatusBadge";
 import { formatDate, formatDateTime } from "../../lib/format";
 import { AppLink, useGoTo } from "../../app/navigation";
+import { useCurrentSession } from "../../api/session";
 import { PaymentForm } from "./PaymentForm";
 import { KIND_TITLES, LIFECYCLE_TONES, SALES_KEY, STATUS_TONES, VAT_MODE_LABELS, type SaleDetail } from "./types";
 
@@ -118,6 +119,11 @@ export default function SaleDetailPage() {
   const rentReceipt = useAction(() => api.post<{ item: { pdf_url: string }; notices: Notice[] }>(`/api/v1/sales/${id}/rent-receipt`),
     { invalidate: [SALES_KEY] });
   const unpay = useAction((paymentId: number) => api.delete<{ item: SaleDetail; notices: Notice[] }>(`/api/v1/sale-payments/${paymentId}`));
+  const deliveries = !!useCurrentSession().instance?.has_deliveries;
+  const toOrder = useAction(() => api.post<{ item: { id: number }; notices: Notice[] }>(`/api/v1/sales/${id}/to-order`),
+    { invalidate: [SALES_KEY, ["customer-orders"]] });
+  const releaseNote = useAction((noteId: number) => api.post<{ notices: Notice[] }>(`/api/v1/sales/${id}/release-note`, { note_id: noteId }),
+    { invalidate: [SALES_KEY, ["delivery-notes"]] });
   const pdpSend = useAction(() => api.post<{ item: SaleDetail; notices: Notice[] }>(`/api/v1/sales/${id}/superpdp`), { invalidate: [SALES_KEY] });
 
   if (error) return <Alert color="brique" mt="md">{(error as Error).message}</Alert>;
@@ -137,6 +143,8 @@ export default function SaleDetailPage() {
           {s.invoice && <span>sur la facture <Anchor component={AppLink} href={`/sales/${s.invoice.id}`} size="sm">{s.invoice.number}</Anchor></span>}
           {s.lease && <span>bail <Anchor component={AppLink} href={`/leases/${s.lease.id}`} size="sm">{s.lease.unit_label}</Anchor></span>}
           {s.quote && <span>du devis <Anchor component={AppLink} href={`/sales/${s.quote.id}`} size="sm">{s.quote.number}</Anchor></span>}
+          {s.order && <span>commande <Anchor component={AppLink} href={`/customer-orders/${s.order.id}`} size="sm">{s.order.number}</Anchor></span>}
+          {s.orders?.map((o) => <span key={o.id}>commande <Anchor component={AppLink} href={`/customer-orders/${o.id}`} size="sm">{o.number ?? "brouillon"}</Anchor></span>)}
           {quote && s.validity_date && <span>valable jusqu'au {formatDate(s.validity_date)}</span>}
           {(s.qonto_emit || s.source === "qonto") && <StatusBadge tone="info">{s.source === "qonto" ? "Créée dans Qonto" : "Qonto"}</StatusBadge>}
           {s.qonto_status && <span>Qonto : {s.qonto_status}</span>}
@@ -174,6 +182,9 @@ export default function SaleDetailPage() {
               <Button variant="default" loading={quoteStatus.isPending} onClick={() => quoteStatus.mutate("accepted", { onSuccess: (r) => refresh(r.item) })}>Accepté</Button>}
             {quote && ["issued", "expired", "accepted"].includes(s.status) &&
               <Button variant="default" loading={quoteStatus.isPending} onClick={() => quoteStatus.mutate("refused", { onSuccess: (r) => refresh(r.item) })}>Refusé</Button>}
+            {quote && deliveries && ["issued", "expired", "accepted"].includes(s.status) &&
+              <Button variant="default" loading={toOrder.isPending} onClick={() => toOrder.mutate(undefined, { onSuccess: (r) => goTo(`/customer-orders/${r.item.id}`) })}>
+                Transformer en commande</Button>}
             {quote && ["issued", "expired", "accepted", "invoiced"].includes(s.status) &&
               <Button loading={toInvoice.isPending} onClick={() => toInvoice.mutate(undefined, { onSuccess: (r) => goTo(`/sales/${r.item.id}`) })}>
                 {s.status === "invoiced" ? "Nouvelle facture" : "Transformer en facture"}</Button>}
@@ -258,6 +269,26 @@ export default function SaleDetailPage() {
           <Text fw={700}>Total {s.vat_mode === "none" ? "" : "TTC "}<MoneyText cents={s.total_cents} fw={700} /></Text>
         </Stack>
       </Paper>
+
+      {(s.delivery_notes?.length ?? 0) > 0 && (
+        <Paper p="md" mb="md">
+          <Title order={3} mb="xs">Bons livrés</Title>
+          {s.delivery_address && <Text size="sm" mb="xs">Adresse de livraison : {[s.delivery_address.address_line1, s.delivery_address.address_line2,
+            [s.delivery_address.postal_code, s.delivery_address.city].filter(Boolean).join(" ")].filter(Boolean).join(", ")}</Text>}
+          <Stack gap={4}>
+            {s.delivery_notes!.map((n) => (
+              <Group key={n.id} gap="sm">
+                <Anchor component={AppLink} href={`/delivery-notes/${n.id}`} size="sm" className="lv-num">{n.number}</Anchor>
+                <Text size="sm" className="lv-num">du {formatDate(n.delivered_on)}</Text>
+                {draft && <Can><ConfirmButton size="compact-sm" variant="subtle" title={`Retirer le bon ${n.number} ?`} confirmLabel="Retirer"
+                  message="Ses quantités sont retirées des lignes de la facture et le bon redevient « à facturer »."
+                  loading={releaseNote.isPending} onConfirm={() => releaseNote.mutate(n.id, {
+                    onSuccess: () => void client.invalidateQueries({ queryKey: key }) })}>Retirer</ConfirmButton></Can>}
+              </Group>
+            ))}
+          </Stack>
+        </Paper>
+      )}
 
       {s.kind === "invoice" && !draft && (
         <Paper p="md" mb="md">

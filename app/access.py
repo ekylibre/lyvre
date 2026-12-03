@@ -43,7 +43,10 @@ def current_role() -> str | None:
 
 
 def permissions(role: str | None) -> dict:
-    """Droits affichés par la SPA (le serveur reste seul juge)."""
+    """Droits affichés par la SPA (le serveur reste seul juge). Livreur (lot L4) : `scope = delivery`."""
+    from app.models.instance_membership import ROLE_DELIVERY
+    if role == ROLE_DELIVERY:
+        return {"write": True, "instance_admin": False, "scope": "delivery"}
     return {"write": role is not None and role != ROLE_ACCOUNTANT, "instance_admin": role == ROLE_ADMIN}
 
 

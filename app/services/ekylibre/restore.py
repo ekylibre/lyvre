@@ -175,6 +175,8 @@ def analyse(source_path: Path, make_profile, chart_obj=None):
         data = EkyData.load(source, WIDE_START, WIDE_UNTIL)
     profile = make_profile(data)
     data.set_period(profile.start, profile.until)
+    if profile.excluded_entries:
+        data.exclude_entries(profile.excluded_entries)
     chart = chart_obj or Chart.from_file(chart_file(profile.chart))
     mapping = report.plan(data, chart, profile)
     results = checks.run(data, profile, mapping["entities"])
@@ -252,6 +254,8 @@ def _work_import(options: dict, chart: str, user_id: int | None):
             inst = current_instance()
             if inst is not None and ctx.stats.get("associates") and not inst.has_associates:
                 inst.has_associates = True
+            if inst is not None and ctx.stats.get("delivery_notes") and not inst.has_deliveries:
+                inst.has_deliveries = True   # lot L5 : bons de livraison repris
             db.session.commit()
         except BaseException:
             db.session.rollback()
