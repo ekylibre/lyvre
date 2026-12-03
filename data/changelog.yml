@@ -9,6 +9,14 @@ next:
     dans la colonne TVA.
   tech: features/fiscal-years/VatMenu (menu Mantine, nom accessible « TVA, exercice … ») ; une seule action PATCH
     /fiscal-years/<id>.
+- kind: improved
+  structure: agri
+  text: Création d'une exploitation par l'API — le SIREN et le régime de TVA peuvent être fournis d'emblée ; à
+    défaut, ils restent à saisir dans Configuration › Structure. Avec un régime de TVA, le premier exercice est
+    déclaré soumis et, en partie double, prend le rythme de déclaration du régime (CA12A, CA3 trimestrielle ou
+    mensuelle).
+  tech: agri_setup.parse et initialize (champs facultatifs siren et vat_regime, validés comme dans organization
+    et tax_profile ; FiscalYear.vat_liable et vat_period d'après agri_setup.VAT_PERIODS) ; meta() expose vat_regimes.
 versions:
 - version: 2026.11.6
   date: 2026-11-18
