@@ -15,6 +15,8 @@ from flask.sessions import SecureCookieSessionInterface
 
 BEARER = "Bearer "
 KEY_PATHS = ("/api/v1/", "/mcp")
+# Routes à jeton propre (démo unifiée, app/api/demo_load.py) : leur `Bearer` n'est pas une clé d'API.
+OWN_TOKEN_PATHS = ("/api/v1/demo/reload", "/api/v1/demo/status")
 INVALID_MESSAGE = "Clé d'API invalide, expirée ou révoquée."
 
 
@@ -58,7 +60,7 @@ def authenticate():
     # Utilisateur mis en cache par Flask-Login : jamais repris d'une requête précédente (contexte d'application
     # partagé, en test) — une requête sans clé relit la session.
     g.pop("_login_user", None)
-    if not request.path.startswith(KEY_PATHS):
+    if not request.path.startswith(KEY_PATHS) or request.path in OWN_TOKEN_PATHS:
         return None
     token = _bearer()
     if token is None:

@@ -11,6 +11,11 @@ sortir du serveur ni en changer les accès :
   d'API, paramètres réglementaires, restauration Ekylibre, assistant et agent, serveur MCP ;
 - **pièces jointes limitées** à `DEMO_MAX_UPLOAD_MB` (10 Mo).
 
+Démo unifiée GAEC JOULIN (lot W4.5, `app/services/demo_load.py`) : le serveur MCP et les outils d'agent par REST
+(`/api/v1/agent/tools`, ceux qu'appelle Aiffel) restent ouverts aux requêtes par clé d'API (`Bearer lyv_…`), seule la clé de Duke existant (création de clés refusée) et son compte étant
+expert-comptable (lecture seule) ; après un rechargement (`demo-version.json` modifié), les moteurs des bases sont
+rouverts pour lire la nouvelle. `DEMO_ALLOWED_HOSTS` doit nommer `api.github.com,codeload.github.com`.
+
 La session expose `demo` (identifiants affichés à la connexion, bandeau de l'application).
 """
 from __future__ import annotations
@@ -20,8 +25,8 @@ import re
 import smtplib
 from urllib.parse import urlsplit
 
-DEFAULT_EMAIL = "demo@lyvre.org"
-DEFAULT_PASSWORD = "demo-lyvre"
+DEFAULT_EMAIL = "demo@ekylibre.org"   # même compte visiteur dans Lyvre, Fourmy et Aiffel (demo-data, J8)
+DEFAULT_PASSWORD = "demo-gaec-joulin"
 MESSAGE = "Démonstration : action désactivée (données fictives partagées, remises à zéro chaque nuit)."
 NETWORK_MESSAGE = "Démonstration : les services externes sont désactivés."
 
@@ -52,12 +57,20 @@ def credentials() -> dict:
 
 
 def session_info() -> dict | None:
-    """`demo` de la session : identifiants publics, ou None hors démonstration."""
+    """`demo` de la session : identifiants publics et jeu GAEC JOULIN chargé, ou None hors démonstration."""
     from flask import current_app
-    return credentials() if current_app.config.get("LYVRE_DEMO") else None
+    if not current_app.config.get("LYVRE_DEMO"):
+        return None
+    from app.services import demo_load
+    loaded = demo_load.read_version()
+    dataset = {"version": loaded.get("version"), "license": loaded.get("license"),
+               "loaded_at": loaded.get("loaded_at")} if loaded else None
+    return {**credentials(), "dataset": dataset, "reloading": demo_load.read_state().get("state") == "running"}
 
 
-def blocked(method: str, path: str) -> bool:
+def blocked(method: str, path: str, authorization: str = "") -> bool:
+    if (path == "/mcp" or path.startswith("/api/v1/agent/tools")) and authorization.startswith("Bearer lyv_"):
+        return False   # clé d'API (Duke, MCP ou REST) : droits de son compte, vérifiés par app/api_auth.py
     return method.upper() not in SAFE_METHODS and any(p.search(path) for p in BLOCKED)
 
 
@@ -101,9 +114,26 @@ def register(app) -> None:
     _install_network_block()
     app.config["MAX_CONTENT_LENGTH"] = int(os.environ.get("DEMO_MAX_UPLOAD_MB", "10")) * 1024 * 1024
 
+    seen = {"mtime": None}
+
     @app.before_request
     def _demo_guard():
         from flask import jsonify, request
-        if blocked(request.method, request.path):
+        if blocked(request.method, request.path, request.headers.get("Authorization", "")):
             return jsonify(error={"code": "demo", "message": MESSAGE}), 403
+        _reopen_after_reload(app, seen)
         return None
+
+
+def _reopen_after_reload(app, seen: dict) -> None:
+    """Base du GAEC remplacée par un autre processus (`flask demo load`) : connexions rouvertes sur le nouveau
+    fichier (un moteur en cache garderait l'ancien, supprimé)."""
+    path = os.path.join(app.instance_path, "demo-version.json")
+    try:
+        mtime = os.stat(path).st_mtime
+    except OSError:
+        return
+    if seen["mtime"] is not None and mtime != seen["mtime"]:
+        from app.tenant import clear_engine_cache
+        clear_engine_cache()
+    seen["mtime"] = mtime

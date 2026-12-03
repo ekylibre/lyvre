@@ -80,3 +80,12 @@ def test_facturx_pdf_is_pdfa3_and_read_back(tmp_path):
     assert ext.source == "facturx" and ext.coherent
     assert ext.fields["invoice_number"].value == "F-2026-0001"
     assert (ext.fields["total"].value, ext.fields["untaxed"].value, ext.fields["tax"].value) == (123165, 103000, 20165)
+
+
+def test_round_quantities_have_no_exponent():
+    """7 280 L, 10 h : `Decimal.normalize()` écrivait « 7.28E+3 », refusé par le schéma (xs:decimal)."""
+    xml = e.cii_xml(_doc(lines=[e.Line("Lait", 7280000, 55, 400400, 550, unit="LTR"),
+                                e.Line("Main-d'œuvre", 10000, 4000, 40000, 2000, unit="HUR"),
+                                e.Line("Ficelle", 2500, 100, 250, 2000)]))
+    facturx.xml_check_xsd(xml, flavor="factur-x", level="en16931")
+    assert _xpath(xml, "//ram:BilledQuantity") == ["7280", "10", "2.5"]
