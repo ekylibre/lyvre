@@ -15,6 +15,10 @@ if [ "$(id -u)" = "0" ]; then
     echo "[entrypoint] /app/instance rendu à appuser (${owner})…"
     chown -R appuser:appgrp /app/instance
   fi
+  # Cache des archives de ekylibre/demo-data (démo GAEC JOULIN, volume monté en root lui aussi).
+  if [ -d /app/demo-cache ] && [ "$(stat -c '%u:%g' /app/demo-cache)" != "$owner" ]; then
+    chown -R appuser:appgrp /app/demo-cache
+  fi
   exec setpriv --reuid=appuser --regid=appgrp --init-groups "$0" "$@"
 fi
 
@@ -60,6 +64,11 @@ python seed_rules.py
 if is_demo; then
   echo "[entrypoint] Démonstration : données fabriquées…"
   python scripts/demo_seed.py || echo "[entrypoint] demo_seed.py reported issues — continuing."
+  # Démo unifiée GAEC JOULIN (ekylibre/demo-data, dernière version publiée ou LYVRE_DEMO_REF) : sans GitHub,
+  # la dernière archive du cache (LYVRE_DEMO_CACHE_DIR) ; un échec laisse les autres structures de la démo.
+  if [ "${LYVRE_DEMO_GAEC:-1}" = "1" ]; then
+    flask demo load --ref "${LYVRE_DEMO_REF:-latest}" || echo "[entrypoint] flask demo load a échoué — démo GAEC JOULIN absente."
+  fi
   # Remise à zéro chaque nuit (DEMO_RESET_AT, heure UTC) : arrêt du processus principal, que la politique
   # `restart: unless-stopped` relance ; le démarrage vide alors le dossier et recrée les données.
   (

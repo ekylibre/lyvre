@@ -123,6 +123,11 @@ def _breakdown(doc: Document) -> tuple[list[dict], int]:
     return rows, total
 
 
+def _quantity(milli: int) -> str:
+    """Quantité en décimal sans exposant (xs:decimal) : `normalize()` seul écrit 7280 « 7.28E+3 »."""
+    return format((Decimal(milli) / 1000).normalize(), "f")
+
+
 def data_dict(doc: Document) -> dict:
     """Facture → dictionnaire de la bibliothèque factur-x (clés BT/BG de la norme EN 16931)."""
     vat_rows, tax_cents = _breakdown(doc)
@@ -137,7 +142,7 @@ def data_dict(doc: Document) -> dict:
         "BT-106": _amount(untaxed), "BT-109": _amount(untaxed), "BT-110": _amount(tax_cents),
         "BT-112": _amount(total), "BT-115": _amount(total),
         "BG-25": [{
-            "BT-126": str(i), "BT-129": str((Decimal(line.quantity_milli) / 1000).normalize()), "BT-130": line.unit,
+            "BT-126": str(i), "BT-129": _quantity(line.quantity_milli), "BT-130": line.unit,
             "BT-131": _amount(line.untaxed_cents), "BT-146": _amount(line.unit_price_cents),
             "BT-151": _category(doc, line.vat_rate_bp, line.exemption),
             "BT-152": _rate(0 if doc.vat_exempt else line.vat_rate_bp),

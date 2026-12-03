@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import symbolInverse from "../../assets/lyvre-symbole-inverse.svg";
 import {
-  activeUrl, useCan, useCurrentSession, useLogout, usePreferences, useSelectInstance, type NavItem, type NavMenu,
+  activeUrl, useCan, useCurrentSession, useLogout, usePreferences, useSelectInstance, type DemoSession, type NavItem,
+  type NavMenu,
 } from "../../api/session";
 import { NavIcon } from "../navIcons";
 import { AppLink } from "../navigation";
@@ -203,13 +204,20 @@ function ReadOnlyBadge() {
 }
 
 /** Démonstration publique (LYVRE_DEMO) : rappel en tête de chaque page. */
-function DemoBanner() {
+function DemoBanner({ demo }: { demo: DemoSession }) {
+  const dataset = demo.dataset;
   return (
     <Box className="lv-demo-banner" role="note" px={{ base: "md", md: 48 }} py={6}>
       <Text size="sm" ta="center">
         <strong>Démonstration</strong> : données fictives partagées entre visiteurs, remises à zéro chaque nuit ;
         e-mails et services externes désactivés. <Anchor href="https://lyvre.org" size="sm">Découvrir Lyvre</Anchor>
       </Text>
+      {(demo.reloading || dataset?.version) && (
+        <Text size="xs" ta="center" c="dimmed">
+          {demo.reloading ? "Mise à jour de la démo en cours. " : ""}
+          {dataset?.version && <>GAEC JOULIN : jeu <Anchor href="https://github.com/ekylibre/demo-data" size="xs">ekylibre/demo-data</Anchor> {dataset.version}{dataset.license ? ` (${dataset.license})` : ""}.</>}
+        </Text>
+      )}
     </Box>
   );
 }
@@ -322,7 +330,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </AppShell.Section>
       </AppShell.Navbar>
       <AppShell.Main bg="var(--lv-paper)">
-        {session.demo && <DemoBanner />}
+        {session.demo && <DemoBanner demo={session.demo} />}
         <Box maw={1200} mx="auto" px={{ base: "md", md: 48 }} py={{ base: "md", md: "lg" }}>{children}</Box>
       </AppShell.Main>
     </AppShell>
