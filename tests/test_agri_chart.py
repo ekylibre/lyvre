@@ -205,6 +205,27 @@ def test_create_farm_with_siren_and_vat_regime(admin):
     assert org.siren == "123456782"
     profiles = {(p.kind, p.value, p.start_date) for p in _tenant_rows("ferme-tva", TaxProfile)}
     assert ("vat_regime", "rsa_installments", date(2026, 1, 1)) in profiles
+    (fy,) = _tenant_rows("ferme-tva", FiscalYear)
+    assert fy.vat_liable and fy.vat_period == "annual"
+
+
+@pytest.mark.parametrize("ba_regime, vat_regime, liable, period", [
+    ("simplified", "rsa_quarterly", True, "quarterly"),
+    ("normal", "normal", True, "monthly"),
+    ("simplified", "rfa", False, None),
+    ("simplified", "none", False, None),
+    ("simplified", None, False, None),
+    ("micro", "rsa_installments", True, None),  # comptabilité simplifiée : pas de déclaration préparée
+])
+def test_create_farm_first_year_follows_vat_regime(admin, ba_regime, vat_regime, liable, period):
+    body = {"slug": "ferme-rythme", "label": "Ferme", "chart": "agri", "legal_form_code": "EI", "income_tax": "IR",
+            "ba_regime": ba_regime, "fy_start": "2026-01-01", "fy_end": "2026-12-31"}
+    if vat_regime:
+        body["vat_regime"] = vat_regime
+    resp = admin.post("/api/v1/instances", json=body)
+    assert resp.status_code == 201, resp.get_json()
+    (fy,) = _tenant_rows("ferme-rythme", FiscalYear)
+    assert (fy.vat_liable, fy.vat_period) == (liable, period)
 
 
 def test_create_farm_at_is(admin):

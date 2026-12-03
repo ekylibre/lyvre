@@ -20,6 +20,10 @@ from app.services.tax_profile import COMPANY_FORMS, KINDS, LEGAL_FORMS
 AGRI_FORMS = ("EI", "EARL", "EARL_U", "GAEC", "SCEA", "GFA", "SARL", "SAS", "SA")
 # Sociétés de capitaux : IS de plein droit (l'option IR temporaire n'est pas proposée ici).
 IS_ONLY_FORMS = {"SAS", "SA"}
+# Rythme de déclaration du premier exercice selon le régime de TVA saisi (« Exercices » › TVA) ; « none » et « rfa »
+# laissent l'exercice non soumis.
+VAT_PERIODS = {"rsa_installments": "annual", "rsa_quarterly": "quarterly", "rsa_monthly": "monthly",
+               "normal": "monthly"}
 
 
 class SetupError(Exception):
@@ -112,10 +116,9 @@ def fiscal_year_label(start: date, end: date) -> str:
 
 def initialize(inst, profile: FarmProfile) -> None:
     """Écrit le profil dans la base (déjà provisionnée) de ``inst`` : forme, date de création et SIREN, régimes datés
-    du début du premier exercice, premier exercice."""
+    du début du premier exercice, premier exercice (soumis à la TVA et rythme de déclaration selon le régime)."""
     from app.extensions import db
     from app.models import FiscalYear, TaxProfile
-    from app.services import organization
     from app.tenant import get_tenant_engine
 
     saved = g.get("current_instance"), g.get("tenant_engine")
@@ -131,8 +134,12 @@ def initialize(inst, profile: FarmProfile) -> None:
             if getattr(profile, kind):
                 db.session.add(TaxProfile(kind=kind, value=getattr(profile, kind), start_date=profile.fy_start,
                                           origin="law", note="Saisi à la création de l'instance"))
+        vat_period = VAT_PERIODS.get(profile.vat_regime)
+        # La déclaration préparée dans Lyvre suppose la partie double (menu masqué en comptabilité simplifiée).
         db.session.add(FiscalYear(label=fiscal_year_label(profile.fy_start, profile.fy_end),
-                                  start_date=profile.fy_start, end_date=profile.fy_end))
+                                  start_date=profile.fy_start, end_date=profile.fy_end,
+                                  vat_liable=vat_period is not None,
+                                  vat_period=vat_period if profile.bookkeeping == "double" else None))
         db.session.commit()
         if profile.bookkeeping == "double":  # lot AG1.e : catalogue des catégories agricoles (partie double)
             from app.services import agri_catalog
