@@ -1,0 +1,76 @@
+# Lyvre — démonstration publique sur Eyona (demo.lyvre.org) : stack Swarm pour Dokploy (type Compose,
+# mode « Stack »), à côté de docker-compose.demo.yml (docker compose, local et ancien hébergement).
+#
+# Différences avec docker-compose.demo.yml :
+#   - pas de ``build`` : l'image est construite par l'application Dokploy « lyvre-demo-image » et poussée
+#     sur registry.ekylibre.farm, que les nodes tirent (règle « registry obligatoire » de la plateforme) ;
+#   - variables listées une à une (pas d'env_file) ; secrets dans Infisical, référencés dans l'onglet
+#     Environment : ``${{vault.infisical-prod.demo-lyvre:DEMO_ADMIN_TOKEN}}``, etc. (doc/site.md) ;
+#   - remise à zéro nocturne : le processus s'arrête à DEMO_RESET_AT, Swarm relance une tâche neuve
+#     (restart_policy any), donc un conteneur sans données, que l'entrypoint recharge.
+#
+# Domaine : demo.lyvre.org → service lyvre-demo, port 5000, HTTPS. Placé sur un worker
+# (DEMO_NODE, défaut ek-node02) : le cache des archives de demo-data reste sur ce node.
+
+x-image: &image
+  # Message de ${VAR:?msg} sans tiret ni deux-points (docker stack deploy les lirait comme un défaut).
+  image: ${LYVRE_DEMO_IMAGE:?requise}
+
+services:
+  lyvre-demo:
+    <<: *image
+    environment:
+      FLASK_ENV: production
+      SECRET_KEY: ${SECRET_KEY:?requise}
+      LYVRE_DEMO: "1"
+      DEMO_RESET_ON_START: "1"
+      DEMO_RESET_AT: ${DEMO_RESET_AT:-02:00}
+      DEMO_EMAIL: ${DEMO_EMAIL:-demo@ekylibre.org}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-demo-gaec-joulin}
+      APP_BASE_URL: ${APP_BASE_URL:-https://demo.lyvre.org}
+      DATABASE_URL: sqlite:///jardins.db
+      DEFAULT_INSTANCE_URL: sqlite:///jardins.db
+      DEFAULT_INSTANCE_SLUG: jardins
+      DEFAULT_INSTANCE_LABEL: Les Jardins Partagés
+      DEFAULT_INSTANCE_CHART: asso
+      SIRENE_API_KEY: ""
+      ANTHROPIC_API_KEY: ""
+      LEXICON_API_KEY: ""
+      MAIL_SERVER: ""
+      # Démo unifiée GAEC JOULIN (doc/site.md).
+      LYVRE_DEMO_GAEC: ${LYVRE_DEMO_GAEC:-1}
+      LYVRE_DEMO_REF: ${LYVRE_DEMO_REF:-latest}
+      LYVRE_DEMO_CACHE_DIR: /app/demo-cache
+      LYVRE_DEMO_ADMIN_TOKEN: ${LYVRE_DEMO_ADMIN_TOKEN:?requise}
+      LYVRE_DEMO_SERVICE_KEY: ${LYVRE_DEMO_SERVICE_KEY:?requise}
+      DEMO_ALLOWED_HOSTS: api.github.com,codeload.github.com
+    volumes:
+      - lyvre-demo-cache:/app/demo-cache
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5000/login"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
+    deploy:
+      replicas: 1
+      update_config:
+        # Une seule démo à la fois : deux conteneurs ne se partagent pas le cache.
+        order: stop-first
+      restart_policy:
+        condition: any
+      resources:
+        limits:
+          memory: 1G
+      placement:
+        constraints:
+          - node.hostname == ${DEMO_NODE:-ek-node02}
+    networks:
+      - dokploy-network
+
+volumes:
+  lyvre-demo-cache:
+
+networks:
+  dokploy-network:
+    external: true

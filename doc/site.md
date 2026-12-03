@@ -169,9 +169,12 @@ Contrôles en production (sans serveur local) : un fichier de configuration Play
 Les propositions « Activer … » (tableau de bord, intégrations, fenêtre « intégration désactivée ») sont masquées
 en démonstration.
 
-Dans Dokploy : service **Compose** `demo` (projet « Lyvre », composeId `2Hhm4Ole2KDxrmVmEXiRK`), dépôt
-`ekylibre/lyvre`, branche `main`, fichier `docker-compose.demo.yml` ; domaine `demo.lyvre.org` → service `demo`, port 5000, HTTPS ; variable
-`SECRET_KEY` (obligatoire). Essai local :
+Dans Dokploy d'Eyona, projet `demo-lyvre`, comme ekylibre-billing (règle « registry obligatoire » de la plateforme) :
+application `lyvre-demo-image` (dépôt `ekylibre/lyvre`, branche `main`, build Dockerfile `Dockerfile`, registry
+`ekylibre_farm`, 0 réplica : elle construit et pousse l'image), puis compose `lyvre-demo` en mode **Stack**, fichier
+`docker/compose.demo.stack.yml` (`LYVRE_DEMO_IMAGE` = l'image poussée, `DEMO_NODE`, défaut `ek-node02`) ; domaine
+`demo.lyvre.org` → service `lyvre-demo`, port 5000, HTTPS ; variable `SECRET_KEY` (obligatoire). Jusqu'au 03/12/2026, la démo
+tournait sur le VPS Hostinger (service Compose `demo`, `docker-compose.demo.yml`). Essai local :
 
 ```bash
 docker compose -f docker-compose.demo.yml -f docker-compose.demo.local.yml up --build   # http://localhost:5001
