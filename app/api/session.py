@@ -16,7 +16,7 @@ from app.access import accessible_instances, permissions, role_for
 from app.extensions import db
 from app.menu_config import build_nav
 from app.models import Instance, SyncJob, User
-from app import demo, version
+from app import demo, demo_altcha, version
 from app.services import external_config, password_reset, sirene
 from app.services.instance_access import MIN_PASSWORD
 
@@ -213,9 +213,25 @@ def session_info():
     return jsonify(session_payload())
 
 
+@bp.route("/demo/altcha")
+def demo_altcha_challenge():
+    """Défi ALTCHA de la page de connexion de la démonstration : public, jamais en cache ; 404 hors démo."""
+    if not demo_altcha.enabled():
+        raise ApiError("not_found", "Introuvable.", status=404)
+    response = jsonify(demo_altcha.challenge())
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @bp.route("/session/login", methods=["POST"])
 def login():
     data = json_body()
+    # Démonstration : preuve de travail ALTCHA (champ `altcha`) vérifiée avant de chercher le compte.
+    if demo_altcha.enabled():
+        check = demo_altcha.verify(data.get("altcha"))
+        if check != "ok":
+            raise ApiError("demo_altcha", "Vérification anti-robot échouée : réessayez.", status=403,
+                           extra={"reason": check, "detail": demo_altcha.MESSAGES[check]})
     email = str(data.get("email") or "").strip().lower()
     password = str(data.get("password") or "")
     user = db.session.query(User).filter(func.lower(User.email) == email).first()

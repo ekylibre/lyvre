@@ -22,7 +22,9 @@ bp = Blueprint("api", __name__, url_prefix="/api/v1")
 PUBLIC_ENDPOINTS = {"api.login", "api.logout", "api.password_forgot", "api.password_reset_check",
                     "api.password_reset", "api.app_version",
                     # Démo unifiée (lot W4.4) : jeton d'administration de la démo, vérifié par la route.
-                    "api.demo_reload", "api.demo_status"}
+                    "api.demo_reload", "api.demo_status",
+                    # Défi ALTCHA de la page de connexion de la démo (404 hors démo).
+                    "api.demo_altcha_challenge"}
 
 # Écritures permises en lecture seule (expert-comptable) : session et préférences personnelles.
 READ_ONLY_ALLOWED = {"api.login", "api.logout", "api.select_instance", "api.update_preferences",

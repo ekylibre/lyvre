@@ -169,6 +169,35 @@ Contrôles en production (sans serveur local) : un fichier de configuration Play
 Les propositions « Activer … » (tableau de bord, intégrations, fenêtre « intégration désactivée ») sont masquées
 en démonstration.
 
+### ALTCHA (connexion de la démo)
+
+Les identifiants de la démo sont publics : la connexion exige une preuve de travail
+[ALTCHA](https://altcha.org) (`app/demo_altcha.py`, bibliothèques MIT `altcha` 2.5 en Python et 3.8 dans la page,
+aucun service tiers), comme demo.fourmy.org.
+
+- **Défi** : `GET /api/v1/demo/altcha`, public, jamais en cache, signé HMAC ; PBKDF2/SHA-256, coût
+  `LYVRE_DEMO_ALTCHA_COST` (1 000), compteur 1 000–2 000, valable 20 minutes. 404 hors démonstration ou sans secret.
+- **Page** : la balise `lyvre-demo` porte `data-altcha="1"` ; le widget, invisible, est chargé à la demande
+  (`frontend/src/features/auth/DemoAltcha.tsx`) et calcule dès l'ouverture de la page (≈ 0,2 s sur un poste,
+  ≈ 1 s sur un téléphone modeste). La preuve part dans le champ `altcha` de `POST /api/v1/session/login`.
+- **Vérification** avant la recherche du compte : signature, expiration, solution, usage unique (registre en
+  mémoire : un seul processus gunicorn, `-w 1`). Refus : 403 `demo_altcha` (« Vérification anti-robot échouée :
+  réessayez. », `reason` : `missing`, `invalid`, `expired` ou `replayed`) ; la page demande un nouveau défi après
+  tout échec.
+- **Secret** : `LYVRE_DEMO_ALTCHA_SECRET`, 32 caractères au moins (Infisical `/demo-lyvre:ALTCHA_SECRET`) ;
+  requis par la stack. Sans lui (`docker-compose.demo.yml`), la connexion reste sans preuve. Les clés d'API (Duke,
+  MCP) et le rechargement par jeton ne sont pas concernés.
+
+Contrôle après déploiement :
+
+```bash
+curl -s https://demo.lyvre.org/api/v1/demo/altcha | head -c 80                       # défi signé
+# Connexion sans preuve (jeton CSRF de la page d'abord, sinon 400 csrf_error) : 403 demo_altcha.
+J=$(mktemp); T=$(curl -s -c "$J" https://demo.lyvre.org/login | sed -n 's/.*name="csrf-token" content="\([^"]*\)".*/\1/p')
+curl -s -b "$J" -H "X-CSRFToken: $T" -H 'content-type: application/json' \
+  -d '{"email":"demo@ekylibre.org","password":"demo-gaec-joulin"}' https://demo.lyvre.org/api/v1/session/login
+```
+
 Dans Dokploy d'Eyona, projet `demo-lyvre`, comme ekylibre-billing (règle « registry obligatoire » de la plateforme) :
 application `lyvre-demo-image` (dépôt `ekylibre/lyvre`, branche `main`, build Dockerfile `Dockerfile`, registry
 `ekylibre_farm`, 0 réplica : elle construit et pousse l'image), puis compose `lyvre-demo` en mode **Stack**, fichier
@@ -180,7 +209,7 @@ tournait sur le VPS Hostinger (service Compose `demo`, `docker-compose.demo.yml`
 docker compose -f docker-compose.demo.yml -f docker-compose.demo.local.yml up --build   # http://localhost:5001
 ```
 
-Tests : `.venv/bin/python -m pytest tests/test_demo.py tests/test_demo_load.py`.
+Tests : `.venv/bin/python -m pytest tests/test_demo.py tests/test_demo_load.py tests/test_demo_altcha.py`.
 
 ### GAEC JOULIN (démo unifiée)
 
@@ -214,4 +243,4 @@ CC-BY-SA) par `app/services/demo_load.py` :
 - **Réseau** : `DEMO_ALLOWED_HOSTS=api.github.com,codeload.github.com` (compose).
 
 Variables Dokploy en plus : `LYVRE_DEMO_ADMIN_TOKEN`, `LYVRE_DEMO_SERVICE_KEY` (Infisical `/demo-lyvre` et
-`/demo-shared`).
+`/demo-shared`), `LYVRE_DEMO_ALTCHA_SECRET` (`/demo-lyvre:ALTCHA_SECRET`, § ALTCHA).
