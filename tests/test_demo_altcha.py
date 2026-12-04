@@ -1,6 +1,7 @@
 """ALTCHA sur la connexion de la démonstration (app/demo_altcha.py) : défi, vérification, rejeu, expiration."""
 import base64
 import json
+import re
 import time
 
 import smtplib
@@ -147,3 +148,18 @@ def test_sans_secret_ni_demo_connexion_inchangee(monkeypatch):
     assert other.config["LYVRE_DEMO_ALTCHA"] is False
     assert other.test_client().get("/api/v1/demo/altcha").status_code == 404
     assert 'data-altcha=""' in other.test_client().get("/login").get_data(as_text=True)
+
+
+def test_client_interne_dispense_un_en_tete_ne_l_imite_pas(app):
+    """Chargements de la démo (demo_seed.py, demo_load.py) : client dans le processus, sans preuve. Une
+    requête HTTP ne peut pas poser la clé d'environnement (ses en-têtes arrivent en HTTP_*)."""
+    _visitor()
+    internal = demo_altcha.internal_client(app)
+    token = re.search(r'name="csrf-token" content="([^"]+)"', internal.get("/login").get_data(as_text=True)).group(1)
+    resp = internal.post("/api/v1/session/login", json={"email": "demo@ekylibre.org", "password": "demo-gaec-joulin"},
+                         headers={"X-CSRFToken": token})
+    assert resp.status_code == 200
+    outside = app.test_client()
+    resp = outside.post("/api/v1/session/login", json={"email": "demo@ekylibre.org", "password": "demo-gaec-joulin"},
+                        headers={demo_altcha.INTERNAL_CLIENT: "True", "X-CSRFToken": token})
+    assert resp.status_code == 403

@@ -34,6 +34,11 @@ TTL_SECONDS = 20 * 60
 REGISTRY_MAX = 10_000      # au-delà, les défis les plus anciens sortent du registre (ils ont presque expiré)
 MAX_PAYLOAD = 8_192
 
+# Clients de l'API dans le processus (scripts/demo_seed.py, app/services/demo_load.py) : ils se connectent
+# comme le visiteur sans navigateur. Clé de l'environnement WSGI posée par le client de test, qu'une requête HTTP
+# ne peut pas fournir (les en-têtes y arrivent en HTTP_*).
+INTERNAL_CLIENT = "lyvre.demo_internal_client"
+
 MESSAGES = {
     "missing": "Preuve anti-robot absente.",
     "invalid": "Preuve anti-robot invalide.",
@@ -111,6 +116,18 @@ class _Registry:
 
 
 _registry = _Registry()
+
+
+def internal_client(app):
+    """Client de test de l'application dispensé de la preuve à la connexion (chargements de la démo)."""
+    client = app.test_client()
+    client.environ_base[INTERNAL_CLIENT] = True
+    return client
+
+
+def required(environ) -> bool:
+    """Preuve exigée pour cette connexion : démonstration avec secret, hors client interne."""
+    return enabled() and environ.get(INTERNAL_CLIENT) is not True
 
 
 def reset_registry() -> None:

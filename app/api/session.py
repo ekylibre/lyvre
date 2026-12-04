@@ -7,7 +7,7 @@ de la base de l'instance : elles sont déclarées « sans instance » dans app.t
 import json
 from datetime import datetime
 
-from flask import current_app, g, jsonify, session as flask_session, url_for
+from flask import current_app, g, jsonify, request, session as flask_session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf.csrf import generate_csrf
 from sqlalchemy import func
@@ -227,7 +227,7 @@ def demo_altcha_challenge():
 def login():
     data = json_body()
     # Démonstration : preuve de travail ALTCHA (champ `altcha`) vérifiée avant de chercher le compte.
-    if demo_altcha.enabled():
+    if demo_altcha.required(request.environ):
         check = demo_altcha.verify(data.get("altcha"))
         if check != "ok":
             raise ApiError("demo_altcha", "Vérification anti-robot échouée : réessayez.", status=403,
