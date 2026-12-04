@@ -95,7 +95,7 @@ Pas de cache : le calcul repose sur une seule requête SQL groupée, comme aujou
 ## 4. API — `GET /api/v1/reports/balance`
 
 Paramètres : `fy_id` (inchangé), `sort` (défaut `code`), `subtotals` (liste séparée par des virgules, défaut
-vide). Une valeur de `sort` inconnue renvoie **400** `invalid` sur le champ `sort`. Une valeur de `subtotals`
+vide). Une valeur de `sort` inconnue renvoie **422** `validation_error` (convention de l'API) sur le champ `sort`. Une valeur de `subtotals`
 inconnue est ignorée.
 
 ```json
@@ -193,7 +193,7 @@ donnera son style dans le PDF et le tableur, et la colonne « Type » du CSV (F2
 - `tests/api/test_compta.py` :
   - `items` inchangé ;
   - `lines` et `totals` présents ;
-  - `sort` invalide → 400 ;
+  - `sort` invalide → 422 ;
   - `meta.subtotals_applied` vide quand le tri ne porte pas sur le code.
 
 **Front (Vitest)** :
