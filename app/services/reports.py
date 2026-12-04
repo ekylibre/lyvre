@@ -721,7 +721,9 @@ AGRI_CDR_SECTIONS = [
         ("autoconsommation", "Production autoconsommée", ["73"], []),
         ("subventions", "Indemnités et subventions d'exploitation", ["74"], []),
         ("dont_rfa", "dont remboursement forfaitaire de TVA", ["741"], []),
-        ("reprises", "Reprises sur provisions, dépréciations (et amortissements), transferts de charges", ["78"],
+        # 79 (transferts de charges, supprimés par le PCG 2025, encore présents dans les reprises d'Ekylibre) : ici,
+        # sinon ils ne seraient dans aucune ligne du compte de résultat (alors que le bilan les compte).
+        ("reprises", "Reprises sur provisions, dépréciations (et amortissements), transferts de charges", ["78", "79"],
          ["786", "787"]),
         ("cessions_autres", "Produits des cessions des autres immobilisations", ["757"], ["7571"]),
         ("autres_produits", "Autres produits", ["75"], ["757"]),
