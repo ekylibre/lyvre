@@ -93,6 +93,7 @@
     {"rule": "/reports/compte-de-resultat", "endpoint": "reports.compte_resultat"},
     {"rule": "/reports/fec", "endpoint": "reports.fec"},
     {"rule": "/reports/plaquette", "endpoint": "reports.plaquette"},
+    {"rule": "/reports/annexe", "endpoint": "reports.annex"},
     {"rule": "/reports/editions/<edition>", "endpoint": "reports.edition"},
     {"rule": "/bank-accounts/", "endpoint": "bank_accounts.index"},
     {"rule": "/bank-accounts/new", "endpoint": "bank_accounts.new"},

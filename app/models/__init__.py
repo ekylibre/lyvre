@@ -67,6 +67,7 @@ from .tax_result import (BaHistoryYear, CapitalGainChoice, TaxCredit, CowProvisi
 from .analytic import (Activity, ActivityProduction, AnalyticAllocation, AnalyticKey, AnalyticKeyMember, AnalyticRule, AnalyticSnapshot,
                        Campaign, Workshop)
 from .assistant import AssistantConversation, AssistantMessage, AssistantProposal
+from .annex import AnnexSection
 from .checklist import ChecklistMark
 from .coop_statement import CoopStatement, CoopStatementLine
 from .ereporting import EreportingExport
@@ -79,7 +80,7 @@ from .agenda_subscription import AgendaSubscription
 __all__ = [
     "ChecklistMark",
     "CoopStatement", "CoopStatementLine", "EreportingExport", "EkylibreSnapshot", "EkylibreVariantLink",
-    "AssistantConversation", "AssistantMessage", "AssistantProposal",
+    "AssistantConversation", "AssistantMessage", "AssistantProposal", "AnnexSection",
     "Activity", "ActivityProduction", "AnalyticAllocation", "AnalyticKey", "AnalyticKeyMember", "AnalyticRule", "AnalyticSnapshot", "Campaign", "Workshop",
     "MsaAdjustment", "MsaBase", "MsaCall", "MsaPerson",
     "DeadlineState",

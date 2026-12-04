@@ -28,6 +28,8 @@ export interface FiscalYear {
   status: "open" | "provisional" | "closed"; status_label: string;
   /** Lot F2 : date de verrouillage, première date où l'on peut écrire. */
   locked_until?: string | null; first_open_date?: string | null;
+  /** Lots E et F (F6.9) : plaquette des comptes annuels, étape qui suit la clôture définitive. */
+  plaquette?: "to_archive" | "archived" | null;
 }
 
 const STATUS_TONES = { open: "ok", provisional: "todo", closed: "neutral" } as const;
@@ -116,6 +118,12 @@ export default function FiscalYearsPage() {
     { accessor: "fec", title: "FEC", hideable: false,
       render: (fy) => fy.status === "open" ? <Text size="sm" c="dimmed">après clôture</Text>
         : <Button variant="subtle" size="compact-sm" onClick={() => setFecFor(fy)}>FEC</Button> },
+    { accessor: "plaquette", title: "Plaquette", hideable: false,
+      render: (fy) => fy.plaquette ? (
+        <Button variant="subtle" size="compact-sm" component={AppLink} href={`/reports/plaquette?fy_id=${fy.id}`}
+          color={fy.plaquette === "to_archive" ? "orange" : undefined}>
+          {fy.plaquette === "to_archive" ? "À archiver" : "Archivée"}</Button>
+      ) : <Text size="sm" c="dimmed">après clôture</Text> },
     { accessor: "closing", title: "Clôture", hideable: false,
       render: (fy) => <Button variant={fy.status === "open" ? "default" : "subtle"} size="compact-sm" component={AppLink}
         href={`/fiscal-years/${fy.id}/closing`}>{fy.status === "open" ? "Clôturer…" : "Assistant"}</Button> },

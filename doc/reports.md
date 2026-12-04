@@ -489,14 +489,45 @@ compte toute la plaquette. Le compte de résultat détaillé est aussi une édit
 Mentions : « Provisoire » tant que l'exercice n'est pas clôturé définitivement, « À archiver » ensuite. Après la
 clôture définitive, l'administrateur **archive** la plaquette : le PDF est conservé dans le dossier de l'instance
 (`plaquette/`), son empreinte SHA-256 et les pages optionnelles retenues sont enregistrées sur l'exercice, et il
-est ensuite servi tel quel (empreinte vérifiée, 409 si le fichier a été modifié). L'annexe validée sera exigée
-avant l'archivage quand elle existera (lot F) ; en attendant, l'archivage demande de cocher « Archiver sans
-annexe ».
+est ensuite servi tel quel (empreinte vérifiée, 409 si le fichier a été modifié). L'archivage exige l'**annexe
+validée**, sauf si l'on coche « Archiver sans annexe ». L'écran Exercice signale l'étape : colonne « Plaquette »
+(« À archiver », « Archivée ») et rappel en fin d'assistant de clôture.
 
 **API :** `GET /api/v1/reports/plaquette?fy_id=…` (état), `GET /api/v1/reports/plaquette.pdf?fy_id=…&options=
 balance,grand-livre,journaux,balance-agee` (PDF ; option inconnue : 422) et `POST /api/v1/reports/plaquette/archive`
-`{fy_id, options, without_annex: true}` (administrateur : 403 sinon ; exercice non clôturé ou déjà archivé : 409).
+`{fy_id, options, without_annex}` (administrateur : 403 sinon ; annexe non validée sans `without_annex: true` :
+422 ; exercice non clôturé ou déjà archivé : 409).
 Code : `app/services/editions/plaquette.py`, gabarit des pages de garde `app/templates/editions/plaquette_front.html`.
+
+## Annexe des comptes annuels
+
+**URL :** `/reports/annexe` (bouton « Annexe » de la plaquette, rappel de l'assistant de clôture).
+
+Quatre sections en texte libre, par exercice : faits marquants de l'exercice, règles et méthodes comptables,
+événements postérieurs à la clôture, commentaire de gestion. Éditeur simple : titres, gras, italique, listes.
+
+- **Pré-rédaction par l'assistant, à la demande seulement** : « Pré-rédiger avec l'assistant » (toute
+  l'annexe) ou « Pré-rédiger cette section ». Ouvrir l'écran n'appelle jamais l'assistant. Remplacer un texte
+  existant demande une confirmation.
+- L'assistant reçoit seulement les données de l'exercice de l'instance, mises en texte par Lyvre :
+  identification, compte de résultat, SIG et bilan N / N-1, immobilisations acquises et cédées, modes
+  d'amortissement. Ce qu'il ne sait pas, il l'écrit entre crochets, « [À compléter : …] ».
+- Les textes proposés sont des **brouillons**. Chaque section indique son origine : pré-rédigée par l'assistant
+  (à relire), pré-rédigée puis modifiée (par qui, quand), ou rédigée à la main.
+- **Valider** fige l'annexe. Elle entre alors dans la plaquette, après les états et avant les pages
+  optionnelles, avec le texte validé seulement, sans marque d'origine. **Rouvrir** la remet en brouillon et la
+  retire de la plaquette ; c'est impossible une fois la plaquette archivée.
+- Sans assistant configuré (intégration « Assistant Claude », exploitations agricoles), les sections se saisissent
+  à la main.
+- La pré-rédaction compte dans le quota mensuel et le rapport d'usage de l'assistant. Elle est enregistrée dans
+  une conversation à part, qui n'apparaît pas dans la liste des conversations.
+- L'expert-comptable (lecture seule) consulte l'annexe sans la modifier.
+
+**API :** `GET /api/v1/reports/annexe?fy_id=…`, `PUT /api/v1/reports/annexe/sections/<section>` `{fy_id,
+body_html}` (HTML nettoyé), `POST /api/v1/reports/annexe/draft` `{fy_id, keys?}`, `POST /api/v1/reports/annexe/validate`
+et `POST /api/v1/reports/annexe/reopen` `{fy_id}`. Annexe validée et modification demandée : 409 ; annexe vide à la
+validation : 422 ; assistant absent : 409 ; quota atteint ou assistant occupé : 429. Code :
+`app/services/editions/annex.py`, gabarit `app/templates/editions/plaquette_annex.html`.
 
 ---
 

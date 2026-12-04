@@ -20,7 +20,10 @@ def fiscal_year_payload(fy: FiscalYear) -> dict:
     return {"id": fy.id, "label": fy.label, "start_date": fy.start_date.isoformat(),
             "end_date": fy.end_date.isoformat(), "closed": fy.closed, "status": fy.status,
             "status_label": fy.status_label, "vat_liable": fy.vat_liable,
-            "vat_on_receipts": fy.vat_on_receipts, "vat_period": fy.vat_period, **period_lock.payload(fy)}
+            "vat_on_receipts": fy.vat_on_receipts, "vat_period": fy.vat_period,
+            # Plaquette des comptes annuels (lots E et F, F6.9) : étape à faire après la clôture définitive.
+            "plaquette": None if fy.status != "closed" else ("archived" if fy.plaquette_sha256 else "to_archive"),
+            **period_lock.payload(fy)}
 
 
 def _date(data, key, label):

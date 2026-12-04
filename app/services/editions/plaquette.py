@@ -19,7 +19,7 @@ from flask import current_app, render_template
 
 from app.models import FiscalYear
 
-from . import editions, render_pdf
+from . import annex, editions, render_pdf
 from .model import ReportDoc
 
 OPTIONAL = {"balance": "Balance", "grand-livre": "Grand livre", "journaux": "Journaux",
@@ -35,9 +35,10 @@ class PlaquetteError(Exception):
 @dataclass
 class Part:
     title: str
-    doc: ReportDoc
+    doc: ReportDoc | None     # None : annexe (texte libre, `annex_sections`)
     pages: list
     first: int = 0
+    annex_sections: list | None = None
 
 
 def parse_options(value: str | None) -> list[str]:
@@ -80,6 +81,10 @@ def build_parts(fy: FiscalYear, options: list[str], chart: str) -> list[Part]:
     for title, edition, params in _statements(fy, chart):
         doc = replace(editions.build(edition, fy, prev, params, chart), whole_euros=True)
         parts.append(Part(title, doc, render_pdf.pages(doc)))
+    sections = annex.validated_sections(fy)
+    if sections:
+        count = _annex_page_count(fy, sections)
+        parts.append(Part("Annexe", None, [None] * count, annex_sections=sections))
     for key in options:
         doc = editions.build(key, fy, prev, {}, chart)
         parts.append(Part(OPTIONAL[key], doc, render_pdf.pages(doc)))
@@ -116,6 +121,17 @@ def _identification(fy: FiscalYear, chart: str) -> list[tuple[str, str]]:
     return [(k, v) for k, v in rows if v]
 
 
+def _annex_html(fy: FiscalYear, sections, first: int, total: int, stamp: str | None) -> str:
+    return render_template("editions/plaquette_annex.html", fy=fy, org=editions._organization(), sections=sections,
+                           first=first, total=total, mention=stamp, generated_at=datetime.now())
+
+
+def _annex_page_count(fy: FiscalYear, sections) -> int:
+    """Pages de l'annexe (texte libre) : mesurées par un premier rendu, pour le sommaire et « Page x / y »."""
+    from weasyprint import HTML
+    return len(HTML(string=_annex_html(fy, sections, 1, 999, PROVISIONAL), base_url="/").render().pages)
+
+
 def _front_html(fy: FiscalYear, parts: list[Part], total: int, chart: str, stamp: str | None) -> str:
     from app.services import branding
 
@@ -134,6 +150,9 @@ def render(fy: FiscalYear, options: list[str], chart: str) -> bytes:
     total = FRONT_PAGES + sum(len(p.pages) for p in parts)
     documents = [_front_html(fy, parts, total, chart, mention(fy))]
     for part in parts:
+        if part.doc is None:
+            documents.append(_annex_html(fy, part.annex_sections, part.first, total, mention(fy)))
+            continue
         for i in range(0, len(part.pages), render_pdf.CHUNK_PAGES):
             chunk = part.pages[i:i + render_pdf.CHUNK_PAGES]
             documents.append(render_pdf.html(part.doc, chunk, part.first + i, total))
@@ -179,14 +198,17 @@ def content(fy: FiscalYear, options: list[str], chart: str) -> bytes:
     return frozen(fy) if fy.plaquette_sha256 else render(fy, options, chart)
 
 
-def archive(fy: FiscalYear, options: list[str], chart: str) -> str:
-    """Fige la plaquette d'un exercice clôturé définitivement (sans commit) ; renvoie l'empreinte."""
+def archive(fy: FiscalYear, options: list[str], chart: str, without_annex: bool = False) -> str:
+    """Fige la plaquette d'un exercice clôturé définitivement (sans commit) ; renvoie l'empreinte. L'annexe doit
+    être validée, sauf `without_annex` explicite (F6.9) : elle n'est alors pas dans la plaquette."""
     from app.services import attachments
 
     if not fy.is_final:
         raise PlaquetteError("La plaquette s'archive après la clôture définitive de l'exercice.")
     if fy.plaquette_sha256:
         raise PlaquetteError("La plaquette de cet exercice est déjà archivée.")
+    if not annex.validated(fy) and not without_annex:
+        raise PlaquetteError("Validez l'annexe avant d'archiver la plaquette, ou archivez-la sans annexe.")
     pdf = render(fy, options, chart)
     folder = attachments.instance_dir() / "plaquette"
     folder.mkdir(parents=True, exist_ok=True)

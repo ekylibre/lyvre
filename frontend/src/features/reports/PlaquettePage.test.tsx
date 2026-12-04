@@ -8,7 +8,8 @@ const meta = { fiscal_years: [{ value: "3", label: "2025" }], fiscal_year: { id:
 const base = {
   final: true, archived: false, mention: "À archiver", sha256: null, archived_at: null, options: [],
   statements: ["Compte de résultat", "Bilan"], optional: [{ value: "balance", label: "Balance" }, { value: "journaux", label: "Journaux" }],
-  pdf_url: "/api/v1/reports/plaquette.pdf?fy_id=3", can_archive: true,
+  pdf_url: "/api/v1/reports/plaquette.pdf?fy_id=3", can_archive: true, annex_status: "draft",
+  annex_url: "/reports/annexe?fy_id=3",
 };
 
 function mockFetch(item: object) {
@@ -32,6 +33,16 @@ describe("PlaquettePage", () => {
     await userEvent.click(screen.getByLabelText("Balance"));
     expect(screen.getByRole("link", { name: /Télécharger la plaquette/ })).toHaveAttribute(
       "href", "/api/v1/reports/plaquette.pdf?fy_id=3&options=balance");
+  });
+
+  it("annexe validée : archivage direct, sans case à cocher", async () => {
+    const calls = mockFetch({ ...base, annex_status: "validated" });
+    renderWithProviders(<PlaquettePage />, { route: "/reports/plaquette" });
+    const button = await screen.findByRole("button", { name: "Archiver" });
+    expect(screen.queryByLabelText(/Archiver sans annexe/)).toBeNull();
+    await userEvent.click(button);
+    const post = calls.find((c) => c.url.endsWith("/plaquette/archive"));
+    expect(JSON.parse(post?.body ?? "{}")).toEqual({ fy_id: 3, options: "", without_annex: false });
   });
 
   it("n'archive qu'une fois « sans annexe » coché", async () => {

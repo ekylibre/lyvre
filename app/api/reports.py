@@ -279,7 +279,7 @@ def _plaquette_options(value):
 @bp.route("/reports/plaquette")
 def report_plaquette():
     """État de la plaquette d'un exercice : mention (provisoire, à archiver), archivage, sommaire prévu."""
-    from app.services.editions import plaquette
+    from app.services.editions import annex as annex_service, plaquette
 
     years = _fiscal_years()
     fy = _selected(years, default_open=False)
@@ -293,7 +293,9 @@ def report_plaquette():
         "sha256": fy.plaquette_sha256, "archived_at": fy.plaquette_archived_at.isoformat(timespec="minutes")
         if fy.plaquette_archived_at else None,
         "options": (fy.plaquette_options or "").split(",") if archived and fy.plaquette_options else [],
-        "statements": statements,
+        "statements": statements + (["Annexe"] if annex_service.validated(fy) else []),
+        "annex_status": "validated" if annex_service.validated(fy) else "draft",
+        "annex_url": url_for("reports.annex", fy_id=fy.id),
         "optional": [{"value": k, "label": v} for k, v in plaquette.OPTIONAL.items()],
         "pdf_url": url_for("api.report_plaquette_pdf", fy_id=fy.id),
         "can_archive": fy.is_final and not archived and current_role() == ROLE_ADMIN,
@@ -322,9 +324,9 @@ def report_plaquette_pdf():
 @bp.route("/reports/plaquette/archive", methods=["POST"])
 def report_plaquette_archive():
     """Fige la plaquette d'un exercice clôturé définitivement (administrateur). F6.9 : l'annexe validée
-    (lot F) est exigée, sauf `without_annex: true` explicite ; tant que l'annexe n'existe pas, il l'est toujours."""
+    est exigée, sauf `without_annex: true` explicite."""
     from app.extensions import db
-    from app.services.editions import plaquette
+    from app.services.editions import annex as annex_service, plaquette
 
     data = request.get_json(silent=True) or {}
     if current_role() != ROLE_ADMIN:
@@ -332,15 +334,122 @@ def report_plaquette_archive():
     fy = db.session.get(FiscalYear, data.get("fy_id") or 0)
     if fy is None:
         raise ApiError("not_found", "Exercice introuvable.", 404)
-    if data.get("without_annex") is not True:
-        raise invalid("L'annexe n'est pas encore disponible : cochez « Archiver sans annexe ».", "without_annex")
+    without_annex = data.get("without_annex") is True
+    if not annex_service.validated(fy) and not without_annex:
+        raise invalid("Validez l'annexe, ou cochez « Archiver sans annexe ».", "without_annex")
     options = _plaquette_options(data.get("options"))
     try:
-        sha = plaquette.archive(fy, options, current_chart())
+        sha = plaquette.archive(fy, options, current_chart(), without_annex)
     except plaquette.PlaquetteError as exc:
         raise ApiError("conflict", str(exc), 409) from None
     db.session.commit()
     return jsonify(item={"sha256": sha}, notices=[notice(f"Plaquette « {fy.label} » archivée (empreinte {sha[:12]}…).")])
+
+
+# Annexe des comptes annuels (lot F, F6.10) : app/services/editions/annex.py.
+
+def _annex_fy(data=None):
+    from app.extensions import db
+    fy_id = (data or {}).get("fy_id") if data is not None else request.args.get("fy_id", type=int)
+    fy = db.session.get(FiscalYear, fy_id or 0)
+    if fy is None:
+        raise ApiError("not_found", "Exercice introuvable.", 404)
+    return fy
+
+
+def _annex_item(fy) -> dict:
+    from app.services.editions import annex as annex_service
+    return {**annex_service.payload(fy), "assistant": annex_service.available(),
+            "plaquette_url": url_for("reports.plaquette", fy_id=fy.id)}
+
+
+def _annex_reply(fy, message=None):
+    return jsonify(item=_annex_item(fy), notices=[notice(message)] if message else [])
+
+
+def _annex_errors(fn):
+    from functools import wraps
+
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        from app.extensions import db
+        from app.services.editions.annex import AnnexError
+        try:
+            return fn(*args, **kwargs)
+        except AnnexError as exc:
+            db.session.rollback()
+            raise ApiError("conflict" if exc.status == 409 else "invalid", exc.message, exc.status) from None
+    return wrapper
+
+
+@bp.route("/reports/annexe")
+def report_annex():
+    """Sections de l'annexe d'un exercice, leur origine (assistant, modifiée, saisie) et le statut. N'appelle
+    jamais l'assistant (F6.10) : seule `POST /reports/annexe/draft` le fait."""
+    years = _fiscal_years()
+    fy = _selected(years, default_open=False)
+    if fy is None:
+        return jsonify(item=None, meta=_meta(years, None))
+    return jsonify(item=_annex_item(fy), meta=_meta(years, fy))
+
+
+@bp.route("/reports/annexe/sections/<key>", methods=["PUT"])
+@_annex_errors
+def report_annex_save(key):
+    from flask_login import current_user
+
+    from app.extensions import db
+    from app.services.editions import annex as annex_service
+    data = request.get_json(silent=True) or {}
+    fy = _annex_fy(data)
+    annex_service.save(fy, key, str(data.get("body_html") or ""), current_user.id)
+    db.session.commit()
+    return _annex_reply(fy, f"Section « {annex_service.SECTIONS[key]} » enregistrée.")
+
+
+@bp.route("/reports/annexe/draft", methods=["POST"])
+@_annex_errors
+def report_annex_draft():
+    """Pré-rédaction par l'assistant (`keys` : sections à rédiger, toutes par défaut) ; remplace leur texte."""
+    from flask_login import current_user
+
+    from app.extensions import db
+    from app.services.editions import annex as annex_service
+    from app.tenant import current_instance
+    data = request.get_json(silent=True) or {}
+    fy = _annex_fy(data)
+    keys = data.get("keys") or list(annex_service.SECTIONS)
+    if not isinstance(keys, list):
+        raise invalid("Liste de sections attendue.", "keys")
+    instance = current_instance()
+    written = annex_service.draft(fy, [str(k) for k in keys], current_chart(), current_user.id,
+                                  instance.slug if instance is not None else "default")
+    db.session.commit()
+    return _annex_reply(fy, f"{len(written)} section(s) pré-rédigée(s) par l'assistant : relisez-les avant de valider.")
+
+
+@bp.route("/reports/annexe/validate", methods=["POST"])
+@_annex_errors
+def report_annex_validate():
+    from flask_login import current_user
+
+    from app.extensions import db
+    from app.services.editions import annex as annex_service
+    fy = _annex_fy(request.get_json(silent=True) or {})
+    annex_service.validate(fy, current_user.id)
+    db.session.commit()
+    return _annex_reply(fy, f"Annexe {fy.label} validée : elle figure dans la plaquette.")
+
+
+@bp.route("/reports/annexe/reopen", methods=["POST"])
+@_annex_errors
+def report_annex_reopen():
+    from app.extensions import db
+    from app.services.editions import annex as annex_service
+    fy = _annex_fy(request.get_json(silent=True) or {})
+    annex_service.reopen(fy)
+    db.session.commit()
+    return _annex_reply(fy, f"Annexe {fy.label} rouverte : elle n'est plus dans la plaquette jusqu'à sa validation.")
 
 
 @bp.route("/reports/balance")

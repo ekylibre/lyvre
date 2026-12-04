@@ -34,6 +34,9 @@ class FiscalYear(db.Model):
     plaquette_sha256 = db.Column(db.String(64))
     plaquette_archived_at = db.Column(db.DateTime)
     plaquette_options = db.Column(db.String(200))    # pages optionnelles incluses (« balance,grand-livre »)
+    # Annexe (lot F, F6.10) : validée, figée ; la rouvrir est impossible une fois la plaquette archivée.
+    annex_validated_at = db.Column(db.DateTime)
+    annex_validated_by_user_id = db.Column(db.Integer)
     allocation_decided_on = db.Column(db.Date)      # affectation du résultat (AG / associés)
     allocation_body = db.Column(db.String(100))
     # Assujetti à la TVA : TVA des achats en 44566 ; sinon incluse dans la charge.
