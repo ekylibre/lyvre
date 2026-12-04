@@ -12,7 +12,6 @@ from app.models import FiscalYear, Instance, Organization
 from app.models.journal_entry import SOURCE_OPENING
 from app.services import agri_reports
 from app.services.reports import bilan_layout_key, build_bilan, build_compte_resultat, compte_resultat_rows
-from app.views.reports import _build_cdr_ods
 from test_reports_charts import _fy, _post, _rows_by_label
 
 PLAN = os.path.join(os.path.dirname(__file__), "..", "data", "plan_comptable_agri.json")
@@ -154,7 +153,8 @@ def test_ei_passif_has_individual_capital(session):
 
 def test_ods_export(session):
     fy = _farm_year(session)
-    assert _build_cdr_ods(build_compte_resultat(fy, chart="agri"), fy, None, "agri")[:2] == b"PK"
+    from app.services.editions import editions, render_tabular
+    assert render_tabular.render_ods(editions.build("compte-de-resultat", fy, None, {}, "agri"))[:2] == b"PK"
 
 
 def _as_agri(legal_form="GAEC"):
@@ -184,4 +184,4 @@ def test_api(app, login_as):
     editions = next(i for i in compta["items"] if i.get("key") == "editions")       # lot NV3 : page d'accueil
     assert editions["url"] == "/reports/" and "/reports/sig" in editions["also_urls"]
     hub = client.get(f"/api/v1/reports/?fy_id={fy.id}").get_json()["items"]
-    assert [x["label"] for x in hub[3]["exports"]] == ["CSV", "ODS", "Classeur des états agricoles"]
+    assert [x["label"] for x in hub[3]["exports"]] == ["PDF", "Excel", "LibreOffice", "CSV", "Classeur des états agricoles"]

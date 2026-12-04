@@ -26,9 +26,9 @@ export default function SigPage() {
     kind: r.kind, label: r.label, n: r.n, p: r.p, indent: COMPONENTS.has(r.key) ? 1 : 0 }));
   return (
     <ReportFrame title="Soldes intermédiaires de gestion" meta={meta} fyId={params.fy_id}
-      onFyChange={(fy_id) => setParams({ fy_id })} loading={isFetching}
+      onFyChange={(fy_id) => setParams({ fy_id })} loading={isFetching} exports={[{ edition: "sig" }]}
       actions={meta?.export_url && <Button variant="default" component="a" href={meta.export_url}
-        leftSection={<Download size={18} />}>Exporter en XLSX</Button>}>
+        leftSection={<Download size={18} />}>Classeur des états agricoles</Button>}>
       {meta?.method && <Text size="xs" c="dimmed" mb="xs">{meta.method}</Text>}
       <StatementTable title="Solde" lines={lines}
         nLabel={`Exercice N${meta?.fiscal_year ? ` (${meta.fiscal_year.label})` : ""}`}

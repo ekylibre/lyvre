@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+{# Édition comptable en PDF (lot B, claudedocs/design_editions_exports.md § 5.1).
+   Les pages arrivent déjà découpées (app/services/editions/paginate.py) : chaque ligne a une hauteur fixe
+   ({{ row_mm }} mm), le libellé est coupé avec « … » plutôt que replié. #}
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>{{ doc.title }} — {{ doc.organization.name }}</title>
+<style>
+  @page {
+    size: {{ size }};
+    margin: {{ margin_top }}mm {{ margin_side }}mm {{ margin_bottom }}mm {{ margin_side }}mm;
+    @top-center { content: element(header); width: 100%; vertical-align: bottom; }
+    @bottom-left { content: "Édité le {{ doc.generated_at.strftime('%d/%m/%Y à %H:%M') }} — Lyvre";
+                   font: 6.5pt "DejaVu Sans", sans-serif; color: #777; }
+    @bottom-right { content: element(pageno); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 7.5pt/1.1 "DejaVu Sans", sans-serif; color: #1e2421; }
+  header.running { position: running(header); width: 100%; }
+  header .top { display: flex; align-items: flex-start; }
+  header .logo { width: 45mm; }
+  header img { max-height: 15mm; max-width: 40mm; }
+  header .titles { flex: 1; text-align: right; }
+  header h1 { font-size: 14pt; letter-spacing: 0.08em; margin: 0 0 1.5mm; text-transform: uppercase; }
+  header .org { font-size: 9pt; font-weight: bold; font-style: italic; color: #555; letter-spacing: 0.04em; }
+  header .period { font-size: 8.5pt; color: #666; margin-top: 1mm; letter-spacing: 0.05em; }
+  header .rule { border-bottom: 0.6mm solid #8a8f8c; margin-top: 1.5mm; }
+  header .status { text-align: center; font-size: 11pt; font-weight: bold; letter-spacing: 0.1em; margin-top: 2mm; }
+  header .status.provisional { color: #a3472f; }
+  header .subtitle { text-align: center; font-size: 8pt; color: #a3472f; margin-top: 0.5mm; }
+
+  .pageno { position: running(pageno); font: 7.5pt "DejaVu Sans", sans-serif; color: #333; text-align: right; }
+  section.page { break-after: page; }
+  section.page:last-child { break-after: auto; }
+  h2 { font-size: 9.5pt; margin: 0 0 2mm; height: 5mm; text-transform: uppercase; letter-spacing: 0.06em; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th { background: #e4ecf4; font-weight: normal; height: 7mm; padding: 0 1mm; border: 0.2mm solid #fff;
+       text-align: center; white-space: nowrap; overflow: hidden; }
+  td { height: {{ row_mm }}mm; padding: 0 1mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+       border-left: 0.15mm solid #d4d8d6; vertical-align: middle; }
+  td:last-child { border-right: 0.15mm solid #d4d8d6; }
+  td.num { text-align: right; }
+  tr.row td { border-bottom: 0.1mm solid #eceeed; }
+  tr.band td { height: {{ (row_mm * 1.5)|round(1) }}mm; background: #d9dbda; font-size: 9pt; font-weight: bold;
+               letter-spacing: 0.05em; border: 0; }
+  tr.footer td, tr.carry td { background: #dbe8f5; font-weight: bold; }
+  tr.carry td { font-style: italic; }
+  tr.section td { background: #eef1ef; font-weight: bold; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr.subhead td { font-weight: bold; }
+  tr.group td { background: #f2f4f3; font-weight: bold; }
+  tr.class td, tr.total td { background: #e9edeb; font-weight: bold; border-top: 0.2mm solid #8a8f8c; }
+  tr.result td { background: #d9dbda; font-weight: bold; border-top: 0.3mm solid #4b504d; }
+</style>
+</head>
+<body>
+<header class="running">
+  <div class="top">
+    <div class="logo">{% if logo %}<img src="{{ logo }}" alt="">{% endif %}</div>
+    <div class="titles">
+      <h1>{{ doc.title }}</h1>
+      <div class="org">{{ doc.organization.name }}{% if doc.organization.siren %} — SIREN {{ doc.organization.siren }}{% endif %}</div>
+      <div class="period">Exercice {{ doc.fiscal_year }} : du {{ doc.period[0].strftime('%d/%m/%Y') }} au {{ doc.period[1].strftime('%d/%m/%Y') }}</div>
+    </div>
+  </div>
+  <div class="rule"></div>
+  <div class="status{{ ' provisional' if doc.status != 'DÉFINITIF' else '' }}">{{ doc.status }}</div>
+  {% if doc.subtitle %}<div class="subtitle">{{ doc.subtitle }}</div>{% endif %}
+</header>
+{% for page in pages %}
+<section class="page">
+  <div class="pageno">Page {{ first + loop.index0 }} / {{ total }}</div>
+  {% if page.block.title %}<h2>{{ page.block.title }}</h2>{% endif %}
+  <table>
+    <colgroup>{% for w in page.widths %}<col style="width: {{ w }}">{% endfor %}</colgroup>
+    <thead><tr>{% for c in page.block.columns %}<th>{{ c.title }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in page.rows %}
+      <tr class="{{ row.kind }}">
+      {% for c in row_cells(row, page.block.columns) %}
+        <td{% if c.css %} class="{{ c.css }}"{% endif %}{% if c.colspan > 1 %} colspan="{{ c.colspan }}"{% endif %}{% if c.indent %} style="padding-left: {{ 1 + c.indent * 3 }}mm"{% endif %}>{{ c.text }}</td>
+      {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+</body>
+</html>

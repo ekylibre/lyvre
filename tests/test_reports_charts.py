@@ -219,9 +219,9 @@ def test_report_api_for_both_charts(app, session, monkeypatch):
 
 
 def test_ods_export_for_both_charts(session):
-    from app.views.reports import _build_cdr_ods
+    from app.services.editions import editions, render_tabular
 
     fy = _sci_year(session)
     for chart in ("asso", "sci"):
-        data = build_compte_resultat(fy, chart=chart)
-        assert _build_cdr_ods(data, fy, None, chart)[:2] == b"PK"
+        doc = editions.build("compte-de-resultat", fy, None, {}, chart)
+        assert render_tabular.render_ods(doc)[:2] == b"PK"

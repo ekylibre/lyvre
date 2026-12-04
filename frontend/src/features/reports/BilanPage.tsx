@@ -19,7 +19,9 @@ export default function BilanPage() {
   const prev = !!data?.meta.previous;
   const agri = useCurrentSession().instance?.chart === "agri";
   return (
-    <ReportFrame title="Bilan" meta={data?.meta} fyId={params.fy_id} onFyChange={(fy_id) => setParams({ fy_id })} loading={isFetching}>
+    <ReportFrame title="Bilan" meta={data?.meta} fyId={params.fy_id} onFyChange={(fy_id) => setParams({ fy_id })} loading={isFetching}
+      exports={[{ edition: "bilan", label: agri ? "Bilan" : undefined },
+        ...(agri ? [{ edition: "living-assets", label: "Annexe : biens vivants et en-cours" }] : [])]}>
       {/* L'actif porte brut, amortissements et net : plus large que le passif. */}
       <Grid>
         <Grid.Col span={{ base: 12, lg: prev ? 12 : 7 }}>

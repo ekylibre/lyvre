@@ -244,7 +244,7 @@ TOTAL PASSIF
 
 ## Compte de résultat
 
-**URL :** `/reports/compte-de-resultat` — exports `…/compte-de-resultat.csv` et `…/compte-de-resultat.ods`
+**URL :** `/reports/compte-de-resultat` — exports : voir [Exports des éditions](#exports-des-éditions)
 
 Les deux plans partagent la même ossature :
 
@@ -372,24 +372,45 @@ CHARGES EXCEPTIONNELLES (VI)
   Dotations aux amortissements et provisions              (687)
 ```
 
-### Exports
-
-- **CSV** : une ligne par rubrique (`Type ; Libellé ; N ; N-1`), séparateur `;`, UTF-8 BOM, virgule décimale.
-- **ODS** : totaux de section en formules (somme des cellules des lignes, lignes « dont » exclues), résultats en références de cellules ; les valeurs sont aussi pré-calculées.
-
 ---
 
-## Impression
+## Exports des éditions
 
-Tous les rapports disposent d'un bouton **Imprimer** qui ouvre le dialogue d'impression du navigateur.
+Chaque édition (Balance, Grand livre, Bilan, Compte de résultat, SIG, et l'annexe des biens vivants pour une
+exploitation agricole) a un menu **Exporter** : PDF, Excel (XLSX), LibreOffice (ODS) et CSV. Les cartes de
+`/reports/` proposent les mêmes fichiers. Le fichier reprend l'exercice affiché et les réglages de l'écran
+(tri et sous-totaux de la Balance, compte du Grand livre ; sans compte : grand livre complet).
 
-La feuille CSS `@media print` masque automatiquement :
-- La barre de navigation
-- Les boutons
-- Les formulaires de sélection
-- Les alertes
+**Route :** `GET /api/v1/reports/<édition>/export.<pdf|xlsx|ods|csv>?fy_id=…` (éditions `balance`, `grand-livre`,
+`bilan`, `compte-de-resultat`, `sig`, `living-assets`). Elle passe par les gardes de l'API : connexion, rôle
+(le livreur n'y a pas accès), domaines des clés d'API. Édition ou format inconnu, compte introuvable, état hors
+référentiel : 404 ; tri invalide : 422. Les anciennes adresses `/reports/compte-de-resultat.csv` et `.ods`
+redirigent vers cette route.
 
-Pour obtenir un PDF, utiliser **Imprimer → Enregistrer en PDF** dans le navigateur.
+Code : `app/services/editions/` — `editions.py` construit un document neutre (`model.py`) à partir des mêmes
+services que l'écran ; `paginate.py`, `render_pdf.py` et `app/templates/editions/document.html` produisent le PDF ;
+`render_tabular.py` les tableurs.
+
+### PDF
+
+- En-tête officiel sur chaque page : logo, titre, structure et SIREN, exercice, statut **PROVISOIRE** (exercice
+  ouvert ou brouillards présents) ou **DÉFINITIF** ; pied « Édité le … — Lyvre » et « Page x / y ».
+- Pagination calculée par Lyvre (lignes de hauteur fixe, libellés coupés par « … ») :
+  - Balance : « À reporter » en bas de page et « Report » en haut de la suivante ;
+  - Grand livre : un bandeau par compte, répété en haut de page avec un « Cumul antérieur » quand le compte
+    continue ; pieds « Total mouvements » et « Cumul à ce jour » ; jamais de bandeau seul en bas de page.
+- Rendu WeasyPrint. Au-delà de 12 pages, le document est rendu par paquets dans des processus WeasyPrint
+  parallèles (4 au plus) puis assemblé : grand livre complet de 83 pages en 6 s environ.
+
+### Tableurs
+
+- **XLSX / ODS** : trois lignes d'en-tête (structure, édition et période, statut), puis le tableau ; volets figés
+  sous les en-têtes ; montants en nombres au format euro, vraies dates, totaux en gras ; une feuille par bloc
+  (Actif et Passif pour le bilan). Les montants sont des valeurs, sans formules.
+- **CSV** : UTF-8 avec BOM, séparateur `;`, virgule décimale, sans préambule ; colonne **Type** (ligne, total,
+  sous-total…) ; plusieurs blocs à la suite, avec une colonne **Bloc**.
+- Grand livre : colonnes **Compte** et **Intitulé du compte** répétées sur chaque ligne (filtrable) ; solde
+  progressif signé, débit positif.
 
 ---
 

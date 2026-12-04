@@ -152,7 +152,7 @@ def test_balance_ledger_and_cdr(client, base):
     assert {"value": str(base["expense"].id), "label": "606 — Achats"} in ledger["meta"]["accounts"]
 
     cdr = client.get("/api/v1/reports/compte-de-resultat").get_json()
-    assert cdr["meta"]["export_urls"]["csv"] == f"/reports/compte-de-resultat.csv?fy_id={base['fy'].id}"
+    assert cdr["meta"]["export_urls"]["csv"] == f"/api/v1/reports/compte-de-resultat/export.csv?fy_id={base['fy'].id}"
     assert any(r["kind"] == "result" for r in cdr["items"]) and all("indent" in r for r in cdr["items"])
     assert _error(client.get("/api/v1/reports/balance?fy_id=999"), 404)
     assert client.get(cdr["meta"]["export_urls"]["csv"]).status_code == 200
