@@ -229,7 +229,8 @@ Le profil est détecté (SCI, exploitation agricole…) :
 - écritures et TVA des achats et des ventes ;
 - tiers aux noms uniques ;
 - pièces de la période ;
-- emprunts et échéances (comparées aux écritures) ;
+- emprunts : une fiche par emprunt non soldé avec le tableau d'échéances d'Ekylibre (`doc/emprunts.md`), comparé
+  au solde du compte d'emprunt au rapport ;
 - TVA étrangère (OSS) ;
 - pour une exploitation : activités, campagnes, surfaces et dernier inventaire, avec le contrôle des comptes de stock
   et leur reclassement ;

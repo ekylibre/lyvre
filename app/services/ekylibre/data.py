@@ -16,7 +16,7 @@ TABLES = {
     "incoming_payments", "incoming_payment_modes", "affairs", "cashes", "bank_statements",
     "bank_statement_items", "attachments", "documents", "associates", "fixed_assets", "taxes",
     "preferences",   # lot RE1 : référentiel détecté (accounting_system, fiscal_position)
-    "loans", "loan_repayments",   # lot RE3 : emprunts au rapport (Lyvre n'a pas de fiche d'emprunt)
+    "loans", "loan_repayments",   # lot RE3 : emprunts au rapport ; F7b : fiches d'emprunt
     # lot RE4 : agronomie (Q7) et dernier inventaire
     "activities", "activity_productions", "campaigns", "inventories", "inventory_items", "products",
     "product_nature_variants", "product_nature_categories",

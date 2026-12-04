@@ -18,7 +18,7 @@ interface Response { item: EditionDoc | null; meta: ReportMeta & { journals: { v
 
 const TITLES: Record<string, string> = {
   journaux: "Journaux", "balance-agee": "Balance âgée des tiers", immobilisations: "Liste des immobilisations",
-  amortissements: "Simulation des amortissements", stocks: "Détail des stocks",
+  amortissements: "Simulation des amortissements", echeancier: "Échéancier des emprunts", stocks: "Détail des stocks",
 };
 const ROW_CLASS: Record<string, string> = {
   group: "lv-row-subtotal", footer: "lv-row-class", class: "lv-row-class", carry: "lv-row-class",

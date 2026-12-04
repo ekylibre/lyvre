@@ -300,12 +300,20 @@ def _ledger_gaps(fy: FiscalYear) -> Block | None:
 SIMULATION_YEARS = 6
 
 
-def depreciation_plan(fy: FiscalYear, prev, params: dict, chart: str):
-    """Dotations prévues de l'exercice et des cinq suivants, par fiche et par compte (plan `assets.schedule`)."""
-    from app.services.assets import periods, schedule
+def _horizon(fy: FiscalYear):
+    """L'exercice et les suivants (`SIMULATION_YEARS` en tout) : périodes, clés de colonnes, libellés."""
+    from app.services.assets import periods
     until = date(fy.start_date.year + SIMULATION_YEARS + 1, fy.start_date.month, 1) - timedelta(days=1)
     horizon = periods(fy.start_date, until)[:SIMULATION_YEARS]
-    keys = [f"y{i}" for i in range(len(horizon))]
+    labels = [f.label if f is not None else (str(s.year) if (s.month, s.day) == (1, 1) else f"{s.year}-{e.year}")
+              for s, e, f in horizon]
+    return horizon, [f"y{i}" for i in range(len(horizon))], labels
+
+
+def depreciation_plan(fy: FiscalYear, prev, params: dict, chart: str):
+    """Dotations prévues de l'exercice et des cinq suivants, par fiche et par compte (plan `assets.schedule`)."""
+    from app.services.assets import schedule
+    horizon, keys, labels = _horizon(fy)
     money = ["net_start_cents"] + keys
     sections, grand = [], dict.fromkeys(money, 0)
     for account, assets in _by_account([a for a in _registered(fy) if a.method != "none"]):
@@ -324,13 +332,110 @@ def depreciation_plan(fy: FiscalYear, prev, params: dict, chart: str):
         sections.append(Section(title=f"{account.code}   {account.label}", key=account.code, label=account.label,
                                 rows=rows, footer=[Row("footer", {"label": "Cumul du compte", **total})]))
     sections.append(Section(rows=[Row("total", {"label": "Total général", **grand})]))
-    labels = [f.label if f is not None else (str(s.year) if (s.month, s.day) == (1, 1) else f"{s.year}-{e.year}")
-              for s, e, f in horizon]
     columns = ([Column("label", "Désignation"), Column("net_start_cents", "VNC à l'ouverture", MONEY, 26)]
                + [Column(k, label, MONEY, 24) for k, label in zip(keys, labels)])
     block = Block(columns, sections, carry="section", section_columns=("Compte", "Intitulé du compte"))
     return _doc("amortissements", "Simulation des amortissements", fy, [block], orientation="landscape",
                 subtitle=f"Dotations prévues sur {len(horizon)} exercices, d'après le plan d'amortissement")
+
+
+# ------------------------------------------------------------------ échéancier des emprunts (F7b)
+
+SHORT_TERM_DAYS = 366
+
+
+def loans_in(fy: FiscalYear) -> list:
+    """Emprunts débloqués au plus tard à la clôture et non soldés à l'ouverture."""
+    from app.models import Loan
+    out = []
+    for loan in Loan.query.order_by(Loan.start_date, Loan.id):
+        last = loan.installments[-1].due_date if loan.installments else loan.start_date
+        if loan.start_date <= fy.end_date and last >= fy.start_date:
+            out.append(loan)
+    return out
+
+
+def is_short_term(loan) -> bool:
+    """Court terme : durée initiale d'un an au plus (déblocage → dernière échéance)."""
+    last = loan.installments[-1].due_date if loan.installments else loan.start_date
+    return (last - loan.start_date).days <= SHORT_TERM_DAYS
+
+
+def loan_schedule(fy: FiscalYear, prev, params: dict, chart: str):
+    """Échéancier pluriannuel : capital remboursé, intérêts et assurance de l'exercice et des cinq suivants, par
+    emprunt (moyen et long terme, puis court terme) ; annuités totales ; rapprochement avec la comptabilité."""
+    from app.services import loans as loans_service
+    horizon, keys, labels = _horizon(fy)
+    after = horizon[-1][1] if horizon else fy.end_date
+    groups = {"long": [], "short": []}
+    for loan in loans_in(fy):
+        begin = (loan.principal_cents if loan.start_date >= fy.start_date
+                 else loans_service.remaining_at(loan, fy.start_date - timedelta(days=1)))
+        cells = {k: dict.fromkeys(keys, 0) for k in ("capital", "interest", "insurance")}
+        for inst in loan.installments:
+            for key, (p_start, p_end, _f) in zip(keys, horizon):
+                if p_start <= inst.due_date <= p_end:
+                    cells["capital"][key] += inst.principal_cents
+                    cells["interest"][key] += inst.interest_cents
+                    cells["insurance"][key] += inst.insurance_cents
+        label = " — ".join(x for x in (loan.label, loan.lender) if x)
+        end = loan.installments[-1].due_date if loan.installments else None
+        groups["short" if is_short_term(loan) else "long"].append((loan, {
+            "capital": {"label": label, "principal_cents": loan.principal_cents,
+                        "rate": f"{loan.rate_percent:.2f} %".replace(".", ","), "end": end, "begin_cents": begin,
+                        **cells["capital"], "rest_cents": loans_service.remaining_at(loan, after)},
+            "interest": {"label": label, **cells["interest"]},
+            "insurance": {"label": label, **cells["insurance"]}}))
+
+    sections, capital_total = [], dict.fromkeys(["principal_cents", "begin_cents", *keys, "rest_cents"], 0)
+    for group, heading, short in (("long", "Emprunts à moyen et long terme", "Total moyen et long terme"),
+                                  ("short", "Emprunts à court terme", "Total court terme")):
+        if not groups[group]:
+            continue
+        rows = [Row("row", cells["capital"], carry=True) for _loan, cells in groups[group]]
+        total = {k: sum(r.cells[k] for r in rows) for k in capital_total}
+        for k in capital_total:
+            capital_total[k] += total[k]
+        sections.append(Section(title=heading, key=group, label=heading, rows=rows,
+                                footer=[Row("footer", {"label": short, **total})]))
+    sections.append(Section(rows=[Row("total", {"label": "Total", **capital_total})]))
+    years = [Column(k, label, MONEY, 22) for k, label in zip(keys, labels)]
+    blocks = [Block([Column("label", "Emprunt"), Column("principal_cents", "Capital initial", MONEY, 23),
+                     Column("rate", "Taux", TEXT, 14, align_right=True), Column("end", "Fin", DATE, 16),
+                     Column("begin_cents", "Dû au début", MONEY, 23), *years,
+                     Column("rest_cents", "Dû ensuite", MONEY, 23)],
+                    sections, title="Capital remboursé", carry="section")]
+
+    # Intérêts, assurance et annuités : mêmes colonnes (exercices), un seul tableau (une page de moins chacun).
+    items = groups["long"] + groups["short"]
+    charges, totals = [], {}
+    for kind, heading in (("interest", "Intérêts"), ("insurance", "Assurance")):
+        rows = [Row("row", cells[kind], carry=True) for _loan, cells in items
+                if kind == "interest" or any(cells[kind][k] for k in keys)]
+        totals[kind] = {k: sum(r.cells[k] for r in rows) for k in keys}
+        if kind == "insurance" and not any(totals[kind].values()):
+            continue
+        charges.append(Section(title=heading, key=kind, label=heading, rows=rows,
+                               footer=[Row("footer", {"label": f"Total {heading.lower()}", **totals[kind]})]))
+    summary = [Row("row", {"label": "Capital", **{k: capital_total[k] for k in keys}}),
+               Row("row", {"label": "Intérêts", **totals["interest"]})]
+    if any(totals["insurance"].values()):
+        summary.append(Row("row", {"label": "Assurance", **totals["insurance"]}))
+    summary.append(Row("total", {"label": "Annuités", **{k: sum(r.cells[k] for r in summary) for k in keys}}))
+    charges.append(Section(title="Annuités totales", key="annuities", label="Annuités totales", rows=summary))
+    blocks.append(Block([Column("label", "Emprunt"), *years], charges, title="Intérêts, assurance et annuités",
+                        carry="section"))
+    subtitle = f"Remboursements prévus sur {len(horizon)} exercices, d'après les tableaux d'amortissement"
+    gaps = [r for r in loans_service.reconciliation(fy)["capital"] if r["gap_cents"]] if groups["long"] or groups["short"] else []
+    if gaps:
+        rows = [Row("row", {"code": g["account"]["code"], "label": g["account"]["label"], "schedule_cents": g["schedule_cents"],
+                            "ledger_cents": g["ledger_cents"], "gap_cents": g["gap_cents"]}) for g in gaps]
+        blocks.append(Block([Column("code", "Compte", CODE, 20), Column("label", "Intitulé"),
+                             Column("schedule_cents", "Tableaux (restant dû)", MONEY, 32),
+                             Column("ledger_cents", "Comptabilité", MONEY, 30), Column("gap_cents", "Écart", MONEY, 30)],
+                            [Section(rows=rows)], title=f"Rapprochement au {fy.end_date:%d/%m/%Y}"))
+        subtitle += f" ; capital restant dû différent de la comptabilité sur {len(gaps)} compte{'s' if len(gaps) > 1 else ''}"
+    return _doc("echeancier", "Échéancier des emprunts", fy, blocks, orientation="landscape", subtitle=subtitle)
 
 
 # ------------------------------------------------------------------ stocks (F5.5)
@@ -431,4 +536,4 @@ def detailed_income(fy: FiscalYear, prev, params: dict, chart: str):
 
 
 BUILDERS = {"compte-de-resultat-detaille": detailed_income, "journaux": journals, "balance-agee": aged_balance, "immobilisations": fixed_assets,
-            "amortissements": depreciation_plan, "stocks": stocks}
+            "amortissements": depreciation_plan, "echeancier": loan_schedule, "stocks": stocks}

@@ -192,7 +192,7 @@ def test_view_is_the_exported_document(login_as, books):
 def test_hub_lists_the_new_editions(login_as, books):
     items = login_as().get(f"/api/v1/reports/?fy_id={books['fy'].id}").get_json()["items"]
     keys = [i["key"] for i in items]
-    assert keys[-4:] == ["journaux", "balance-agee", "immobilisations", "amortissements"] and "stocks" not in keys
+    assert keys[-5:] == ["journaux", "balance-agee", "immobilisations", "amortissements", "echeancier"] and "stocks" not in keys
     card = next(i for i in items if i["key"] == "journaux")
     assert card["url"] == "/reports/editions/journaux"
     assert [e["format"] for e in card["exports"]] == ["pdf", "xlsx", "ods", "csv"]
