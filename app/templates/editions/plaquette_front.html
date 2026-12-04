@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+{# Plaquette des comptes annuels : pages de garde (lot E, F6.2 à F6.4) — couverture, sommaire, identification.
+   Trois pages exactement (app/services/editions/plaquette.py, FRONT_PAGES) ; les états suivent, rendus à part. #}
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Comptes annuels {{ fy.label }} — {{ org.name }}</title>
+<style>
+  @page {
+    size: A4; margin: 20mm 18mm 14mm 18mm;
+    @bottom-left { content: "Édité le {{ generated_at.strftime('%d/%m/%Y à %H:%M') }} — Lyvre";
+                   font: 6.5pt "DejaVu Sans", sans-serif; color: #777; }
+    @bottom-right { content: element(pageno); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 10pt/1.4 "DejaVu Sans", sans-serif; color: #1e2421; }
+  section { break-after: page; height: 250mm; position: relative; }
+  section:last-child { break-after: auto; }
+  .pageno { position: running(pageno); font: 7.5pt "DejaVu Sans", sans-serif; color: #333; text-align: right; }
+  .mention { color: #a3472f; font-weight: bold; letter-spacing: 0.12em; text-transform: uppercase; }
+
+  .cover { text-align: center; }
+  .cover .logo { height: 45mm; margin-top: 15mm; }
+  .cover .logo img { max-height: 40mm; max-width: 90mm; }
+  .cover .org { font-size: 20pt; font-weight: bold; letter-spacing: 0.05em; margin-top: 18mm; }
+  .cover .siren { color: #555; margin-top: 2mm; }
+  .cover .address { color: #555; margin-top: 1mm; }
+  .cover .rule { border-top: 0.6mm solid #8a8f8c; width: 60%; margin: 30mm auto 10mm; }
+  .cover h1 { font-size: 26pt; letter-spacing: 0.1em; text-transform: uppercase; margin: 0; }
+  .cover .period { font-size: 13pt; margin-top: 4mm; }
+  .cover .mention { font-size: 16pt; margin-top: 18mm; border: 0.5mm solid #a3472f; display: inline-block;
+                    padding: 2mm 8mm; }
+
+  h2 { font-size: 15pt; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 0.6mm solid #8a8f8c;
+       padding-bottom: 2mm; margin: 0 0 8mm; }
+  .toc { width: 100%; border-collapse: collapse; font-size: 11pt; }
+  .toc td { padding: 2.2mm 0; border-bottom: 0.2mm dotted #b8bdba; }
+  .toc td.page { text-align: right; width: 20mm; font-variant-numeric: tabular-nums; }
+  .ident { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+  .ident th { text-align: left; font-weight: normal; color: #555; width: 55mm; padding: 2.5mm 0;
+              border-bottom: 0.2mm solid #e4e7e5; vertical-align: top; }
+  .ident td { padding: 2.5mm 0; border-bottom: 0.2mm solid #e4e7e5; font-weight: bold; }
+</style>
+</head>
+<body>
+<section class="cover">
+  <div class="pageno">Page 1 / {{ total }}</div>
+  <div class="logo">{% if logo %}<img src="{{ logo }}" alt="">{% endif %}</div>
+  <div class="org">{{ org.name }}</div>
+  {% if org.siren %}<div class="siren">SIREN {{ org.siren }}</div>{% endif %}
+  {% if org.address %}<div class="address">{{ org.address }}</div>{% endif %}
+  <div class="rule"></div>
+  <h1>Comptes annuels</h1>
+  <div class="period">Exercice du {{ fy.start_date.strftime('%d/%m/%Y') }} au {{ fy.end_date.strftime('%d/%m/%Y') }}</div>
+  {% if mention %}<div class="mention">{{ mention }}</div>{% endif %}
+</section>
+<section>
+  <div class="pageno">Page 2 / {{ total }}</div>
+  <h2>Sommaire</h2>
+  <table class="toc">
+    <tr><td>Identification</td><td class="page">3</td></tr>
+    {% for part in parts %}<tr><td>{{ part.title }}</td><td class="page">{{ part.first }}</td></tr>{% endfor %}
+  </table>
+  {% if mention %}<p class="mention" style="margin-top: 10mm">{{ mention }}</p>{% endif %}
+</section>
+<section>
+  <div class="pageno">Page 3 / {{ total }}</div>
+  <h2>Identification</h2>
+  <table class="ident">
+    {% for label, value in identification %}<tr><th>{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}
+  </table>
+</section>
+</body>
+</html>

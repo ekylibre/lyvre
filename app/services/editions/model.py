@@ -24,6 +24,7 @@ class Column:
     kind: str = TEXT          # text | code | date | money | balance (signé, affiché avec D / C) | quantity (Decimal)
     width: float = 0          # mm dans le PDF ; 0 = partage du reste
     total: bool = True        # montant cumulé dans les reports (non : prix unitaire)
+    align_right: bool = False  # texte aligné à droite (pourcentages)
 
     @property
     def numeric(self) -> bool:
@@ -31,7 +32,7 @@ class Column:
 
     @property
     def right(self) -> bool:
-        return self.kind in (MONEY, BALANCE, QUANTITY)
+        return self.align_right or self.kind in (MONEY, BALANCE, QUANTITY)
 
 
 @dataclass
@@ -77,3 +78,4 @@ class ReportDoc:
     filename: str = "edition"
     subtitle: str | None = None
     generated_at: datetime = field(default_factory=datetime.now)
+    whole_euros: bool = False    # montants arrondis à l'euro (états de la plaquette, F6.7)

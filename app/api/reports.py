@@ -9,7 +9,10 @@ from app.services import agri_reports
 from app.services import balance as balance_service
 from app.services.reports import bilan_layout_key, build_bilan, build_compte_resultat, compte_resultat_rows
 
-from . import ApiError, bp, invalid
+from app.access import current_role
+from app.models.instance_membership import ROLE_ADMIN
+
+from . import ApiError, bp, invalid, notice
 
 
 def current_chart():
@@ -66,6 +69,8 @@ EDITIONS = [
      "Marge, valeur ajoutée, excédent brut d'exploitation et résultats successifs."),
     ("fec", "Export FEC", "file-text", "reports.fec",
      "Fichier des écritures comptables à tout moment, brouillards compris, sans rien valider."),
+    ("plaquette", "Plaquette des comptes annuels", "book-open", "reports.plaquette",
+     "Un seul PDF : couverture, sommaire, identification, états de l'exercice ; archivée après la clôture."),
 ]
 
 # Éditions du lot D (F5) : écran générique `/reports/editions/<édition>` (le document des exports, affiché).
@@ -129,6 +134,9 @@ def report_index():
     for key, title, icon, endpoint, summary in EDITIONS:
         if key == "fec":
             exports = fec_export_links(fy.id, "all") if fy else []
+        elif key == "plaquette":
+            exports = [{"label": "PDF", "format": "pdf", "url": url_for("api.report_plaquette_pdf", fy_id=fy.id)}] \
+                if fy else []
         else:
             exports = export_links(EXPORT_EDITIONS[key], fy.id) if fy else []
         if fy and chart == "agri" and key in ("bilan", "compte_resultat", "sig"):
@@ -256,6 +264,83 @@ def report_fec_export(fmt):
         name = f"{doc.filename}.{fmt}"
     response.headers["Content-Disposition"] = f'attachment; filename="{name}"'
     return response
+
+
+# Plaquette des comptes annuels (lot E, F6) : app/services/editions/plaquette.py.
+
+def _plaquette_options(value):
+    from app.services.editions import plaquette
+    try:
+        return plaquette.parse_options(value)
+    except plaquette.PlaquetteError as exc:
+        raise invalid(str(exc), "options") from None
+
+
+@bp.route("/reports/plaquette")
+def report_plaquette():
+    """État de la plaquette d'un exercice : mention (provisoire, à archiver), archivage, sommaire prévu."""
+    from app.services.editions import plaquette
+
+    years = _fiscal_years()
+    fy = _selected(years, default_open=False)
+    meta = _meta(years, fy)
+    if fy is None:
+        return jsonify(item=None, meta=meta)
+    archived = bool(fy.plaquette_sha256)
+    statements = [title for title, _e, _p in plaquette._statements(fy, current_chart())]
+    return jsonify(item={
+        "final": fy.is_final, "archived": archived, "mention": plaquette.mention(fy),
+        "sha256": fy.plaquette_sha256, "archived_at": fy.plaquette_archived_at.isoformat(timespec="minutes")
+        if fy.plaquette_archived_at else None,
+        "options": (fy.plaquette_options or "").split(",") if archived and fy.plaquette_options else [],
+        "statements": statements,
+        "optional": [{"value": k, "label": v} for k, v in plaquette.OPTIONAL.items()],
+        "pdf_url": url_for("api.report_plaquette_pdf", fy_id=fy.id),
+        "can_archive": fy.is_final and not archived and current_role() == ROLE_ADMIN,
+    }, meta=meta)
+
+
+@bp.route("/reports/plaquette.pdf")
+def report_plaquette_pdf():
+    """PDF de la plaquette ; `options` : pages optionnelles (« balance,grand-livre,journaux,balance-agee »).
+    Archivée : le fichier figé, tel quel (empreinte vérifiée), les options sont ignorées."""
+    from app.services.editions import plaquette
+
+    fy = _selected(_fiscal_years(), default_open=False)
+    if fy is None:
+        raise ApiError("not_found", "Aucun exercice.", 404)
+    options = _plaquette_options(request.args.get("options"))
+    try:
+        content = plaquette.content(fy, options, current_chart())
+    except plaquette.PlaquetteError as exc:
+        raise ApiError("conflict", str(exc), 409) from None
+    response = Response(content, mimetype="application/pdf")
+    response.headers["Content-Disposition"] = f'attachment; filename="{plaquette.filename(fy)}"'
+    return response
+
+
+@bp.route("/reports/plaquette/archive", methods=["POST"])
+def report_plaquette_archive():
+    """Fige la plaquette d'un exercice clôturé définitivement (administrateur). F6.9 : l'annexe validée
+    (lot F) est exigée, sauf `without_annex: true` explicite ; tant que l'annexe n'existe pas, il l'est toujours."""
+    from app.extensions import db
+    from app.services.editions import plaquette
+
+    data = request.get_json(silent=True) or {}
+    if current_role() != ROLE_ADMIN:
+        raise ApiError("forbidden", "Archivage de la plaquette réservé à l'administrateur de l'instance.", 403)
+    fy = db.session.get(FiscalYear, data.get("fy_id") or 0)
+    if fy is None:
+        raise ApiError("not_found", "Exercice introuvable.", 404)
+    if data.get("without_annex") is not True:
+        raise invalid("L'annexe n'est pas encore disponible : cochez « Archiver sans annexe ».", "without_annex")
+    options = _plaquette_options(data.get("options"))
+    try:
+        sha = plaquette.archive(fy, options, current_chart())
+    except plaquette.PlaquetteError as exc:
+        raise ApiError("conflict", str(exc), 409) from None
+    db.session.commit()
+    return jsonify(item={"sha256": sha}, notices=[notice(f"Plaquette « {fy.label} » archivée (empreinte {sha[:12]}…).")])
 
 
 @bp.route("/reports/balance")

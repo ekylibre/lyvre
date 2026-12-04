@@ -89,6 +89,7 @@ export const PAGES: Record<string, () => Promise<PageModule>> = {
   "reports.compte_resultat": () => import("../features/reports/CompteResultatPage"),
   "reports.sig": () => import("../features/reports/SigPage"),
   "reports.fec": () => import("../features/reports/FecPage"),
+  "reports.plaquette": () => import("../features/reports/PlaquettePage"),
   "reports.edition": () => import("../features/reports/EditionPage"),
   ...pages(["bank_accounts.index", "bank_accounts.new", "bank_accounts.edit"], () => import("../features/bank-accounts/BankAccountsPage")),
   "bank_accounts.transactions": () => import("../features/bank-accounts/TransactionsPage"),

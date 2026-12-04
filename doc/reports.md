@@ -466,6 +466,38 @@ même essai à blanc que dans l'écran Exercice).
 `GET /api/v1/reports/fec/export.<txt|xlsx|ods|csv>?fy_id=…&scope=…` (fichier). Choix inconnu : 422 ; FEC
 impossible à produire : 409 ; format inconnu : 404. Code : `app/services/editions/fec_edition.py`.
 
+## Plaquette des comptes annuels
+
+**URL :** `/reports/plaquette` (carte « Plaquette des comptes annuels » des éditions comptables).
+
+Un seul PDF par exercice, chaque partie sur une nouvelle page :
+
+1. couverture (logo, raison sociale, SIREN, adresse, exercice) ;
+2. sommaire, avec les **numéros de page réels** (et les signets du PDF) ;
+3. identification : forme juridique, SIREN, NAF, adresse, capital, régimes de TVA et d'imposition (profil
+   fiscal daté à la fin de l'exercice), référentiel comptable, dates et statut de l'exercice ;
+4. les états : compte de résultat N / N-1 avec la variation en valeur et en %, bilan, soldes intermédiaires de
+   gestion avec la part du chiffre d'affaires, **compte de résultat détaillé** (rubrique à deux chiffres puis
+   compte par compte, N / N-1 / variation), biens vivants et en-cours (exploitation agricole), liste des
+   immobilisations, simulation des amortissements, détail des stocks (inventaire saisi) ;
+5. pages optionnelles, à cocher : balance, grand livre, journaux, balance âgée des tiers.
+
+Les états sont en **euros sans centimes** ; les pages optionnelles gardent les centimes. Le pied « Page x / y »
+compte toute la plaquette. Le compte de résultat détaillé est aussi une édition à part entière
+(`/api/v1/reports/compte-de-resultat-detaille/export.<fmt>`).
+
+Mentions : « Provisoire » tant que l'exercice n'est pas clôturé définitivement, « À archiver » ensuite. Après la
+clôture définitive, l'administrateur **archive** la plaquette : le PDF est conservé dans le dossier de l'instance
+(`plaquette/`), son empreinte SHA-256 et les pages optionnelles retenues sont enregistrées sur l'exercice, et il
+est ensuite servi tel quel (empreinte vérifiée, 409 si le fichier a été modifié). L'annexe validée sera exigée
+avant l'archivage quand elle existera (lot F) ; en attendant, l'archivage demande de cocher « Archiver sans
+annexe ».
+
+**API :** `GET /api/v1/reports/plaquette?fy_id=…` (état), `GET /api/v1/reports/plaquette.pdf?fy_id=…&options=
+balance,grand-livre,journaux,balance-agee` (PDF ; option inconnue : 422) et `POST /api/v1/reports/plaquette/archive`
+`{fy_id, options, without_annex: true}` (administrateur : 403 sinon ; exercice non clôturé ou déjà archivé : 409).
+Code : `app/services/editions/plaquette.py`, gabarit des pages de garde `app/templates/editions/plaquette_front.html`.
+
 ---
 
 ## Rapprochement bancaire

@@ -374,5 +374,61 @@ def stocks(fy: FiscalYear, prev, params: dict, chart: str):
                 subtitle=f"Inventaire au {fy.end_date:%d/%m/%Y}")
 
 
-BUILDERS = {"journaux": journals, "balance-agee": aged_balance, "immobilisations": fixed_assets,
+# ------------------------------------------------------------------ compte de résultat détaillé (F6.5)
+
+def detailed_income(fy: FiscalYear, prev, params: dict, chart: str):
+    """Produits puis charges, par rubrique (comptes à deux chiffres), puis compte par compte : N, N-1, variation ;
+    total des produits, des charges et résultat. Même source que la Balance (`app.services.balance`)."""
+    from app.services import balance as balance_service
+
+    from .editions import percent
+
+    def nets(year):
+        if year is None:
+            return {}, {}
+        lines = [l for l in balance_service.build(year.id, "code", False, set()).lines if l.kind == "account"]
+        return ({l.code: l.sums.debit_cents - l.sums.credit_cents for l in lines}, {l.code: l.label for l in lines})
+
+    cur, cur_labels = nets(fy)
+    old, old_labels = nets(prev)
+    labels = {**old_labels, **cur_labels}
+    heads = {a.code: a.label for a in Account.query.filter(db.func.length(Account.code) == 2)}
+
+    def cells(n, p):
+        var = n - p if prev is not None else None
+        return {"n": n, "p": p if prev is not None else None, "var": var, "var_pct": percent(var, p)}
+
+    sections, totals = [], {}
+    for side, cls, sign in (("Produits", "7", -1), ("Charges", "6", 1)):
+        codes = sorted(c for c in set(cur) | set(old) if c.startswith(cls) and (cur.get(c) or old.get(c)))
+        groups = defaultdict(list)
+        for code in codes:
+            groups[code[:2]].append(code)
+        side_n = side_p = 0
+        for head in sorted(groups):
+            rows = []
+            for code in groups[head]:
+                n, p = sign * cur.get(code, 0), sign * old.get(code, 0)
+                rows.append(Row("row", {"code": code, "label": labels.get(code, ""), **cells(n, p)}, carry=True))
+            n = sum(r.cells["n"] for r in rows)
+            p = sum(r.cells["p"] or 0 for r in rows)
+            side_n, side_p = side_n + n, side_p + p
+            name = heads.get(head) or f"Comptes {head}"
+            sections.append(Section(title=f"{head}   {name}", key=head, label=name, rows=rows,
+                                    footer=[Row("footer", {"label": f"Total {head} — {name}",
+                                                           **cells(n, p)})]))
+        totals[side] = (side_n, side_p)
+        sections.append(Section(rows=[Row("total", {"label": f"Total des {side.lower()}", **cells(side_n, side_p)})]))
+    result = (totals["Produits"][0] - totals["Charges"][0], totals["Produits"][1] - totals["Charges"][1])
+    word = "Bénéfice" if result[0] >= 0 else "Perte"
+    sections.append(Section(rows=[Row("result", {"label": f"Résultat de l'exercice ({word.lower()})", **cells(*result)})]))
+    columns = [Column("code", "Compte", CODE, 22), Column("label", "Intitulé"), Column("n", fy.label, MONEY, 27)]
+    if prev is not None:
+        columns += [Column("p", prev.label, MONEY, 27), Column("var", "Variation", MONEY, 25),
+                    Column("var_pct", "Var. %", TEXT, 19, align_right=True)]
+    block = Block(columns, sections, carry="section", section_columns=("Rubrique", "Intitulé de la rubrique"))
+    return _doc("compte-de-resultat-detaille", "Compte de résultat détaillé", fy, [block])
+
+
+BUILDERS = {"compte-de-resultat-detaille": detailed_income, "journaux": journals, "balance-agee": aged_balance, "immobilisations": fixed_assets,
             "amortissements": depreciation_plan, "stocks": stocks}

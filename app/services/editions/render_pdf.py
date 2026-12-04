@@ -27,11 +27,18 @@ def capacity(orientation: str, titled: bool) -> float:
     return int(height / ROW_MM) - 1
 
 
-def euros(cents, kind=MONEY, strong=False) -> str:
-    """1234567 → « 12 345,67 » ; 0 vide sauf sur les totaux ; solde : « D 12,00 » / « C 12,00 »."""
+def euros(cents, kind=MONEY, strong=False, whole=False) -> str:
+    """1234567 → « 12 345,67 » (« 12 346 » à l'euro) ; 0 vide sauf sur les totaux ; solde : « D 12,00 »."""
     if cents is None or (cents == 0 and not strong):
         return ""
-    text = f"{abs(cents) / 100:,.2f}".replace(",", " ").replace(".", ",")
+    if whole:
+        if abs(cents) < 50 and not strong:
+            return ""                                   # moins d'un demi-euro : ni « 0 » ni « -0 »
+        if abs(cents) < 50:
+            cents = 0
+        text = f"{int((abs(cents) + 50) // 100):,}".replace(",", " ")
+    else:
+        text = f"{abs(cents) / 100:,.2f}".replace(",", " ").replace(".", ",")
     if kind == BALANCE:
         return f"{'D' if cents > 0 else 'C' if cents < 0 else ''} {text}".strip()
     return f"-{text}" if cents < 0 else text
@@ -43,10 +50,10 @@ def quantity(value) -> str:
     return text.replace(",", " ").replace(".", ",")
 
 
-def cell(row, column) -> str:
+def cell(row, column, whole=False) -> str:
     value = row.cells.get(column.key)
     if column.numeric:
-        return euros(value, column.kind, row.kind in STRONG)
+        return euros(value, column.kind, row.kind in STRONG, whole)
     if column.kind == DATE and value is not None:
         return value.strftime("%d/%m/%y")
     if column.kind == QUANTITY and value is not None:
@@ -54,7 +61,7 @@ def cell(row, column) -> str:
     return "" if value is None else str(value)
 
 
-def row_cells(row, columns) -> list[dict]:
+def row_cells(row, columns, whole=False) -> list[dict]:
     """Cellules d'une ligne : `{text, css, colspan, indent}`. Pieds et reports : libellé sur toutes les colonnes de
     texte du début (« Total mouvements », « Report »)."""
     if row.kind == "band":
@@ -66,7 +73,7 @@ def row_cells(row, columns) -> list[dict]:
         out.append({"text": row.cells.get("label", ""), "css": "", "colspan": max(i, 1), "indent": 0})
         i = max(i, 1)
     for column in columns[i:]:
-        out.append({"text": cell(row, column), "css": "num" if column.right else "", "colspan": 1,
+        out.append({"text": cell(row, column, whole), "css": "num" if column.right else "", "colspan": 1,
                     "indent": row.indent if column.key == "label" else 0})
     return out
 
