@@ -46,7 +46,8 @@ class Api:
     """Client de l'API JSON (`/api/v1`) avec la session et le jeton CSRF, comme la SPA."""
 
     def __init__(self, app):
-        self.client = app.test_client()
+        from app import demo_altcha   # connexion sans preuve ALTCHA : client dans le processus
+        self.client = demo_altcha.internal_client(app)
         self.csrf = ""
 
     def _token(self):

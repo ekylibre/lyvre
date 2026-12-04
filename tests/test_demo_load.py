@@ -23,6 +23,8 @@ def _set_env(monkeypatch):
     monkeypatch.setenv("LYVRE_DEMO", "1")
     monkeypatch.setenv("LYVRE_DEMO_SERVICE_KEY", SERVICE_KEY)
     monkeypatch.setenv("LYVRE_DEMO_ADMIN_TOKEN", ADMIN_TOKEN)
+    # Comme sur demo.lyvre.org : connexion avec preuve ALTCHA ; le chargement se connecte sans (client interne).
+    monkeypatch.setenv("LYVRE_DEMO_ALTCHA_SECRET", "a" * 32)
     monkeypatch.delenv("DEMO_ALLOWED_HOSTS", raising=False)
     monkeypatch.setattr(requests.Session, "send", requests.Session.send)
     monkeypatch.setattr(smtplib.SMTP, "connect", smtplib.SMTP.connect)
