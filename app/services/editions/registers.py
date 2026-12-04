@@ -1,0 +1,378 @@
+"""Éditions du lot D (F5 de claudedocs/besoins_editions_comptables_exports.md) : journaux, balance âgée des tiers,
+liste des immobilisations, simulation des amortissements, détail des stocks. Même forme que les éditions du lot B
+(`ReportDoc`) : mêmes rendus PDF / tableur, même écran générique."""
+from collections import defaultdict
+from datetime import date, timedelta
+from decimal import Decimal
+
+from app.extensions import db
+from app.models import Account, Asset, Entity, FiscalYear, Journal, JournalEntry, JournalLine, Lettering
+
+from .editions import EditionError, _doc
+from .model import CODE, DATE, MONEY, QUANTITY, TEXT, Block, Column, Row, Section
+
+MONTHS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
+          "novembre", "décembre")
+
+
+def _date_param(params: dict, key: str, default: date, fy: FiscalYear) -> date:
+    raw = params.get(key)
+    if not raw:
+        return default
+    try:
+        value = date.fromisoformat(raw)
+    except ValueError:
+        raise EditionError(f"Date invalide : {raw}.") from None
+    if not fy.start_date <= value <= fy.end_date:
+        raise EditionError("La date doit être dans l'exercice.")
+    return value
+
+
+def _sums(rows) -> dict:
+    return {"debit_cents": sum(r.cells.get("debit_cents") or 0 for r in rows),
+            "credit_cents": sum(r.cells.get("credit_cents") or 0 for r in rows)}
+
+
+# ------------------------------------------------------------------ journaux (F5.1)
+
+def journals(fy: FiscalYear, prev, params: dict, chart: str):
+    """Écritures par journal puis par écriture, total par écriture et par journal, report par journal.
+    `journal_id` (tous sinon), `start`, `end` (dans l'exercice), `centralized=1` : un total par journal et par mois."""
+    start = _date_param(params, "start", fy.start_date, fy)
+    end = _date_param(params, "end", fy.end_date, fy)
+    if end < start:
+        raise EditionError("La date de fin précède la date de début.")
+    journal = None
+    if params.get("journal_id"):
+        journal = db.session.get(Journal, int(params["journal_id"])) if str(params["journal_id"]).isdigit() else None
+        if journal is None:
+            raise EditionError("Journal introuvable.")
+    query = JournalEntry.query.filter(JournalEntry.fiscal_year_id == fy.id, JournalEntry.entry_date >= start,
+                                      JournalEntry.entry_date <= end)
+    if journal is not None:
+        query = query.filter(JournalEntry.journal_id == journal.id)
+    by_journal = defaultdict(list)
+    for entry in query.all():
+        by_journal[entry.journal_id].append(entry)
+    journal_list = sorted((db.session.get(Journal, j) for j in by_journal), key=lambda j: j.code)
+    codes = {a.id: a.code for a in Account.query.all()}
+    centralized = params.get("centralized") in ("1", "true")
+    sections = []
+    for jnl in journal_list:
+        items = sorted(by_journal[jnl.id], key=lambda e: (e.entry_date, e.validation_number is None,
+                                                          e.validation_number or 0, e.id))
+        rows = []
+        if centralized:
+            months = defaultdict(lambda: [0, 0])
+            for entry in items:
+                month = months[(entry.entry_date.year, entry.entry_date.month)]
+                for line in entry.lines:
+                    month[0] += line.debit_cents
+                    month[1] += line.credit_cents
+            rows = [Row("row", {"label": f"{MONTHS[m - 1].capitalize()} {y}", "debit_cents": d, "credit_cents": c},
+                        carry=True) for (y, m), (d, c) in sorted(months.items())]
+        else:
+            for entry in items:
+                number = f"{jnl.code}{entry.validation_number:06d}" if entry.validation_number else "Brouillard"
+                lines = [Row("row", {"date": entry.entry_date, "reference": entry.reference or "", "number": number,
+                                     "account": codes.get(line.account_id, ""),
+                                     "label": line.label or entry.description or "",
+                                     "debit_cents": line.debit_cents, "credit_cents": line.credit_cents}, carry=True)
+                         for line in sorted(entry.lines, key=lambda line: line.id)]
+                rows += lines
+                rows.append(Row("group", {"label": f"Total écriture {entry.reference or number}", **_sums(lines)}))
+        total = _sums([r for r in rows if r.carry])
+        sections.append(Section(title=f"{jnl.code}   {jnl.label}", key=jnl.code, label=jnl.label, rows=rows,
+                                footer=[Row("footer", {"label": f"Total journal {jnl.code}", **total})]))
+    grand = {k: sum(s.footer[0].cells[k] for s in sections) for k in ("debit_cents", "credit_cents")}
+    sections.append(Section(rows=[Row("total", {"label": "Total général", **grand})]))
+    money = [Column("debit_cents", "Débit", MONEY, 27), Column("credit_cents", "Crédit", MONEY, 27)]
+    if centralized:
+        columns = [Column("label", "Mois")] + money
+    else:
+        columns = [Column("date", "Date", DATE, 16), Column("reference", "Pièce", CODE, 24),
+                   Column("number", "N° écriture", CODE, 22), Column("account", "Compte", CODE, 20),
+                   Column("label", "Libellé")] + money
+    block = Block(columns, sections, carry="section", section_columns=("Journal", "Intitulé du journal"))
+    title = "Journal centralisateur" if centralized else ("Journal" if journal else "Journaux")
+    period = None if (start, end) == (fy.start_date, fy.end_date) else f"Du {start:%d/%m/%Y} au {end:%d/%m/%Y}"
+    return _doc("journaux", title, fy, [block], suffix=(journal.code if journal else None), subtitle=period)
+
+
+# ------------------------------------------------------------------ balance âgée des tiers (F5.2)
+
+AGE_COLUMNS = (("not_due", "Non échu"), ("d30", "0 à 30 j"), ("d60", "31 à 60 j"), ("d90", "61 à 90 j"),
+               ("older", "Plus de 90 j"))
+AGE_KEYS = [k for k, _ in AGE_COLUMNS] + ["total"]
+TIERS = (("411", "Clients", 1), ("401", "Fournisseurs", -1))   # sens du solde dû : débit pour les clients
+
+
+def _bucket(due: date, as_of: date) -> str:
+    late = (as_of - due).days
+    if late < 0:
+        return "not_due"
+    return "d30" if late <= 30 else "d60" if late <= 60 else "d90" if late <= 90 else "older"
+
+
+def _due_dates(entry_ids) -> dict[int, date]:
+    """Échéance des factures (ventes, achats) comptabilisées par ces écritures."""
+    from app.models import Purchase, Sale
+    out = {}
+    if not entry_ids:
+        return out
+    for model in (Sale, Purchase):
+        for doc in model.query.filter(model.journal_entry_id.in_(entry_ids), model.due_date.isnot(None)):
+            out[doc.journal_entry_id] = doc.due_date
+    return out
+
+
+def _origin(line: JournalLine) -> JournalLine:
+    """Ligne d'origine d'une ligne reprise en à-nouveaux (ancienneté de la créance, pas de la reprise)."""
+    seen = 0
+    while line.carried_from_line_id and seen < 20:
+        parent = db.session.get(JournalLine, line.carried_from_line_id)
+        if parent is None:
+            break
+        line, seen = parent, seen + 1
+    return line
+
+
+def aged_balance(fy: FiscalYear, prev, params: dict, chart: str):
+    """Solde non lettré des clients (411) et des fournisseurs (401) à une date (`as_of`, clôture par défaut),
+    réparti par ancienneté de l'échéance (facture, sinon date de l'écriture d'origine) ; total par tiers."""
+    as_of = _date_param(params, "as_of", fy.end_date, fy)
+    letterings = {lt.id: lt for lt in Lettering.query.all()}
+    entities = {e.id: e.name for e in Entity.query.all()}
+    rows = (db.session.query(JournalLine, JournalEntry, Account)
+            .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
+            .join(Account, Account.id == JournalLine.account_id)
+            .filter(JournalEntry.fiscal_year_id == fy.id, JournalEntry.entry_date <= as_of,
+                    db.or_(Account.code.like("411%"), Account.code.like("401%"))).all())
+
+    def is_open(line):
+        lettering = letterings.get(line.lettering_id)
+        return lettering is None or lettering.partial or (lettering.lettered_on or date.min) > as_of
+
+    open_rows = [(line, entry, account) for line, entry, account in rows if is_open(line)]
+    origins = {line.id: _origin(line) for line, _e, _a in open_rows}
+    origin_entries = {o.entry_id for o in origins.values()}
+    due = _due_dates(origin_entries)
+    entry_dates = dict(db.session.query(JournalEntry.id, JournalEntry.entry_date)
+                       .filter(JournalEntry.id.in_(origin_entries)).all()) if origin_entries else {}
+    columns = [Column("code", "Compte", CODE, 24), Column("label", "Tiers")] + [
+        Column(key, title, MONEY, 25) for key, title in AGE_COLUMNS] + [Column("total", "Solde dû", MONEY, 27)]
+    blocks = []
+    for prefix, title, sign in TIERS:
+        tiers = defaultdict(lambda: dict.fromkeys(AGE_KEYS, 0))
+        names = {}
+        for line, entry, account in open_rows:
+            if not account.code.startswith(prefix):
+                continue
+            # Compte collectif (411, 4110000…) : un tiers par fiche ; compte auxiliaire : le compte est le tiers.
+            collective = account.code.rstrip("0") == prefix
+            key = (account.code, line.entity_id if collective else None)
+            names[key] = (entities.get(key[1]) if key[1] else None) or account.label
+            origin = origins[line.id]
+            due_on = due.get(origin.entry_id) or entry_dates.get(origin.entry_id) or entry.entry_date
+            amount = sign * (line.debit_cents - line.credit_cents)
+            tiers[key][_bucket(due_on, as_of)] += amount
+            tiers[key]["total"] += amount
+        lines = [Row("row", {"code": code, "label": names[(code, ent)], **sums}, carry=True)
+                 for (code, ent), sums in sorted(tiers.items(), key=lambda kv: (kv[0][0], names[kv[0]]))
+                 if any(sums.values())]
+        total = {k: sum(r.cells[k] for r in lines) for k in AGE_KEYS}
+        lines.append(Row("total", {"label": f"Total {title.lower()}", **total}))
+        blocks.append(Block(columns, [Section(rows=lines)], title=title, carry="page"))
+    return _doc("balance-agee", "Balance âgée des tiers", fy, blocks, orientation="landscape",
+                subtitle=f"Solde non lettré au {as_of:%d/%m/%Y}, par ancienneté de l'échéance")
+
+
+# ------------------------------------------------------------------ immobilisations (F5.3, F5.4)
+
+def _registered(fy: FiscalYear) -> list[Asset]:
+    """Fiches (composants plutôt que l'ensemble) présentes pendant l'exercice."""
+    out = []
+    for asset in Asset.query.all():
+        if asset.components:
+            continue
+        out_on = asset.disposal_date if asset.status in ("sold", "scrapped") else None
+        if asset.acquired_on > fy.end_date or (out_on and out_on < fy.start_date):
+            continue
+        out.append(asset)
+    return out
+
+
+def _by_account(assets) -> list[tuple[Account, list[Asset]]]:
+    groups = defaultdict(list)
+    for asset in assets:
+        groups[asset.account_id].append(asset)
+    accounts = {a.id: a for a in Account.query.filter(Account.id.in_(groups)).all()} if groups else {}
+    return [(accounts[i], sorted(groups[i], key=lambda a: (a.acquired_on, a.id)))
+            for i in sorted(groups, key=lambda i: accounts[i].code)]
+
+
+def _rate(asset: Asset) -> str:
+    if asset.method == "none" or not asset.duration_months:
+        return ""
+    from app.services.assets import default_coefficient
+    rate = Decimal(1200) / asset.duration_months
+    if asset.method == "regressive":
+        rate *= Decimal(asset.fiscal_coefficient or default_coefficient(asset.duration_months))
+    return f"{rate:.2f} %".replace(".", ",")
+
+
+def _duration(asset: Asset) -> str:
+    months = asset.duration_months
+    if not months or asset.method == "none":
+        return ""
+    return f"{months // 12} ans" if months % 12 == 0 else f"{months} mois"
+
+
+METHOD_SHORT = {"linear": "L", "regressive": "D", "none": "NA"}
+
+
+def _year_figures(asset: Asset, fy: FiscalYear) -> tuple[int, int]:
+    """(amortissements antérieurs, dotation de l'exercice) d'après le plan (`assets.schedule`)."""
+    from app.services.assets import schedule
+    rows = schedule(asset)
+    before = [r for r in rows if r.stop < fy.start_date]
+    prior = before[-1].cumulative_cents if before else (asset.prior_depreciation_cents or 0)
+    current = next((r for r in rows if r.start <= fy.end_date and r.stop >= fy.start_date), None)
+    return prior, (current.amount_cents if current else 0)
+
+
+ASSET_MONEY = ("acquisition_cents", "prior_cents", "year_cents", "cumulative_cents", "net_cents")
+
+
+def fixed_assets(fy: FiscalYear, prev, params: dict, chart: str):
+    """Registre : bandeau par compte, une ligne par fiche, cumul du compte et total général ; cessions repérées."""
+    sections, grand = [], dict.fromkeys(ASSET_MONEY, 0)
+    for account, assets in _by_account(_registered(fy)):
+        rows = []
+        for asset in assets:
+            prior, year = _year_figures(asset, fy)
+            label = asset.label
+            if asset.status in ("sold", "scrapped") and asset.disposal_date and asset.disposal_date <= fy.end_date:
+                label += f" — {'cédée' if asset.status == 'sold' else 'mise au rebut'} le {asset.disposal_date:%d/%m/%Y}"
+            rows.append(Row("row", {
+                "number": str(asset.id), "label": label, "acquired_on": asset.acquired_on,
+                "acquisition_cents": asset.acquisition_cents, "duration": _duration(asset), "rate": _rate(asset),
+                "method": METHOD_SHORT.get(asset.method, asset.method), "prior_cents": prior, "year_cents": year,
+                "cumulative_cents": prior + year, "net_cents": asset.acquisition_cents - prior - year}, carry=True))
+        total = {k: sum(r.cells[k] for r in rows) for k in ASSET_MONEY}
+        for k in ASSET_MONEY:
+            grand[k] += total[k]
+        sections.append(Section(title=f"{account.code}   {account.label}", key=account.code, label=account.label,
+                                rows=rows, footer=[Row("footer", {"label": "Cumul du compte", **total})]))
+    sections.append(Section(rows=[Row("total", {"label": "Total général", **grand})]))
+    columns = [Column("number", "N°", CODE, 10), Column("label", "Désignation"),
+               Column("acquired_on", "Acquis le", DATE, 16), Column("acquisition_cents", "Valeur d'origine", MONEY, 25),
+               Column("duration", "Durée", TEXT, 14), Column("rate", "Taux", TEXT, 15), Column("method", "Mode", CODE, 10),
+               Column("prior_cents", "Amort. antérieurs", MONEY, 25), Column("year_cents", "Dotation", MONEY, 23),
+               Column("cumulative_cents", "Amort. cumulés", MONEY, 25), Column("net_cents", "Valeur nette", MONEY, 25)]
+    blocks = [Block(columns, sections, carry="section", section_columns=("Compte", "Intitulé du compte"))]
+    subtitle = None
+    gaps = _ledger_gaps(fy)
+    if gaps:
+        blocks.append(gaps)
+        count = len(gaps.sections[0].rows) - 1
+        subtitle = (f"Le registre diffère de la comptabilité sur {count} compte{'s' if count > 1 else ''} : "
+                    "voir le rapprochement en fin d'édition")
+    return _doc("immobilisations", "Liste des immobilisations", fy, blocks, orientation="landscape", subtitle=subtitle)
+
+
+def _ledger_gaps(fy: FiscalYear) -> Block | None:
+    """Comptes 20, 21, 22, 24 dont le brut du grand livre diffère du registre (`assets.ledger_gaps`)."""
+    from app.services.assets import ledger_gaps
+    gaps = ledger_gaps(fy)
+    if not gaps:
+        return None
+    rows = [Row("row", {"code": g["account"]["code"], "label": g["account"]["label"], "register_cents": g["register_cents"],
+                        "ledger_cents": g["ledger_cents"], "gap_cents": g["gap_cents"]}) for g in gaps]
+    rows.append(Row("total", {"label": "Total", **{k: sum(r.cells[k] for r in rows)
+                                                   for k in ("register_cents", "ledger_cents", "gap_cents")}}))
+    columns = [Column("code", "Compte", CODE, 20), Column("label", "Intitulé"),
+               Column("register_cents", "Registre (brut)", MONEY, 30), Column("ledger_cents", "Comptabilité (brut)", MONEY, 30),
+               Column("gap_cents", "Écart", MONEY, 30)]
+    return Block(columns, [Section(rows=rows)], title="Rapprochement avec la comptabilité")
+
+
+SIMULATION_YEARS = 6
+
+
+def depreciation_plan(fy: FiscalYear, prev, params: dict, chart: str):
+    """Dotations prévues de l'exercice et des cinq suivants, par fiche et par compte (plan `assets.schedule`)."""
+    from app.services.assets import periods, schedule
+    until = date(fy.start_date.year + SIMULATION_YEARS + 1, fy.start_date.month, 1) - timedelta(days=1)
+    horizon = periods(fy.start_date, until)[:SIMULATION_YEARS]
+    keys = [f"y{i}" for i in range(len(horizon))]
+    money = ["net_start_cents"] + keys
+    sections, grand = [], dict.fromkeys(money, 0)
+    for account, assets in _by_account([a for a in _registered(fy) if a.method != "none"]):
+        rows = []
+        for asset in assets:
+            prior, _year = _year_figures(asset, fy)
+            cells = {"label": asset.label, "net_start_cents": asset.acquisition_cents - prior, **dict.fromkeys(keys, 0)}
+            for row in schedule(asset):
+                for key, (p_start, p_end, _f) in zip(keys, horizon):
+                    if p_start <= row.start <= p_end:
+                        cells[key] += row.amount_cents
+            rows.append(Row("row", cells, carry=True))
+        total = {k: sum(r.cells[k] for r in rows) for k in money}
+        for k in money:
+            grand[k] += total[k]
+        sections.append(Section(title=f"{account.code}   {account.label}", key=account.code, label=account.label,
+                                rows=rows, footer=[Row("footer", {"label": "Cumul du compte", **total})]))
+    sections.append(Section(rows=[Row("total", {"label": "Total général", **grand})]))
+    labels = [f.label if f is not None else (str(s.year) if (s.month, s.day) == (1, 1) else f"{s.year}-{e.year}")
+              for s, e, f in horizon]
+    columns = ([Column("label", "Désignation"), Column("net_start_cents", "VNC à l'ouverture", MONEY, 26)]
+               + [Column(k, label, MONEY, 24) for k, label in zip(keys, labels)])
+    block = Block(columns, sections, carry="section", section_columns=("Compte", "Intitulé du compte"))
+    return _doc("amortissements", "Simulation des amortissements", fy, [block], orientation="landscape",
+                subtitle=f"Dotations prévues sur {len(horizon)} exercices, d'après le plan d'amortissement")
+
+
+# ------------------------------------------------------------------ stocks (F5.5)
+
+STOCK_MONEY = ("value_cents", "depreciation_cents", "net_cents")
+
+
+def stocks(fy: FiscalYear, prev, params: dict, chart: str):
+    """Inventaire de clôture par famille : désignation, quantité, unité, prix unitaire, valeur ; cumul et total."""
+    from app.services import stock_inventory
+    if not stock_inventory.enabled():
+        raise EditionError("Le détail des stocks est réservé aux exploitations agricoles qui tiennent un inventaire.")
+    data = stock_inventory.overview(fy)
+    labels = {c["key"]: c["label"] for c in stock_inventory.categories()}
+    order = [c["key"] for c in stock_inventory.categories()]
+    families = defaultdict(list)
+    for item in data["items"]:
+        families[item["category"]].append(item)
+    sections, grand = [], dict.fromkeys(STOCK_MONEY, 0)
+    for key in sorted(families, key=lambda k: order.index(k) if k in order else len(order)):
+        rows = []
+        for item in families[key]:
+            value, dep = item["value_cents"] or 0, item["depreciation_cents"] or 0
+            rows.append(Row("row", {"account": item["account"]["code"], "label": item["label"],
+                                    "quantity": Decimal(item["quantity"]), "unit": item["unit"],
+                                    "unit_value_cents": item["unit_value_cents"], "value_cents": value,
+                                    "depreciation_cents": dep, "net_cents": value - dep}, carry=True))
+        total = {k: sum(r.cells[k] for r in rows) for k in STOCK_MONEY}
+        for k in STOCK_MONEY:
+            grand[k] += total[k]
+        sections.append(Section(title=labels.get(key, key), key=key, label=labels.get(key, key), rows=rows,
+                                footer=[Row("footer", {"label": "Cumul de la famille", **total})]))
+    sections.append(Section(rows=[Row("total", {"label": "Total des stocks", **grand})]))
+    columns = [Column("account", "Compte", CODE, 18), Column("label", "Désignation"),
+               Column("quantity", "Quantité", QUANTITY, 20), Column("unit", "Unité", CODE, 13),
+               Column("unit_value_cents", "Prix unitaire", MONEY, 22, total=False),
+               Column("value_cents", "Valeur", MONEY, 24), Column("depreciation_cents", "Dépréciation", MONEY, 22),
+               Column("net_cents", "Valeur nette", MONEY, 24)]
+    block = Block(columns, sections, carry="section", section_columns=("Famille", "Intitulé de la famille"))
+    return _doc("stocks", "Détail des stocks", fy, [block], orientation="landscape",
+                subtitle=f"Inventaire au {fy.end_date:%d/%m/%Y}")
+
+
+BUILDERS = {"journaux": journals, "balance-agee": aged_balance, "immobilisations": fixed_assets,
+            "amortissements": depreciation_plan, "stocks": stocks}

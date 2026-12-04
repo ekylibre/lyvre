@@ -217,6 +217,14 @@ BUILDERS = {
 }
 
 
+def _register_lot_d():
+    from .registers import BUILDERS as LOT_D   # journaux, balance âgée, immobilisations, amortissements, stocks
+    BUILDERS.update(LOT_D)
+
+
+_register_lot_d()
+
+
 def build(edition: str, fy: FiscalYear, prev: FiscalYear | None, params: dict, chart: str) -> ReportDoc:
     """Document de l'édition. `params` : ceux de l'écran (`sort`, `subtotals`, `account_id`) ; `chart` : référentiel
     de l'instance. `EditionError` (édition inconnue, compte introuvable, état hors référentiel), `BalanceError`."""

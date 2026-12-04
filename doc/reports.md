@@ -414,6 +414,34 @@ services que l'écran ; `paginate.py`, `render_pdf.py` et `app/templates/edition
 
 ---
 
+## Journaux, balance âgée, immobilisations, amortissements, stocks
+
+Cinq éditions, chacune avec un écran `/reports/editions/<édition>` et les exports PDF, XLSX, ODS et CSV
+(`/api/v1/reports/<édition>/export.<format>`). L'écran affiche le document des exports
+(`GET /api/v1/reports/<édition>/view`) : mêmes lignes, mêmes totaux. Code : `app/services/editions/registers.py`.
+
+- **Journaux** (`journaux`) : écritures par journal puis par écriture, avec le total de chaque écriture et de
+  chaque journal, puis le total général ; numéro de validation, ou « Brouillard ». Filtres : journal (tous par
+  défaut), période dans l'exercice (`start`, `end`), **centralisation mensuelle** (`centralized=1` : un total par
+  journal et par mois). PDF : bandeau par journal, répété en haut de page avec un « Cumul antérieur ».
+- **Balance âgée des tiers** (`balance-agee`) : solde non lettré des clients (411) et des fournisseurs (401) à une
+  date (`as_of`, clôture par défaut). Une ligne est ouverte si elle n'est pas lettrée, si son lettrage est partiel
+  ou postérieur à la date. Ancienneté : non échu, 0 à 30 j, 31 à 60 j, 61 à 90 j, plus de 90 j, d'après
+  l'échéance de la facture de vente ou d'achat, sinon la date de l'écriture ; une ligne reprise en à-nouveaux garde
+  l'ancienneté de son écriture d'origine. Sur un compte collectif (411, 401), un tiers par fiche ; sinon le compte
+  auxiliaire est le tiers. Clients et fournisseurs dans deux tableaux, chacun avec son total.
+- **Liste des immobilisations** (`immobilisations`) : bandeau par compte, une ligne par fiche (n°, désignation,
+  date d'acquisition, valeur d'origine, durée, taux, mode L / D / NA, amortissements antérieurs, dotation de
+  l'exercice, cumulés, valeur nette), « Cumul du compte » et total général. Les cessions et mises au rebut de
+  l'exercice sont repérées dans la désignation. Quand le brut d'un compte 20, 21, 22 ou 24 du grand livre diffère
+  du registre (`assets.ledger_gaps`), un tableau « Rapprochement avec la comptabilité » termine l'édition.
+- **Simulation des amortissements** (`amortissements`) : valeur nette à l'ouverture, puis dotation prévue de
+  l'exercice et des cinq suivants, par fiche et par compte, d'après le plan (`assets.schedule`).
+- **Détail des stocks** (`stocks`, exploitation agricole qui tient un inventaire) : par famille, compte,
+  désignation, quantité, unité, prix unitaire, valeur, dépréciation, valeur nette ; cumul par famille et total.
+
+---
+
 ## Export FEC
 
 **URL :** `/reports/fec` (carte « Export FEC » des éditions comptables).

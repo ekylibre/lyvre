@@ -6,7 +6,7 @@ connaître l'édition. Montants en centimes (entiers), dates en `date`.
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
-TEXT, CODE, DATE, MONEY, BALANCE = "text", "code", "date", "money", "balance"
+TEXT, CODE, DATE, MONEY, BALANCE, QUANTITY = "text", "code", "date", "money", "balance", "quantity"
 DEFINITIVE, PROVISIONAL = "DÉFINITIF", "PROVISOIRE"
 
 # Libellés de la colonne « Type » du CSV.
@@ -21,12 +21,17 @@ STRONG = frozenset({"section", "subhead", "group", "class", "total", "result", "
 class Column:
     key: str
     title: str
-    kind: str = TEXT          # text | code | date | money | balance (signé, affiché avec D / C)
+    kind: str = TEXT          # text | code | date | money | balance (signé, affiché avec D / C) | quantity (Decimal)
     width: float = 0          # mm dans le PDF ; 0 = partage du reste
+    total: bool = True        # montant cumulé dans les reports (non : prix unitaire)
 
     @property
     def numeric(self) -> bool:
         return self.kind in (MONEY, BALANCE)
+
+    @property
+    def right(self) -> bool:
+        return self.kind in (MONEY, BALANCE, QUANTITY)
 
 
 @dataclass
@@ -56,7 +61,7 @@ class Block:
     kind_column: bool = True     # colonne « Type » du CSV (non : FEC, colonnes réglementaires seules)
 
     def money_keys(self) -> list[str]:
-        return [c.key for c in self.columns if c.numeric]
+        return [c.key for c in self.columns if c.numeric and c.total]
 
 
 @dataclass

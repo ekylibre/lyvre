@@ -10,7 +10,7 @@ from flask import render_template
 
 from app.services import branding
 
-from .model import BALANCE, DATE, MONEY, STRONG, ReportDoc
+from .model import BALANCE, DATE, MONEY, QUANTITY, STRONG, ReportDoc
 from .paginate import paginate
 
 ROW_MM = 4.2                       # hauteur d'une ligne (unité de pagination), gabarit editions/document.html
@@ -37,12 +37,20 @@ def euros(cents, kind=MONEY, strong=False) -> str:
     return f"-{text}" if cents < 0 else text
 
 
+def quantity(value) -> str:
+    """Decimal('1234.500') → « 1 234,5 »."""
+    text = f"{value:,.3f}".rstrip("0").rstrip(".")
+    return text.replace(",", " ").replace(".", ",")
+
+
 def cell(row, column) -> str:
     value = row.cells.get(column.key)
     if column.numeric:
         return euros(value, column.kind, row.kind in STRONG)
     if column.kind == DATE and value is not None:
         return value.strftime("%d/%m/%y")
+    if column.kind == QUANTITY and value is not None:
+        return quantity(value)
     return "" if value is None else str(value)
 
 
@@ -58,7 +66,7 @@ def row_cells(row, columns) -> list[dict]:
         out.append({"text": row.cells.get("label", ""), "css": "", "colspan": max(i, 1), "indent": 0})
         i = max(i, 1)
     for column in columns[i:]:
-        out.append({"text": cell(row, column), "css": "num" if column.numeric else "", "colspan": 1,
+        out.append({"text": cell(row, column), "css": "num" if column.right else "", "colspan": 1,
                     "indent": row.indent if column.key == "label" else 0})
     return out
 

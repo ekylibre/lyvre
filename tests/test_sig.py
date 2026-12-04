@@ -29,6 +29,6 @@ def test_api_sig_and_editions_hub(app, login_as):
     body = client.get("/api/v1/reports/sig").get_json()                  # plan associatif : ouvert depuis NV3
     assert body["meta"]["method"].startswith("Tableau usuel") and body["meta"]["export_url"] is None
     hub = client.get("/api/v1/reports/").get_json()
-    assert [i["key"] for i in hub["items"]] == ["balance", "grand_livre", "bilan", "compte_resultat", "sig", "fec"]
+    assert [i["key"] for i in hub["items"]] == ["balance", "grand_livre", "bilan", "compte_resultat", "sig", "fec", "journaux", "balance-agee", "immobilisations", "amortissements"]
     assert hub["items"][4]["url"] == "/reports/sig"
     assert client.get("/reports/").status_code == 200
