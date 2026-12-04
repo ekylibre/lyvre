@@ -53,6 +53,7 @@ class Block:
     title: str | None = None
     carry: str = "none"       # none | page | section
     section_columns: tuple = ()  # (titre code, titre libellé) ajoutés aux tableurs pour situer la section
+    kind_column: bool = True     # colonne « Type » du CSV (non : FEC, colonnes réglementaires seules)
 
     def money_keys(self) -> list[str]:
         return [c.key for c in self.columns if c.numeric]

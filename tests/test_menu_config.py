@@ -145,7 +145,7 @@ def test_session_nav_is_nested_with_icons(app, login_as):
     compta = {i.get("key"): i for i in nav["compta"]["items"]}
     assert nav["compta"]["icon"] == "calculator" and compta["entries"]["url"].endswith("/entries/")
     editions = compta["editions"]
-    assert editions["url"].endswith("/reports/") and editions["also_urls"][-1].endswith("/reports/sig")  # lot NV3
+    assert editions["url"].endswith("/reports/") and editions["also_urls"][-1].endswith("/reports/fec")  # lots NV3, C
     assert compta["entries"]["also_urls"] == ["/lettering/"]
 
 

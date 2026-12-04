@@ -156,3 +156,90 @@ def test_freeze_on_final_close(books, login_as, app):
     assert client.get(f"/fiscal-years/{books.id}/fec").status_code == 409  # altéré
     with pytest.raises(validation.ValidationError):
         validation.undo_last_batch(books, "essai")
+
+
+# ------------------------------------------------------------------ édition « Export FEC » (lot C, F4)
+
+def _validated_count(fy):
+    return JournalEntry.query.filter(JournalEntry.fiscal_year_id == fy.id,
+                                     JournalEntry.validation_number.isnot(None)).count()
+
+
+def test_edition_with_drafts_is_provisional_and_validates_nothing(books, login_as):
+    _set_siren()
+    client = login_as()
+    body = client.get(f"/api/v1/reports/fec?fy_id={books.id}").get_json()["item"]
+    assert body["available"] and body["provisional"] and not body["frozen"]
+    assert body["filename"] == f"{SIREN}FEC20261231_provisoire.txt"
+    assert body["stats"] == {"lines": 8, "entries": 4, "total_debit_cents": 134456, "total_credit_cents": 134456}
+    assert body["drafts"] == 4 and body["problems"] == []
+    assert [x["format"] for x in body["exports"]] == ["txt", "xlsx", "ods", "csv"]
+    resp = client.get(body["exports"][0]["url"])
+    assert resp.status_code == 200 and resp.headers["Content-Type"] == "text/plain; charset=iso-8859-15"
+    assert resp.headers["Content-Disposition"] == f'attachment; filename="{SIREN}FEC20261231_provisoire.txt"'
+    assert fec.verify(resp.data) == []
+    assert _validated_count(books) == 0                       # F4.3 : rien n'est validé
+
+
+def test_edition_validated_only_leaves_drafts_out(books, login_as):
+    _set_siren()
+    early = JournalEntry.query.filter(JournalEntry.entry_date <= date(2026, 1, 31)).all()
+    validation.validate(books, early, "manual", until=date(2026, 1, 31))
+    db.session.commit()
+    client = login_as()
+    body = client.get(f"/api/v1/reports/fec?fy_id={books.id}&scope=validated").get_json()["item"]
+    assert body["stats"]["entries"] == 2 and body["drafts"] == 0 and body["problems"] == []
+    assert body["provisional"]                                 # exercice ouvert
+    assert body["exports"][0]["url"].endswith("scope=validated")
+    content = client.get(body["exports"][0]["url"]).data.decode(fec.ENCODING)
+    assert "\t20260201\t" not in content and "\t20260115\t" in content     # facture de février : brouillard
+    assert _validated_count(books) == 2
+
+
+def test_edition_spreadsheet_view_has_the_18_typed_columns(books, login_as):
+    import csv
+    import io
+    from openpyxl import load_workbook
+    _set_siren()
+    client = login_as()
+    ws = load_workbook(io.BytesIO(client.get(f"/api/v1/reports/fec/export.xlsx?fy_id={books.id}").data)).active
+    assert [c.value for c in ws[5]] == list(fec.FIELDS)
+    first = {k: c.value for k, c in zip(fec.FIELDS, ws[6])}
+    assert first["JournalCode"] == "AN" and first["EcritureDate"].date() == date(2026, 1, 1) and first["Debit"] == 10.0
+    assert ws.max_row == 5 + 8
+    text = client.get(f"/api/v1/reports/fec/export.csv?fy_id={books.id}").data.decode("utf-8-sig")
+    rows = list(csv.reader(io.StringIO(text), delimiter=";"))
+    assert rows[0] == list(fec.FIELDS) and len(rows) == 9 and rows[1][11] == "10,00"
+    assert client.get(f"/api/v1/reports/fec/export.ods?fy_id={books.id}").data[:2] == b"PK"
+
+
+def test_edition_errors(books, login_as):
+    client = login_as()
+    body = client.get(f"/api/v1/reports/fec?fy_id={books.id}").get_json()["item"]
+    assert not body["available"] and any("SIREN" in e for e in body["errors"]) and body["exports"] == []
+    assert client.get(f"/api/v1/reports/fec/export.txt?fy_id={books.id}").status_code == 409
+    assert client.get(f"/api/v1/reports/fec?fy_id={books.id}&scope=tout").status_code == 422
+    assert client.get(f"/api/v1/reports/fec/export.pdf?fy_id={books.id}").status_code == 404
+
+
+def test_edition_of_a_closed_year_serves_the_frozen_file(books, login_as):
+    _set_siren()
+    _provisional(books)
+    books.status = "closed"
+    frozen = fec.freeze(books)
+    db.session.commit()
+    client = login_as(role="accountant")
+    body = client.get(f"/api/v1/reports/fec?fy_id={books.id}").get_json()["item"]
+    assert body["frozen"] and not body["provisional"] and body["sha256"] == frozen.sha256
+    assert body["filename"] == f"{SIREN}FEC20261231.txt" and body["stats"]["lines"] == 8
+    assert client.get(f"/api/v1/reports/fec/export.txt?fy_id={books.id}").data == frozen.content
+
+
+def test_edition_card_and_rights(books, login_as):
+    items = login_as().get(f"/api/v1/reports/?fy_id={books.id}").get_json()["items"]
+    card = next(i for i in items if i["key"] == "fec")
+    assert card["url"] == "/reports/fec" and card["exports"][0]["url"] == f"/api/v1/reports/fec/export.txt?fy_id={books.id}"
+
+
+def test_edition_refused_to_delivery(books, login_as):
+    assert login_as(role="delivery").get(f"/api/v1/reports/fec?fy_id={books.id}").status_code == 403
