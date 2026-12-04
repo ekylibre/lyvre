@@ -77,7 +77,7 @@
     <tbody>
     {% for row in page.rows %}
       <tr class="{{ row.kind }}">
-      {% for c in row_cells(row, page.block.columns) %}
+      {% for c in row_cells(row, page.block.columns, doc.whole_euros) %}
         <td{% if c.css %} class="{{ c.css }}"{% endif %}{% if c.colspan > 1 %} colspan="{{ c.colspan }}"{% endif %}{% if c.indent %} style="padding-left: {{ 1 + c.indent * 3 }}mm"{% endif %}>{{ c.text }}</td>
       {% endfor %}
       </tr>

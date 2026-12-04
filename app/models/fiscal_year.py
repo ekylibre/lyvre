@@ -29,6 +29,11 @@ class FiscalYear(db.Model):
     closed_by_user_id = db.Column(db.Integer)       # utilisateur de la méta-base
     fec_sha256 = db.Column(db.String(64))           # FEC figé à la clôture définitive
     fec_path = db.Column(db.String(300))
+    # Plaquette des comptes annuels figée après la clôture définitive (lot E, F6.9) : comme le FEC.
+    plaquette_path = db.Column(db.String(300))
+    plaquette_sha256 = db.Column(db.String(64))
+    plaquette_archived_at = db.Column(db.DateTime)
+    plaquette_options = db.Column(db.String(200))    # pages optionnelles incluses (« balance,grand-livre »)
     allocation_decided_on = db.Column(db.Date)      # affectation du résultat (AG / associés)
     allocation_body = db.Column(db.String(100))
     # Assujetti à la TVA : TVA des achats en 44566 ; sinon incluse dans la charge.

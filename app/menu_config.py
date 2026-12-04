@@ -84,7 +84,8 @@ MENUS = [
             # Lot NV3 : une entrée qui ouvre la page d'accueil des éditions (une carte par état).
             {"key": "editions", "label": "Éditions comptables", "icon": "file-chart-column", "endpoint": "reports.index",
              "charts": _ALL, "bookkeeping": _DOUBLE,
-             "also": ["reports.balance", "reports.grand_livre", "reports.bilan", "reports.compte_resultat", "reports.sig", "reports.fec"]},
+             "also": ["reports.balance", "reports.grand_livre", "reports.bilan", "reports.compte_resultat", "reports.sig", "reports.fec",
+                      "reports.plaquette"]},
             {"key": "fixed_and_stock", "label": "Immobilisations et stocks", "icon": "warehouse", "charts": _ALL, "items": [
                 {"key": "assets", "label": "Immobilisations", "icon": "building-2", "endpoint": "assets.index", "charts": _ALL},
                 {"key": "stock", "label": "Inventaire de clôture", "icon": "boxes", "pictogram": "silo",
