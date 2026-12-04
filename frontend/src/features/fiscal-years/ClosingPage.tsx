@@ -330,6 +330,18 @@ function Close({ view }: { view: ClosingView }) {
       {fy.status === "provisional" && <Text size="sm">Écritures verrouillées et numérotées. La clôture définitive fige le FEC
         (empreinte SHA-256) ; elle est irréversible.</Text>}
       {fy.status === "closed" && <Text size="sm">Exercice clôturé définitivement. Le FEC figé se télécharge depuis la liste des exercices.</Text>}
+      {fy.plaquette === "to_archive" && (
+        <Alert color="paille" title="Étape suivante : archiver la plaquette">
+          <Text size="sm" mb="xs">Validez l'annexe, puis archivez la plaquette des comptes annuels : elle sera figée
+            comme le FEC.</Text>
+          <Group gap="xs">
+            <Button size="compact-sm" variant="default" component={AppLink} href={`/reports/annexe?fy_id=${fy.id}`}>Annexe</Button>
+            <Button size="compact-sm" component={AppLink} href={`/reports/plaquette?fy_id=${fy.id}`}>Archiver la plaquette</Button>
+          </Group>
+        </Alert>
+      )}
+      {fy.plaquette === "archived" && <Text size="sm">Plaquette des comptes annuels archivée.{" "}
+        <AppLink href={`/reports/plaquette?fy_id=${fy.id}`}>Télécharger</AppLink></Text>}
       <Group>
         {fy.status === "open" && can.write && (
           <Button disabled={pending.length > 0} loading={close.isPending} onClick={() => confirmAction({

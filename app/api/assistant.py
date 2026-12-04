@@ -29,7 +29,7 @@ def _can_propose() -> bool:
 
 def _conversation(conversation_id: int) -> AssistantConversation:
     row = db.session.get(AssistantConversation, conversation_id)
-    if row is None or row.user_id != current_user.id:
+    if row is None or row.user_id != current_user.id or row.purpose is not None:
         raise ApiError("not_found", "Conversation introuvable.", 404)
     return row
 
@@ -67,6 +67,7 @@ def assistant_usage():
 def assistant_conversations():
     _require()
     rows = (AssistantConversation.query.filter_by(user_id=current_user.id)
+            .filter(AssistantConversation.purpose.is_(None))
             .order_by(AssistantConversation.updated_at.desc()).limit(50))
     return jsonify(items=[_conversation_payload(c) for c in rows])
 

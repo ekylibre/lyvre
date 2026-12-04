@@ -16,6 +16,7 @@ class AssistantConversation(db.Model):
     user_id = db.Column(db.Integer, nullable=False, index=True)          # utilisateur de la méta-base
     title = db.Column(db.String(200), nullable=False, default="Nouvelle conversation")
     fiscal_year_id = db.Column(db.Integer, db.ForeignKey("fiscal_years.id", ondelete="SET NULL"))
+    purpose = db.Column(db.String(20))     # nul : conversation ; « annex » : pré-rédaction de l'annexe (lot F)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
