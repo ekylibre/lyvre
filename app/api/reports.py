@@ -1,6 +1,6 @@
 """États financiers (balance, grand livre, bilan, compte de résultat) et tableau de bord.
 Les exports CSV / ODS du compte de résultat restent des fichiers servis par Flask."""
-from flask import jsonify, request, url_for
+from flask import Response, jsonify, request, url_for
 
 from app.models import Account, FiscalYear
 from app.queries.dashboard import dashboard_data
@@ -67,6 +67,43 @@ EDITIONS = [
 ]
 
 
+# Exports des éditions (lot B, claudedocs/design_editions_exports.md) : un fichier par édition et par format,
+# construit par app/services/editions à partir des mêmes services que l'écran.
+EXPORT_FORMATS = ("pdf", "xlsx", "ods", "csv")
+EXPORT_LABELS = {"pdf": "PDF", "xlsx": "Excel", "ods": "LibreOffice", "csv": "CSV"}
+EXPORT_EDITIONS = {"balance": "balance", "grand_livre": "grand-livre", "bilan": "bilan",
+                   "compte_resultat": "compte-de-resultat", "sig": "sig"}
+
+
+def export_links(edition: str, fy_id: int) -> list[dict]:
+    return [{"label": EXPORT_LABELS[fmt], "format": fmt,
+             "url": url_for("api.report_export", edition=edition, fmt=fmt, fy_id=fy_id)} for fmt in EXPORT_FORMATS]
+
+
+@bp.route("/reports/<edition>/export.<fmt>")
+def report_export(edition, fmt):
+    """Fichier d'une édition (PDF, XLSX, ODS, CSV), avec les paramètres de l'écran (`fy_id`, `sort`, `subtotals`,
+    `account_id` ; grand livre complet sans `account_id`). Route de l'API : connexion, rôles et clés d'API."""
+    from app.services.editions import editions, render_pdf, render_tabular
+
+    if fmt not in EXPORT_FORMATS or edition not in editions.BUILDERS:
+        raise ApiError("not_found", "Édition ou format inconnu.", 404)
+    years = _fiscal_years()
+    fy = _selected(years)
+    if fy is None:
+        raise ApiError("not_found", "Aucun exercice ouvert.", 404)
+    try:
+        doc = editions.build(edition, fy, _previous(fy), request.args.to_dict(), current_chart())
+    except balance_service.BalanceError as exc:
+        raise invalid(str(exc), "sort") from None
+    except editions.EditionError as exc:
+        raise ApiError("not_found", str(exc), 404) from None
+    content = render_pdf.render(doc) if fmt == "pdf" else render_tabular.RENDERERS[fmt](doc)
+    response = Response(content, mimetype=render_tabular.MIMETYPES[fmt])
+    response.headers["Content-Disposition"] = f'attachment; filename="{doc.filename}.{fmt}"'
+    return response
+
+
 @bp.route("/reports/")
 def report_index():
     years = _fiscal_years()
@@ -74,10 +111,7 @@ def report_index():
     chart = current_chart()
     items = []
     for key, title, icon, endpoint, summary in EDITIONS:
-        exports = []
-        if fy and key == "compte_resultat":
-            exports = [{"label": "CSV", "url": url_for("reports.compte_resultat_csv", fy_id=fy.id)},
-                       {"label": "ODS", "url": url_for("reports.compte_resultat_ods", fy_id=fy.id)}]
+        exports = export_links(EXPORT_EDITIONS[key], fy.id) if fy else []
         if fy and chart == "agri" and key in ("bilan", "compte_resultat", "sig"):
             exports.append({"label": "Classeur des états agricoles",
                             "url": url_for("exports.agri_statements_xlsx", fy_id=fy.id)})
@@ -179,8 +213,8 @@ def report_compte_resultat():
         for kind, label, n, p in compte_resultat_rows(build_compte_resultat(fy, prev, chart), chart):
             indent = (len(label) - len(label.lstrip())) // 2
             rows.append({"kind": kind, "label": label.strip(), "indent": indent, "n": n, "p": p})
-    exports = ({"csv": url_for("reports.compte_resultat_csv", fy_id=fy.id),
-                "ods": url_for("reports.compte_resultat_ods", fy_id=fy.id)} if fy else None)
+    exports = ({fmt: url_for("api.report_export", edition="compte-de-resultat", fmt=fmt, fy_id=fy.id)
+                for fmt in EXPORT_FORMATS} if fy else None)
     return jsonify(items=rows, meta={**_meta(years, fy, prev), "export_urls": exports})
 
 

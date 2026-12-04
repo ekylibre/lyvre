@@ -72,7 +72,8 @@ export default function BalancePage() {
 
   return (
     <ReportFrame title="Balance" meta={body?.meta} fyId={params.fy_id} onFyChange={(fy_id) => setParams({ fy_id })}
-      loading={isFetching}>
+      loading={isFetching}
+      exports={[{ edition: "balance", params: { sort: params.sort, subtotals: chosen.join(",") } }]}>
       {totals && !totals.balanced && (
         <Alert color="orange" mb="sm" title="Balance déséquilibrée">
           Écart de {formatEuros(totals.gaps.movements)} entre le total débit et le total crédit

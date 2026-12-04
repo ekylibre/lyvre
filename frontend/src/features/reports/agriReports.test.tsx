@@ -36,7 +36,7 @@ describe("états agricoles", () => {
   it("soldes intermédiaires et export", async () => {
     renderWithProviders(<SigPage />, { session: session("agri") });
     expect(await screen.findByText("Excédent brut d'exploitation")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Exporter en XLSX" })).toHaveAttribute("href", "/reports/agri-statements.xlsx?fy_id=1");
+    expect(screen.getByRole("link", { name: "Classeur des états agricoles" })).toHaveAttribute("href", "/reports/agri-statements.xlsx?fy_id=1");
   });
 
   it("bilan : annexe des biens vivants pour une exploitation seulement", async () => {

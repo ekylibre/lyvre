@@ -38,6 +38,10 @@ export default function GeneralLedgerPage() {
   });
   return (
     <ReportFrame title="Grand livre" meta={data?.meta} fyId={params.fy_id} onFyChange={(fy_id) => setParams({ fy_id })} loading={isFetching}
+      exports={[
+        ...(params.account_id ? [{ edition: "grand-livre", label: "Compte affiché", params: { account_id: params.account_id } }] : []),
+        { edition: "grand-livre", label: "Grand livre complet (tous les comptes)" },
+      ]}
       filters={<Select label="Compte" placeholder="Choisir un compte" searchable data={data?.meta.accounts ?? []} w={360}
         value={params.account_id || null} onChange={(v) => setParams({ account_id: v ?? "" })} nothingFoundMessage="Aucun compte" />}>
       {!params.account_id ? <Text c="dimmed">Choisissez un compte pour afficher ses mouvements.</Text> : (

@@ -62,3 +62,15 @@ it("signale une balance déséquilibrée", async () => {
   expect(await screen.findByText("Balance déséquilibrée")).toBeInTheDocument();
   expect(screen.getByText(/Écart de 2,00/)).toBeInTheDocument();
 });
+
+it("le menu Exporter propose les quatre formats avec l'exercice et les réglages de l'écran", async () => {
+  mockApi();
+  renderWithProviders(<BalancePage />, { route: "/reports/balance?sort=-debit_cents" });
+  await screen.findByText("Total général");
+  await userEvent.click(screen.getByRole("button", { name: "Exporter" }));
+  const pdf = await screen.findByRole("menuitem", { name: "Télécharger « Balance » en PDF" });
+  expect(pdf).toHaveAttribute("href", "/api/v1/reports/balance/export.pdf?fy_id=7&sort=-debit_cents&subtotals=class%2Cgroup");
+  expect(screen.getByRole("menuitem", { name: "Télécharger « Balance » en CSV" }))
+    .toHaveAttribute("href", "/api/v1/reports/balance/export.csv?fy_id=7&sort=-debit_cents&subtotals=class%2Cgroup");
+  expect(screen.queryByRole("button", { name: "Imprimer" })).not.toBeInTheDocument();
+});
