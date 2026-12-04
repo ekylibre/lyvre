@@ -27,6 +27,12 @@ def _entry(fy, journal, ref, source="MANUAL"):
     return entry
 
 
+@pytest.fixture(autouse=True)
+def _uploads(app, tmp_path, monkeypatch):
+    """Pièces écrites dans un dossier temporaire, pas dans instance/ du dépôt."""
+    monkeypatch.setattr(app, "instance_path", str(tmp_path))
+
+
 @pytest.fixture()
 def closed(app, login_as):
     """Écriture validée d'un exercice clôturé définitivement, FEC figé."""
@@ -135,3 +141,79 @@ def test_documents_and_accountant_archive(closed):
     assert "pieces/index.csv" in pieces and any(n.startswith("pieces/BQ/F123-") for n in pieces)
     assert "F123" in archive.read("pieces/index.csv").decode()
     assert "1 fichier(s)" in archive.read("LISEZMOI.txt").decode()
+
+
+# ------------------------------------------------------------------ pièces en masse, par PieceRef (PA)
+
+def _zip(**files):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, body in files.items():
+            archive.writestr(name, body)
+    return buffer.getvalue()
+
+
+def _match(client, fy_id, *files):
+    data = {"files": [(io.BytesIO(body), name) for body, name in files]}
+    return client.post(f"/api/v1/fiscal-years/{fy_id}/attachments/match", data=data, content_type="multipart/form-data")
+
+
+def test_bulk_matching_statuses(closed):
+    client, fy, journal, entry = closed["client"], closed["fy"], closed["journal"], closed["entry"]
+    _entry(fy, journal, "F200")
+    _entry(fy, journal, "F200")                                 # deux écritures : ambiguë
+    _upload(client, entry.id, (PDF, "F123.pdf"))                # déjà jointe
+    archive = _zip(**{"pieces/f123-2.pdf": PDF + b"2", "pieces/F123.pdf": PDF, "F200.pdf": PDF + b"x",
+                      "INCONNU.pdf": PDF + b"y", "note.txt": b"texte", "__MACOSX/._F123.pdf": b"junk"})
+    resp = _match(client, fy.id, (archive, "pieces.zip"), (PNG, " f123 .png"))
+    assert resp.status_code == 200, resp.get_json()
+    body = resp.get_json()
+    status = {i["name"]: i["status"] for i in body["items"]}
+    assert status == {"f123-2.pdf": "matched", "F123.pdf": "duplicate", "F200.pdf": "ambiguous", "INCONNU.pdf": "orphan",
+                      "note.txt": "invalid", " f123 .png": "matched"}
+    assert body["counts"] == {"matched": 2, "ambiguous": 1, "orphan": 1, "duplicate": 1, "invalid": 1}
+    assert EntryAttachment.query.count() == 1                    # rien de rattaché avant confirmation
+    ambiguous = next(i for i in body["items"] if i["status"] == "ambiguous")
+    assert len(ambiguous["candidates"]) == 2
+    choices = [{"token": i["token"], "entry_id": i["entry_id"]} for i in body["items"] if i["status"] == "matched"]
+    choices.append({"token": ambiguous["token"], "entry_id": ambiguous["candidates"][1]["id"]})
+    orphan = next(i for i in body["items"] if i["status"] == "orphan")
+    choices.append({"token": orphan["token"], "entry_id": entry.id})   # rattachée à la main
+    done = client.post(f"/api/v1/fiscal-years/{fy.id}/attachments/attach", json={"items": choices}).get_json()
+    assert done["attached"] == 4 and done["errors"] == []
+    names = {a.name for a in EntryAttachment.query.filter_by(entry_id=entry.id)}
+    assert names == {"F123.pdf", "f123-2.pdf", " f123 .png", "INCONNU.pdf"}
+    assert {a.source for a in EntryAttachment.query.filter(EntryAttachment.name != "F123.pdf")} == {"bulk"}
+
+
+def test_fec_archive_with_pieces(app, login_as):
+    from test_fec_import import _fec_text, _post, _row
+    client = login_as(is_admin=True)
+    fec_body = _fec_text([
+        _row("AC", "1", "20250105", "401", "Fournisseurs", "0,00", "100,00", "DUPONT", "Dupont SARL"),
+        _row("AC", "1", "20250105", "60610000", "Eau", "100,00", "0,00"),
+        _row("AC", "2", "20250210", "401", "Fournisseurs", "0,00", "50,00", "DUPONT", "Dupont SARL"),
+        _row("AC", "2", "20250210", "60610000", "Eau", "50,00", "0,00"),
+    ])
+    archive = _zip(**{"808534283FEC20251231.txt": fec_body, "P1.pdf": PDF, "P2-1.pdf": PDF + b"1",
+                      "P2-2.pdf": PDF + b"2", "P9.pdf": PDF + b"9"})
+    analysis = _post(client, "/api/v1/imports/fec/analyze", archive, "reprise.zip").get_json()
+    assert analysis["entries"] == 2
+    assert analysis["pieces"] == {"files": 4, "matched": 3, "ambiguous": [], "orphans": ["P9.pdf"],
+                                  "ambiguous_count": 0, "orphans_count": 1}
+    resp = _post(client, "/api/v1/imports/fec", archive, "reprise.zip", mode="history",
+                 start_date="2025-01-01", end_date="2025-12-31")
+    assert resp.status_code == 200, resp.get_json()
+    body = resp.get_json()
+    assert body["pieces"]["attached"] == 3 and body["pieces"]["left"] == ["P9.pdf"]
+    assert "3 pièce(s) rattachée(s), 1 à rattacher" in body["notices"][0]["message"]
+    by_entry = {e.reference: sorted(a.name for a in EntryAttachment.query.filter_by(entry_id=e.id))
+                for e in JournalEntry.query.all()}
+    assert by_entry == {"P1": ["P1.pdf"], "P2": ["P2-1.pdf", "P2-2.pdf"]}
+
+
+def test_fec_archive_needs_one_fec(app, login_as):
+    from test_fec_import import _post
+    client = login_as(is_admin=True)
+    resp = _post(client, "/api/v1/imports/fec/analyze", _zip(**{"P1.pdf": PDF}), "reprise.zip")
+    assert resp.status_code == 422 and "un seul FEC" in resp.get_json()["error"]["message"]

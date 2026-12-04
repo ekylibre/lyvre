@@ -539,3 +539,39 @@ def entries_attachments_file(entry_id, attachment_id):
     if path is None:
         raise ApiError("not_found", "Fichier de la pièce introuvable.", 404)
     return send_file(path, mimetype=row.mime, as_attachment=bool(request.args.get("download")), download_name=row.name)
+
+
+# ------------------------------------------------------------------ pièces en masse, par PieceRef (issue #3, PA2)
+
+@bp.route("/fiscal-years/<int:fy_id>/attachments/match", methods=["POST"])
+@login_required
+def fiscal_year_attachments_match(fy_id):
+    """Dépôt groupé, premier temps : `files` (fichiers ou archives zip) mis en attente et appariés aux écritures de
+    l'exercice par leur nom (= PieceRef) ; rien n'est rattaché."""
+    from app.services import piece_matching
+    fy = db.session.get(FiscalYear, fy_id)
+    if fy is None:
+        raise ApiError("not_found", "Exercice introuvable.", 404)
+    uploads = [piece_matching.Upload(f.filename, f.read()) for f in request.files.getlist("files") if f and f.filename]
+    if not uploads:
+        raise ApiError("validation_error", "Choisissez des fichiers ou une archive zip.", 422,
+                       {"files": "Fichier obligatoire."})
+    try:
+        return jsonify(piece_matching.prepare(fy, uploads))
+    except piece_matching.MatchingError as exc:
+        raise ApiError("validation_error", exc.message, exc.status, {exc.field: exc.message} if exc.field else None) from None
+
+
+@bp.route("/fiscal-years/<int:fy_id>/attachments/attach", methods=["POST"])
+@login_required
+def fiscal_year_attachments_attach(fy_id):
+    """Dépôt groupé, second temps : `{items: [{token, entry_id}]}` confirmés par l'utilisateur."""
+    from app.services import piece_matching
+    if db.session.get(FiscalYear, fy_id) is None:
+        raise ApiError("not_found", "Exercice introuvable.", 404)
+    items = [i for i in json_body().get("items") or [] if isinstance(i, dict)]
+    result = piece_matching.attach(items, current_user.id)
+    notices = [notice(f"{result['attached']} pièce(s) rattachée(s)"
+                      + (f", {result['skipped']} déjà jointe(s)" if result["skipped"] else "") + ".")]
+    notices += [notice(e, "warning") for e in result["errors"][:5]]
+    return jsonify(**result, notices=notices)

@@ -18,6 +18,7 @@ import { AppLink } from "../../app/navigation";
 import { useAction, type Notice } from "../../api/resources";
 import { FormModal } from "../../components/FormModal";
 import { ValidateUntilForm, ValidationRefusals, VALIDATION_KEY } from "./validation";
+import { BulkPieces } from "./BulkPieces";
 
 export const ENTRIES_KEY = ["entries"];
 
@@ -60,6 +61,7 @@ export default function EntriesPage() {
   const [params, setParams] = useUrlParams({ fy_id: "", journal_id: "", state: "", pieces: "", month: "", q: "", sort: "desc", page: "1" });
   const [selected, setSelected] = useState<EntryRow[]>([]);
   const [untilOpen, setUntilOpen] = useState(false);
+  const [piecesOpen, setPiecesOpen] = useState(false);
   const validate = useAction((ids: number[]) => api.post<{ notices: Notice[] }>("/api/v1/entries/validation", { ids }),
     { invalidate: [ENTRIES_KEY, VALIDATION_KEY] });
   const query = new URLSearchParams(Object.entries({ ...params, per_page: String(PER_PAGE) }).filter(([, v]) => v)).toString();
@@ -73,6 +75,7 @@ export default function EntriesPage() {
     <>
       <PageHeader title="Écritures" description="Les écritures de l'exercice, de la plus récente à la plus ancienne. Une écriture validée a son numéro définitif et ne se modifie plus."
         actions={<Can>
+          {meta?.fy_id && <Button variant="default" onClick={() => setPiecesOpen(true)}>Déposer des pièces</Button>}
           {meta?.fiscal_year_open && <Button variant="default" onClick={() => setUntilOpen(true)}>Valider jusqu'au…</Button>}
           <Button component={AppLink} href="/entries/new">Saisir une écriture</Button></Can>} />
       <PageTabs tabs={ENTRY_TABS} />
@@ -105,6 +108,9 @@ export default function EntriesPage() {
         emptyText="Aucune écriture pour ces critères." />
       <FormModal opened={untilOpen} onClose={() => setUntilOpen(false)} title="Valider les écritures">
         {untilOpen && meta?.fy_id && <ValidateUntilForm fiscalYearId={meta.fy_id} invalidate={[ENTRIES_KEY]} onDone={() => setUntilOpen(false)} />}
+      </FormModal>
+      <FormModal opened={piecesOpen} onClose={() => setPiecesOpen(false)} title="Déposer des pièces" size="xl">
+        {piecesOpen && meta?.fy_id && <BulkPieces fyId={meta.fy_id} onDone={() => setPiecesOpen(false)} />}
       </FormModal>
       <Group mt="xs"><Text size="sm" c="dimmed">{data?.total ?? 0} écriture(s)</Text></Group>
     </>
