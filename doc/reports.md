@@ -414,6 +414,32 @@ services que l'écran ; `paginate.py`, `render_pdf.py` et `app/templates/edition
 
 ---
 
+## Export FEC
+
+**URL :** `/reports/fec` (carte « Export FEC » des éditions comptables).
+
+Le fichier des écritures comptables à tout moment, y compris sur un exercice ouvert, **sans valider aucune
+écriture** : les brouillards reçoivent une numérotation provisoire, annulée après la production du fichier (le
+même essai à blanc que dans l'écran Exercice).
+
+- Choix des écritures : **validées et brouillards** (par défaut) ou **validées seulement**.
+- Le fichier est **provisoire** si l'exercice est ouvert ou s'il contient des brouillards :
+  `<SIREN>FEC<AAAAMMJJ>_provisoire.txt`, et un badge à l'écran.
+- Avant le téléchargement, l'écran affiche le nombre de lignes et d'écritures, les totaux débit et crédit, les
+  erreurs qui empêchent de produire le fichier (SIREN manquant, écriture déséquilibrée…), les anomalies de la
+  relecture du fichier (`fec.verify`) et les avertissements.
+- Exercice clôturé définitivement : l'édition sert le **fichier figé** à la clôture (empreinte SHA-256 vérifiée),
+  sans choix des écritures. Le FEC de clôture reste aussi dans l'écran Exercice, inchangé.
+- Formats : le FEC réglementaire (`.txt`, tabulation, ISO-8859-15) et une **vue tableur** de contrôle, non
+  déposable, en XLSX, ODS et CSV : mêmes lignes, mêmes 18 colonnes, montants et dates typés ; le CSV n'a pas de
+  colonne Type.
+
+**API :** `GET /api/v1/reports/fec?fy_id=…&scope=all|validated` (synthèse) et
+`GET /api/v1/reports/fec/export.<txt|xlsx|ods|csv>?fy_id=…&scope=…` (fichier). Choix inconnu : 422 ; FEC
+impossible à produire : 409 ; format inconnu : 404. Code : `app/services/editions/fec_edition.py`.
+
+---
+
 ## Rapprochement bancaire
 
 Voir [saisie_rapprochement.md](saisie_rapprochement.md#espace-de-rapprochement) (espace de

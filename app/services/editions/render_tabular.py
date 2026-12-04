@@ -85,7 +85,8 @@ def render_csv(doc: ReportDoc) -> bytes:
     for index, block in enumerate(doc.blocks):
         if index:
             writer.writerow([])
-        writer.writerow(["Type"] + (["Bloc"] if several else []) + headers(block))
+        lead = ["Type"] if block.kind_column else []
+        writer.writerow(lead + (["Bloc"] if several else []) + headers(block))
         for flat in flatten(block):
             cells = []
             for kind, value in zip(kinds(block), flat.values):
@@ -97,7 +98,8 @@ def render_csv(doc: ReportDoc) -> bytes:
                     cells.append(value.strftime("%d/%m/%Y"))
                 else:
                     cells.append(str(value))
-            writer.writerow([KIND_LABELS.get(flat.kind, flat.kind)] + ([block.title or ""] if several else []) + cells)
+            kind = [KIND_LABELS.get(flat.kind, flat.kind)] if block.kind_column else []
+            writer.writerow(kind + ([block.title or ""] if several else []) + cells)
     return ("﻿" + buf.getvalue()).encode("utf-8")
 
 

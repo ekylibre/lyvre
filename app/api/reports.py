@@ -64,6 +64,8 @@ EDITIONS = [
      "Produits et charges de l'exercice, jusqu'au résultat net."),
     ("sig", "Soldes intermédiaires de gestion", "chart-no-axes-column", "reports.sig",
      "Marge, valeur ajoutée, excédent brut d'exploitation et résultats successifs."),
+    ("fec", "Export FEC", "file-text", "reports.fec",
+     "Fichier des écritures comptables à tout moment, brouillards compris, sans rien valider."),
 ]
 
 
@@ -111,13 +113,88 @@ def report_index():
     chart = current_chart()
     items = []
     for key, title, icon, endpoint, summary in EDITIONS:
-        exports = export_links(EXPORT_EDITIONS[key], fy.id) if fy else []
+        if key == "fec":
+            exports = fec_export_links(fy.id, "all") if fy else []
+        else:
+            exports = export_links(EXPORT_EDITIONS[key], fy.id) if fy else []
         if fy and chart == "agri" and key in ("bilan", "compte_resultat", "sig"):
             exports.append({"label": "Classeur des états agricoles",
                             "url": url_for("exports.agri_statements_xlsx", fy_id=fy.id)})
         items.append({"key": key, "title": title, "icon": icon, "summary": summary,
                       "url": url_for(endpoint), "exports": exports})
     return jsonify(items=items, meta=_meta(years, fy, _previous(fy)))
+
+
+# Édition « Export FEC » (lot C, F4) : FEC réglementaire (.txt) et vue tableur de contrôle, sans rien valider.
+FEC_FORMATS = ("txt", "xlsx", "ods", "csv")
+FEC_LABELS = {"txt": "FEC (.txt)", "xlsx": "Excel", "ods": "LibreOffice", "csv": "CSV"}
+
+
+def fec_export_links(fy_id: int, scope: str) -> list[dict]:
+    params = {"scope": scope} if scope != "all" else {}
+    return [{"label": FEC_LABELS[fmt], "format": fmt,
+             "url": url_for("api.report_fec_export", fmt=fmt, fy_id=fy_id, **params)} for fmt in FEC_FORMATS]
+
+
+def _fec_edition(fy):
+    from app.services.editions import fec_edition
+    try:
+        scope = fec_edition.parse_scope(request.args.get("scope"))
+    except ValueError as exc:
+        raise invalid(str(exc), "scope") from None
+    return scope, fec_edition
+
+
+@bp.route("/reports/fec")
+def report_fec():
+    """Synthèse de l'Export FEC avant téléchargement (F4.5) : lignes, écritures, totaux, contrôles et relecture.
+    `scope` : `all` (validées et brouillards, défaut) ou `validated`. Aucune écriture n'est validée."""
+    years = _fiscal_years()
+    fy = _selected(years)
+    meta = _meta(years, fy)
+    if fy is None:
+        return jsonify(item=None, meta=meta)
+    scope, fec_edition = _fec_edition(fy)
+    try:
+        edition = fec_edition.produce(fy, scope)
+    except fec_edition.FecUnavailable as exc:
+        return jsonify(item={"scope": scope, "available": False, "errors": exc.errors, "warnings": exc.warnings,
+                             "problems": [], "exports": []}, meta=meta)
+    return jsonify(item={
+        "scope": scope, "available": True, "errors": [], "warnings": edition.warnings, "problems": edition.problems,
+        "filename": edition.filename, "provisional": edition.provisional, "frozen": edition.frozen,
+        "sha256": edition.sha256, "drafts": edition.drafts,
+        "stats": {"lines": edition.lines, "entries": edition.entries, "total_debit_cents": edition.total_debit_cents,
+                  "total_credit_cents": edition.total_credit_cents},
+        "exports": fec_export_links(fy.id, scope),
+    }, meta=meta)
+
+
+@bp.route("/reports/fec/export.<fmt>")
+def report_fec_export(fmt):
+    """FEC (.txt, ISO-8859-15, tabulation) ou sa vue tableur (XLSX, ODS, CSV), mêmes lignes et 18 colonnes."""
+    from app.services.editions import render_tabular
+
+    if fmt not in FEC_FORMATS:
+        raise ApiError("not_found", "Format inconnu.", 404)
+    fy = _selected(_fiscal_years())
+    if fy is None:
+        raise ApiError("not_found", "Aucun exercice ouvert.", 404)
+    scope, fec_edition = _fec_edition(fy)
+    try:
+        edition = fec_edition.produce(fy, scope)
+    except fec_edition.FecUnavailable as exc:
+        raise ApiError("conflict", " ".join(exc.errors[:5]), 409) from None
+    if fmt == "txt":
+        response = Response(edition.content, mimetype="text/plain")
+        response.headers["Content-Type"] = "text/plain; charset=iso-8859-15"
+        name = edition.filename
+    else:
+        doc = fec_edition.tabular_doc(fy, edition)
+        response = Response(render_tabular.RENDERERS[fmt](doc), mimetype=render_tabular.MIMETYPES[fmt])
+        name = f"{doc.filename}.{fmt}"
+    response.headers["Content-Disposition"] = f'attachment; filename="{name}"'
+    return response
 
 
 @bp.route("/reports/balance")

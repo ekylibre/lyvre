@@ -58,8 +58,13 @@ class FecFile:
 # ------------------------------------------------------------------ validation des écritures
 
 
-def _ordered_entries(fy):
-    return (JournalEntry.query.filter_by(fiscal_year_id=fy.id)
+def _entries_query(fy, validated_only=False):
+    query = JournalEntry.query.filter_by(fiscal_year_id=fy.id)
+    return query.filter(JournalEntry.validation_number.isnot(None)) if validated_only else query
+
+
+def _ordered_entries(fy, validated_only=False):
+    return (_entries_query(fy, validated_only)
             .order_by(JournalEntry.journal_id, JournalEntry.entry_date, JournalEntry.id).all())
 
 
@@ -105,24 +110,27 @@ def ymd(value) -> str:
     return value.strftime("%Y%m%d") if value else ""
 
 
-def filename(fy: FiscalYear, siren: str) -> str:
-    return f"{siren}FEC{ymd(fy.end_date)}.txt"
+def filename(fy: FiscalYear, siren: str, provisional: bool = False) -> str:
+    """`<SIREN>FEC<AAAAMMJJ>.txt` ; `_provisoire` avant l'extension pour un fichier non définitif (F4.4)."""
+    return f"{siren}FEC{ymd(fy.end_date)}{'_provisoire' if provisional else ''}.txt"
 
 
 # ------------------------------------------------------------------ contrôles et génération
 
 
-def check(fy: FiscalYear, allow_open: bool = False) -> tuple[list[str], list[str]]:
-    """Erreurs bloquantes et avertissements avant génération (`allow_open` : essai à blanc)."""
+def check(fy: FiscalYear, allow_open: bool = False, validated_only: bool = False) -> tuple[list[str], list[str]]:
+    """Erreurs bloquantes et avertissements avant génération (`allow_open` : essai à blanc ; `validated_only` :
+    écritures validées seules, édition « Export FEC »)."""
     errors, warnings = [], []
     org = organization.get()
     if not org.siren:
         errors.append("SIREN de la structure manquant (Configuration › Structure).")
     if fy.status == FY_OPEN and not allow_open:
         errors.append("Exercice ouvert : le FEC se génère après la clôture provisoire (écritures validées).")
-    entries = _ordered_entries(fy)
+    entries = _ordered_entries(fy, validated_only)
     if not entries:
-        errors.append("Aucune écriture dans l'exercice.")
+        errors.append("Aucune écriture validée dans l'exercice." if validated_only
+                      else "Aucune écriture dans l'exercice.")
     for entry in entries:
         debit = sum(line.debit_cents for line in entry.lines)
         credit = sum(line.credit_cents for line in entry.lines)
@@ -142,13 +150,14 @@ def check(fy: FiscalYear, allow_open: bool = False) -> tuple[list[str], list[str
     return errors[:50], warnings
 
 
-def build(fy: FiscalYear, preview: bool = False) -> FecFile:
+def build(fy: FiscalYear, preview: bool = False, validated_only: bool = False) -> FecFile:
     """FEC de l'exercice (refus si `check` trouve une erreur bloquante). `preview` : essai à blanc
-    sur un exercice ouvert, numérotation provisoire non enregistrée (voir `preview`)."""
-    errors, warnings = check(fy, allow_open=preview)
+    sur un exercice ouvert, numérotation provisoire non enregistrée (voir `preview`). `validated_only` : sans
+    les brouillards, qui ne sont alors ni numérotés ni validés."""
+    errors, warnings = check(fy, allow_open=preview, validated_only=validated_only)
     if errors:
         raise FecError(errors)
-    drafts = JournalEntry.query.filter_by(fiscal_year_id=fy.id, validation_number=None).all()
+    drafts = [] if validated_only else JournalEntry.query.filter_by(fiscal_year_id=fy.id, validation_number=None).all()
     if drafts:
         if preview:  # numérotation provisoire, annulée par le point de sauvegarde de `preview`
             from app.services import validation
@@ -163,7 +172,7 @@ def build(fy: FiscalYear, preview: bool = False) -> FecFile:
     tiers.update({e.customer_account_code: e.name for e in Entity.query.filter(Entity.customer_account_code.isnot(None))})
     letterings = {l.id: l for l in Lettering.query.all()}
 
-    entries = JournalEntry.query.filter_by(fiscal_year_id=fy.id).all()
+    entries = _entries_query(fy, validated_only).all()
     entries.sort(key=lambda e: (journals[e.journal_id].code != OPENING_JOURNAL, e.entry_date,
                                 journals[e.journal_id].code, e.validation_number or 0))
     rows = [SEPARATOR.join(FIELDS)]
@@ -197,16 +206,16 @@ def _lettering_columns(lettering) -> tuple[str, str]:
     return lettering.code, ymd(lettering.lettered_on) if lettering.lettered_on else ""
 
 
-def preview(fy: FiscalYear) -> tuple[FecFile | None, list[str], list[str], list[str]]:
+def preview(fy: FiscalYear, validated_only: bool = False) -> tuple[FecFile | None, list[str], list[str], list[str]]:
     """Essai à blanc avant clôture : FEC produit avec une numérotation provisoire, relu, puis
     tout est annulé (point de sauvegarde). Renvoie (fichier, erreurs, avertissements, anomalies)."""
     organization.get()  # la création de la fiche valide la transaction : avant le point de sauvegarde
     savepoint = db.session.begin_nested()
     try:
-        errors, warnings = check(fy, allow_open=True)
+        errors, warnings = check(fy, allow_open=True, validated_only=validated_only)
         if errors:
             return None, errors, warnings, []
-        fec_file = build(fy, preview=True)
+        fec_file = build(fy, preview=True, validated_only=validated_only)
         return fec_file, [], warnings, verify(fec_file.content)
     finally:
         savepoint.rollback()
