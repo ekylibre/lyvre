@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Alert, Anchor, Button, Group, Select, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
+import { Paperclip } from "lucide-react";
 import { api } from "../../api/client";
 import { DataGrid, type GridColumn } from "../../components/DataGrid";
 import { FilterBar, SearchInput, useUrlParams } from "../../components/FilterBar";
@@ -23,6 +24,8 @@ export const ENTRIES_KEY = ["entries"];
 interface EntryRow {
   id: number; reference: string | null; entry_date: string; journal: string; description: string;
   total_debit_cents: number; is_balanced: boolean; source: string; validation_number: number | null;
+  /** Issue #3 : pièces jointes (non retirées). */
+  attachments?: number;
 }
 interface ListResponse {
   items: EntryRow[]; total: number; page: number; per_page: number;
@@ -40,6 +43,9 @@ const COLUMNS: GridColumn<EntryRow>[] = [
   { accessor: "journal", title: "Journal", render: (e) => <span className="lv-num">{e.journal}</span> },
   { accessor: "description", title: "Description", render: (e) => <Text size="sm" lineClamp={1}>{e.description}</Text> },
   { accessor: "source", title: "Origine", render: (e) => <Text size="sm" c="dimmed">{e.source === "MANUAL" ? "Saisie" : e.source}</Text> },
+  { accessor: "attachments", title: "Pièces", textAlign: "center",
+    render: (e) => (e.attachments ? <Group gap={2} justify="center" title={`${e.attachments} pièce(s) jointe(s)`}><Paperclip size={12} aria-hidden />
+      <span className="lv-num">{e.attachments}</span></Group> : null) },
   { accessor: "total_debit_cents", title: "Montant", textAlign: "right", render: (e) => <MoneyText cents={e.total_debit_cents} /> },
   { accessor: "validation_number", title: "État",
     render: (e) => !e.is_balanced ? <StatusBadge tone="gap">Écart</StatusBadge>
@@ -48,9 +54,10 @@ const COLUMNS: GridColumn<EntryRow>[] = [
 ];
 
 const STATES = [{ value: "draft", label: "Brouillard" }, { value: "validated", label: "Validées" }];
+const PIECES = [{ value: "missing", label: "Sans pièce" }];
 
 export default function EntriesPage() {
-  const [params, setParams] = useUrlParams({ fy_id: "", journal_id: "", state: "", month: "", q: "", sort: "desc", page: "1" });
+  const [params, setParams] = useUrlParams({ fy_id: "", journal_id: "", state: "", pieces: "", month: "", q: "", sort: "desc", page: "1" });
   const [selected, setSelected] = useState<EntryRow[]>([]);
   const [untilOpen, setUntilOpen] = useState(false);
   const validate = useAction((ids: number[]) => api.post<{ notices: Notice[] }>("/api/v1/entries/validation", { ids }),
@@ -80,6 +87,8 @@ export default function EntriesPage() {
           value={params.journal_id || null} onChange={(v) => setParams({ journal_id: v ?? "" })} />
         <Select label="État" placeholder="Tous" clearable data={STATES} w={140}
           value={params.state || null} onChange={(v) => setParams({ state: v ?? "" })} />
+        <Select label="Pièces" placeholder="Toutes" clearable data={PIECES} w={140}
+          value={params.pieces || null} onChange={(v) => setParams({ pieces: v ?? "" })} />
         <MonthSelect value={params.month} onChange={(month) => setParams({ month })} options={meta?.months} />
         <SearchInput value={params.q} onChange={(q) => setParams({ q })} placeholder="Référence ou description…" />
       </FilterBar>

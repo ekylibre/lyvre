@@ -78,6 +78,23 @@ son numéro définitif, continu par journal et par exercice (celui du FEC), et n
 - Le tableau de bord signale les écritures en brouillard depuis plus de 3 mois.
 - Comptabilité simplifiée : pas de validation (pas de FEC).
 
+### Pièces justificatives
+
+Fiche d'une écriture, panneau **Pièces justificatives** (issue #3) :
+
+- **Joindre des pièces** (PDF, JPEG, PNG, 10 Mo chacune, plusieurs à la fois) : possible sur toute écriture,
+  en brouillard, validée ou dans un exercice clôturé, même définitivement. Rien ne change dans l'écriture ni dans
+  le FEC figé : la pièce est rangée à part (auteur, date, empreinte SHA-256). Le même fichier n'est pas joint deux
+  fois à la même écriture.
+- **Retirer** une pièce demande un motif. Elle sort de l'écriture mais reste conservée ; l'administrateur la
+  revoit avec « Afficher les pièces retirées » (qui, quand, pourquoi).
+- Les pièces de l'enregistrement d'origine (facture d'achat, décompte de coopérative, note de frais, facture de
+  vente) s'affichent aussi, en lecture.
+- Liste des écritures : colonne **Pièces** et filtre **Sans pièce** (hors à-nouveaux, clôture, inventaire, OD de
+  lettrage et contrepassations). Simple filtre : la clôture ne le contrôle pas.
+- L'expert-comptable (lecture seule) consulte les pièces sans pouvoir en joindre. Elles figurent dans
+  **Documents** (« Pièces d'écritures ») et dans l'archive pour l'expert-comptable.
+
 ### Verrouillage des périodes
 
 Exercices › colonne **Verrouillage** : « Verrouiller jusqu'au… » fige les mois déjà rapprochés ou

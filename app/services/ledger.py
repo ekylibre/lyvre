@@ -588,6 +588,9 @@ def delete_entries(entry_ids, allow_managed=False, reverse_validated=False):
                             "reversal": reversal.reference})
             continue
         _detach(entry)
+        from app.models import EntryAttachment   # issue #3 : la pièce reste, rattachée à la référence
+        EntryAttachment.query.filter_by(entry_id=entry.id).update(
+            {"entry_id": None, "entry_reference": entry.reference}, synchronize_session=False)
         results.append({"entry_id": entry_id, "status": "ok", "reference": entry.reference})
         db.session.delete(entry)
     try:

@@ -71,8 +71,9 @@ dernier jour, extournées le premier jour de l'exercice suivant. Une proposition
   FEC) pour l'expert-comptable.
 - **Archive pour l'expert-comptable** (panneau FEC d'un exercice, tous les rôles) : un ZIP avec le FEC
   s'il peut être produit, les [relevés de compte](imports.md#relevés-de-compte-pdf) des mois de
-  l'exercice (`releves/<compte>/<AAAA-MM>.pdf`) et un `LISEZMOI.txt` qui indique pourquoi le FEC manque
-  et, pour chaque compte bancaire, les mois terminés sans relevé.
+  l'exercice (`releves/<compte>/<AAAA-MM>.pdf`), les [pièces jointes aux écritures](saisie_rapprochement.md#pièces-justificatives)
+  (`pieces/<journal>/<pièce>-…`, avec `pieces/index.csv` : journal, pièce, date, écriture, fichier, empreinte) et un
+  `LISEZMOI.txt` qui indique pourquoi le FEC manque et, pour chaque compte bancaire, les mois terminés sans relevé.
 - **Réouverture** (administrateur, motif obligatoire) — Pour corriger un oubli : le lot de
   validation de la clôture est annulé (ses écritures repassent en brouillard ; celles validées
   avant la clôture le restent), la date de verrouillage d'avant la clôture est rétablie, les à-nouveaux et extournes de N+1 supprimés (à regénérer).

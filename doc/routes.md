@@ -284,7 +284,7 @@ l'enregistrement), `/entries/<id>`, `/entries/<id>/edit` ([guide de saisie](sais
 
 | Méthode | URL | Description |
 |---------|-----|-------------|
-| GET | `/api/v1/entries` | Liste paginée côté serveur (`page`, `per_page` ≤ 200 ; exercice ouvert le plus récent par défaut ; `state`) ; `meta` : exercices, journaux, mois de l'exercice, `drafts` (brouillards, dont plus de 3 mois) |
+| GET | `/api/v1/entries` | Liste paginée côté serveur (`page`, `per_page` ≤ 200 ; exercice ouvert le plus récent par défaut ; `state` ; `pieces=missing` : écritures sans pièce, hors à-nouveaux, clôture, inventaire, lettrage et contrepassations) ; `attachments` : nombre de pièces jointes ; `meta` : exercices, journaux, mois de l'exercice, `drafts` (brouillards, dont plus de 3 mois) |
 | GET | `/api/v1/entries/form` | Préparation du formulaire : options (exercices ouverts, journaux, portée des comptes récents) et valeurs initiales ; `?entry_id=` modification (409 si exercice clôturé ou écriture rapprochée), `?bt_id=` création depuis une transaction (409 si déjà rapprochée) |
 | POST | `/api/v1/entries/validate` | Validation à blanc |
 | POST / PUT | `/api/v1/entries[/<id>]` | Création (`bank_transaction_id` facultatif : création et rapprochement atomiques) / modification |
@@ -293,6 +293,10 @@ l'enregistrement), `/entries/<id>`, `/entries/<id>/edit` ([guide de saisie](sais
 | POST | `/api/v1/entries/validation` | **Valide** (lot F1) `{ids}` ou `{fiscal_year_id, until}` : un lot, numéros à la suite ; 409 `validation_refused` avec `problems` (déséquilibrée, hors exercice) |
 | POST | `/api/v1/entries/<id>/reverse` | **Contrepasse** `{date?, reason}` : écriture inverse (source `CANCELLATION`), rapprochement défait ; 409 si vente émise, écriture de l'assistant, déjà contrepassée |
 | GET | `/api/v1/entries/<id>/history` | Historique : instantanés (`create`, `update`, `delete`, `validate`, `unvalidate`, `reverse`), auteur, origine |
+| GET | `/api/v1/entries/<id>/attachments` | Pièces justificatives (issue #3) : `items` (jointes ; `?removed=1` : aussi les retirées, administrateur), `linked` (pièce de la facture, du décompte, de la note de frais d'origine), `exempt` (écriture sans pièce attendue) |
+| POST | `/api/v1/entries/<id>/attachments` | Joint `files` (multipart, PDF / JPEG / PNG, 10 Mo) **en ajout seul**, même sur une écriture validée ou d'un exercice clôturé ; 422 si même fichier déjà joint ou type refusé |
+| POST | `/api/v1/entries/<id>/attachments/<pid>/remove` | Retrait tracé `{reason}` (obligatoire) : la pièce et son fichier restent |
+| GET | `/api/v1/entries/<id>/attachments/<pid>/file` | Fichier de la pièce (`?download=1`) ; une pièce retirée n'est servie qu'à l'administrateur |
 | GET | `/api/v1/fiscal-years/<id>/validation-batches` | Lots de validation (`undoable` : le dernier), `drafts` |
 | POST | `/api/v1/fiscal-years/<id>/validation-batches/last/undo` | Administrateur : annule le dernier lot `{reason}` (motif obligatoire) |
 

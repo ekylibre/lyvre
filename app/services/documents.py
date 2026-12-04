@@ -129,6 +129,17 @@ def _bank_statements():
                   mime="application/pdf", size=b.file_size or None)
 
 
+def _entry_attachments():
+    """Pièces jointes aux écritures (issue #3), non retirées ; fichier servi par la route de l'écriture."""
+    from app.models import EntryAttachment
+    for a in EntryAttachment.query.filter(EntryAttachment.removed_at.is_(None), EntryAttachment.entry_id.isnot(None)):
+        entry = a.entry
+        yield Doc("entry_attachment", a.name, entry.entry_date if entry else _day(a.created_at),
+                  f"/api/v1/entries/{a.entry_id}/attachments/{a.id}/file",
+                  f"Écriture {entry.reference or entry.id}" if entry else "Écriture", f"/entries/{a.entry_id}",
+                  mime=a.mime, size=a.size, fiscal_year=entry.fiscal_year if entry else None)
+
+
 def _rent_receipts():
     from app.models import RentReceipt
     for r in RentReceipt.query.filter(RentReceipt.pdf_path.isnot(None)):
@@ -209,6 +220,7 @@ SOURCES = [
     Source("associate_expense", "Notes de frais", "receipt-euro", _associate_expenses, enabled=_associates_on),
     Source("stock_count", "Feuilles de comptage", "boxes", _stock_counts, pictogram="silo"),
     Source("rfa", "Attestations RFA", "hand-coins", _rfa),
+    Source("entry_attachment", "Pièces d'écritures", "paperclip", _entry_attachments),   # issue #3
     Source("fec", "Exports réglementaires (FEC)", "file-chart-column", _fec),   # D-NV3
 ]
 BY_KIND = {s.kind: s for s in SOURCES}
