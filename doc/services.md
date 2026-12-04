@@ -1004,7 +1004,15 @@ Résumé : `created`, `updated`, `unchanged`, `reversed`, `reversed_reconciled`,
 sans téléchargement si même identifiant et même taille, remplacement si l'empreinte change ;
 `{new, replaced, unchanged, errors}`), `save` (PDF vérifié, écriture atomique), `upload_months` /
 `store_upload` (comptes hors Qonto), `path_for` (chemin vérifié dans le dossier de l'instance),
-`overview`, `accountant_archive(fy, fec_file, fec_reason)` (ZIP : FEC, `releves/`, `LISEZMOI.txt`).
+`overview`, `accountant_archive(fy, fec_file, fec_reason)` (ZIP : FEC, `releves/`, `pieces/` et `pieces/index.csv`,
+`LISEZMOI.txt`).
+
+## entry_attachments.py — Pièces justificatives des écritures (issue #3)
+
+`add(entry, body, filename, user_id, source)` (contrôles d'`attachments`, refus d'un fichier déjà joint, sans
+commit), `remove(row, reason, user_id)` (retrait tracé), `file_path`, `listing(entry, include_removed)`,
+`linked(entry)` (pièces de l'achat, du décompte, de la note de frais ou de la vente d'origine), `counts`,
+`without_piece(query)` (filtre « sans pièce », hors `EXEMPT_SOURCES` et journal AN), `for_fiscal_year(fy)`.
 
 ## bank_lights.py — Feu et catégorie d'une transaction (lot TX1)
 

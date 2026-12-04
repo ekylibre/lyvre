@@ -260,6 +260,39 @@ def _folder(bank_account: BankAccount) -> str:
     return secure_filename(bank_account.label or "") or f"compte-{bank_account.id}"
 
 
+def _entry_pieces(fy: FiscalYear, archive) -> list[str]:
+    """Pièces jointes aux écritures (issue #3, PJ8) : `pieces/<journal>/<pièce>-<n>-<nom>` et `pieces/index.csv`
+    (journal, pièce, date, écriture, fichier, empreinte SHA-256). Lignes du LISEZMOI."""
+    import csv
+    import io
+
+    from werkzeug.utils import secure_filename
+
+    from app.services import entry_attachments
+
+    rows = entry_attachments.for_fiscal_year(fy)
+    if not rows:
+        return ["Pièces des écritures (dossier pieces/) : aucune."]
+    index = io.StringIO()
+    writer = csv.writer(index, delimiter=";")
+    writer.writerow(["Journal", "PieceRef", "Date", "Ecriture", "Fichier", "SHA256"])
+    written = 0
+    for row in rows:
+        entry = row.entry
+        path = entry_attachments.file_path(row)
+        if path is None:
+            continue
+        journal = secure_filename(entry.journal.code) or "journal"
+        ref = secure_filename(entry.reference or "") or f"ecriture-{entry.id}"
+        target = f"pieces/{journal}/{ref}-{row.id}-{secure_filename(row.name) or 'piece'}"
+        archive.write(path, target)
+        writer.writerow([entry.journal.code, entry.reference or "", entry.entry_date.isoformat(), entry.id, target,
+                         row.sha256])
+        written += 1
+    archive.writestr("pieces/index.csv", index.getvalue())
+    return [f"Pièces des écritures (dossier pieces/) : {written} fichier(s), index dans pieces/index.csv."]
+
+
 def accountant_archive(fy: FiscalYear, fec_file: tuple[bytes, str] | None, fec_reason: str | None = None,
                        today: date | None = None) -> tuple[bytes, str]:
     """ZIP de l'exercice : `FEC` à la racine (s'il est fourni), `releves/<compte>/<AAAA-MM>.pdf`, et
@@ -306,6 +339,7 @@ def accountant_archive(fy: FiscalYear, fec_file: tuple[bytes, str] | None, fec_r
                          + (f" ; manquant(s) : {', '.join(f'{m:%m/%Y}' for m in missing)}" if missing else ""))
         if not accounts:
             lines.append("- aucun compte bancaire")
+        lines += ["", *_entry_pieces(fy, archive)]
         archive.writestr("LISEZMOI.txt", "\r\n".join(lines) + "\r\n")
     name = f"expert-comptable-{secure_filename(fy.label or '') or fy.id}.zip"
     return buffer.getvalue(), name

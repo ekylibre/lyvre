@@ -20,6 +20,7 @@ import { FormModal } from "../../components/FormModal";
 import { LineProjectModal, type ProjectLine } from "../projects/LineProjectModal";
 import { ENTRIES_KEY } from "./EntriesPage";
 import { EntryHistory, ReverseForm, VALIDATION_KEY } from "./validation";
+import { EntryAttachments } from "./EntryAttachments";
 
 interface EntryLink { id: number; reference: string | null }
 
@@ -119,6 +120,7 @@ export default function EntryDetailPage() {
       </Paper>
       <LineProjectModal entryId={data.id} line={projectLine} invalidate={[[...ENTRIES_KEY, id]]} onClose={() => setProjectLine(null)}
         splittable={!data.validated} />
+      <EntryAttachments entryId={data.id} reference={reference} />
       <EntryHistory entryId={data.id} />
       <FormModal opened={reversing} onClose={() => setReversing(false)} title={`Contrepasser l'écriture ${reference}`}>
         {reversing && <ReverseForm entryId={data.id} reference={reference} invalidate={[ENTRIES_KEY, VALIDATION_KEY, ["dashboard"]]}

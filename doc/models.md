@@ -281,6 +281,19 @@ validation ne changent que par `app/services/validation.py` ; aucune écriture (
 clôture) ne se crée, ne change ni ne se supprime à une date ≤ `fiscal_years.locked_until` (lot F2,
 migration `c2e4a6b8d0f1` : `locked_until`, `lock_before_close`). Refus : `LedgerGuardError` (API 409).
 
+## EntryAttachment — Pièce justificative d'une écriture (issue #3)
+
+Table `entry_attachments` (migration `e8f0a2c4b6d9`), à part de l'écriture : la joindre ou la retirer ne touche
+ni l'écriture validée ni le FEC figé (`app/services/entry_attachments.py`).
+
+| Colonne | Type | Notes |
+|---|---|---|
+| `entry_id` | Integer FK→journal_entries ON DELETE SET NULL | Écriture supprimée (brouillard) : la pièce reste, `entry_reference` garde sa référence |
+| `path`, `name`, `mime`, `size`, `sha256` | | Fichier `ecritures/AAAA/MM/<écriture>-<pièce>-<nom>` du dossier de l'instance |
+| `source` | String(20) | `upload`, `fec_archive`, `bulk` |
+| `created_at`, `created_by_user_id` | | Dépôt |
+| `removed_at`, `removed_by_user_id`, `removed_reason` | | Retrait tracé (motif obligatoire) ; la ligne et le fichier restent |
+
 ## Lettering / AccountRole — Lettrage (lot F3)
 
 Migration `d3f5a7b9c1e3`. `accounts.lettrable` (défaut par préfixe : 40, 41, 42, 43, 441, 45, 467, 468 ;
@@ -360,7 +373,7 @@ gérée ; brouillard jusqu'au dépôt), `deadline`, `declared_on` · `declared_r
 
 ## BrevoLink — Adhérent ↔ contact Brevo
 
-**Table :** `brevo_links` (lot B2, migration `a1c3e5f7b9d2`) : `entity_id` (unique, `ON DELETE SET
+**Table :** `brevo_links` (lot B2, migration `e8f0a2c4b6d9`) : `entity_id` (unique, `ON DELETE SET
 NULL` : le lien survit au tiers le temps de le retirer de la liste), `contact_id` (identifiant Brevo,
 unique), `email` et `payload_hash` (dernier envoi : un contact inchangé n'est pas renvoyé), `in_list`,
 `state` (`linked`, `conflict`, `removed`), `note` (motif), `synced_at`.

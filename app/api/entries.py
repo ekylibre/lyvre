@@ -215,6 +215,9 @@ def entries_list():
         query = query.filter(JournalEntry.validation_number.is_(None))
     elif state == "validated":
         query = query.filter(JournalEntry.validation_number.isnot(None))
+    if request.args.get("pieces") == "missing":   # issue #3 : écritures sans pièce (filtre simple, PJ6)
+        from app.services import entry_attachments
+        query = entry_attachments.without_piece(query)
     query = apply_month_filter(query, JournalEntry.entry_date, parse_month(request.args.get("month")))
     query = apply_date_sort(query, JournalEntry.entry_date, parse_sort(request.args.get("sort")))
     page = max(request.args.get("page", 1, type=int), 1)
@@ -222,11 +225,13 @@ def entries_list():
     total = query.count()
     entries = query.order_by(JournalEntry.id.desc()).offset((page - 1) * per_page).limit(per_page).all()
     fy = next((f for f in fiscal_years if f.id == fy_id), None)
+    from app.services import entry_attachments
+    pieces = entry_attachments.counts(e.id for e in entries)
     return jsonify(
         items=[{"id": e.id, "reference": e.reference, "entry_date": e.entry_date.isoformat(),
                 "journal": e.journal.code, "description": e.description or "",
                 "total_debit_cents": e.total_debit, "is_balanced": e.is_balanced, "source": e.source,
-                "validation_number": e.validation_number}
+                "validation_number": e.validation_number, "attachments": pieces.get(e.id, 0)}
                for e in entries],
         total=total, page=page, per_page=per_page,
         meta={"fy_id": fy_id,
@@ -450,3 +455,87 @@ def fiscal_year_validation_undo(fy_id):
         raise ApiError("conflict", str(exc), 409, {"reason": str(exc)} if "Motif" in str(exc) else None) from None
     db.session.commit()
     return jsonify(notices=[notice(f"Lot de validation annulé : {batch.entries} écriture(s) repassent en brouillard.")])
+
+
+# ------------------------------------------------------------------ pièces jointes (issue #3)
+
+def _attachment(entry_id, attachment_id):
+    from app.models import EntryAttachment
+    row = db.session.get(EntryAttachment, attachment_id)
+    if row is None or row.entry_id != entry_id:
+        raise ApiError("not_found", "Pièce introuvable.", 404)
+    return row
+
+
+def _attachments_body(entry, include_removed=False):
+    from app.services import entry_attachments
+    return {"items": entry_attachments.listing(entry, include_removed), "linked": entry_attachments.linked(entry),
+            "exempt": entry_attachments.exempt(entry)}
+
+
+@bp.route("/entries/<int:entry_id>/attachments")
+@login_required
+def entries_attachments(entry_id):
+    """Pièces jointes (les retirées, avec leur motif, pour l'administrateur et sur demande) et pièces liées."""
+    from app.access import current_role
+    from app.models.instance_membership import ROLE_ADMIN
+    entry = _get_entry(entry_id)
+    include_removed = bool(request.args.get("removed")) and current_role() == ROLE_ADMIN
+    return jsonify(_attachments_body(entry, include_removed))
+
+
+@bp.route("/entries/<int:entry_id>/attachments", methods=["POST"])
+@login_required
+def entries_attachments_add(entry_id):
+    """Dépôt d'un ou plusieurs fichiers (`files`), en ajout seul, même sur une écriture validée ou close."""
+    from app.services import entry_attachments
+    from app.services.attachments import MAX_SIZE
+    entry = _get_entry(entry_id)
+    files = [f for f in request.files.getlist("files") if f and f.filename]
+    if not files:
+        raise ApiError("validation_error", "Choisissez au moins un fichier.", 422, {"files": "Fichier obligatoire."})
+    added, errors = [], []
+    for f in files:
+        try:
+            added.append(entry_attachments.add(entry, f.stream.read(MAX_SIZE + 1), f.filename, current_user.id))
+        except entry_attachments.EntryAttachmentError as exc:
+            errors.append(exc.message)
+    db.session.commit()
+    notices = [notice(f"{len(added)} pièce(s) jointe(s) à l'écriture {entry.reference or entry.id}.")] if added else []
+    notices += [notice(e, "warning") for e in errors]
+    if not added:
+        raise ApiError("validation_error", errors[0], 422, {"files": errors[0]})
+    return jsonify(**_attachments_body(entry), notices=notices), 201
+
+
+@bp.route("/entries/<int:entry_id>/attachments/<int:attachment_id>/remove", methods=["POST"])
+@login_required
+def entries_attachments_remove(entry_id, attachment_id):
+    """Retrait tracé (motif obligatoire) : la pièce et son fichier restent dans l'historique."""
+    from app.services import entry_attachments
+    row = _attachment(entry_id, attachment_id)
+    try:
+        entry_attachments.remove(row, json_body().get("reason"), current_user.id)
+    except entry_attachments.EntryAttachmentError as exc:
+        code = "conflict" if exc.status == 409 else "validation_error"
+        raise ApiError(code, exc.message, exc.status, {exc.field: exc.message} if exc.field else None) from None
+    db.session.commit()
+    return jsonify(**_attachments_body(row.entry), notices=[notice(f"Pièce « {row.name} » retirée.")])
+
+
+@bp.route("/entries/<int:entry_id>/attachments/<int:attachment_id>/file")
+@login_required
+def entries_attachments_file(entry_id, attachment_id):
+    """Fichier de la pièce ; une pièce retirée n'est servie qu'à l'administrateur de l'instance."""
+    from flask import send_file
+
+    from app.access import current_role
+    from app.models.instance_membership import ROLE_ADMIN
+    from app.services import entry_attachments
+    row = _attachment(entry_id, attachment_id)
+    if row.removed and current_role() != ROLE_ADMIN:
+        raise ApiError("not_found", "Pièce introuvable.", 404)
+    path = entry_attachments.file_path(row)
+    if path is None:
+        raise ApiError("not_found", "Fichier de la pièce introuvable.", 404)
+    return send_file(path, mimetype=row.mime, as_attachment=bool(request.args.get("download")), download_name=row.name)
