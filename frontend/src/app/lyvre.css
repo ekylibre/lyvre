@@ -77,6 +77,11 @@ html, body { background: var(--lv-paper); }
 /* Montants et numéros : chasse fixe, chiffres tabulaires. */
 .lv-num { font-family: var(--mantine-font-family-monospace); font-variant-numeric: tabular-nums; }
 
+/* Lignes de sous-total et de total des états (Balance) : gras, fond teinté, filet au-dessus. */
+.lv-row-subtotal td { font-weight: 600; background: var(--lv-surface-sunken); }
+.lv-row-class td { font-weight: 600; background: var(--lv-surface-sunken); border-top: 1px solid var(--lv-line-strong); }
+.lv-row-total td { font-weight: 700; background: var(--lv-paille-tint); border-top: 2px solid var(--lv-line-strong); }
+
 /* Logotype « lyvre » : y en lichen (paille sur fond sombre). */
 .lv-wordmark { font: 700 1.5rem/1 "Bricolage Grotesque", var(--mantine-font-family); letter-spacing: -0.03em; color: var(--lv-ink); }
 .lv-wordmark span { color: var(--lv-lichen); }

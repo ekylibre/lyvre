@@ -11,6 +11,7 @@ import { FormModal } from "../../components/FormModal";
 import { PageHeader } from "../../components/PageHeader";
 import { Can } from "../../components/Can";
 import { useRouteModal } from "../../app/useRouteModal";
+import { compareCodes } from "../../lib/format";
 
 export interface ChartAccount {
   id: number; code: string; label: string; account_type: string; is_header: boolean; parent_code: string | null;
@@ -77,7 +78,7 @@ export default function AccountsPage() {
   const editing = modal.mode === "edit" ? data?.items.find((a) => a.id === modal.id) ?? null : null;
 
   const columns: GridColumn<ChartAccount>[] = [
-    { accessor: "code", title: "Code", sortable: true, hideable: false, width: 140,
+    { accessor: "code", title: "Code", sortable: true, hideable: false, width: 140, compare: compareCodes,
       render: (a) => <Text className="lv-num" fw={a.is_header ? 600 : 400}>{a.code}</Text> },
     { accessor: "label", title: "Libellé", sortable: true,
       render: (a) => <Text fw={a.is_header ? 600 : 400}>{a.label}</Text> },

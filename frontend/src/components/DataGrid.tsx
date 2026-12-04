@@ -16,6 +16,8 @@ export type GridColumn<T> = DataTableColumn<T> & {
   hideable?: boolean;
   /** Valeur utilisée pour le tri local (par défaut : record[accessor]). */
   sortValue?: (record: T) => unknown;
+  /** Comparaison du tri local (par défaut : `compareValues`), ex. `compareCodes` pour les comptes. */
+  compare?: (a: unknown, b: unknown) => number;
 };
 
 export interface SortState {
@@ -65,6 +67,8 @@ export interface DataGridProps<T> {
   onRowClick?: (record: T) => void;
   emptyText?: string;
   toolbar?: ReactNode;
+  /** Classe CSS d'une ligne (lignes de total, sous-totaux…). */
+  rowClassName?: (record: T) => string | undefined;
 }
 
 /** Colonne des actions d'écriture d'une ligne (modifier, supprimer…) : absente en lecture seule. */
@@ -73,6 +77,7 @@ export const ACTIONS_COLUMN = "actions";
 export function DataGrid<T>({
   id, records, columns: allColumns, idAccessor = "id" as keyof T & string, fetching, sort, onSortChange,
   defaultSort, pagination, perPage, selection: allSelection, onRowClick, emptyText = "Aucun élément.", toolbar,
+  rowClassName,
 }: DataGridProps<T>) {
   // Lecture seule (expert-comptable) : ni colonne d'actions ni sélection pour actions groupées.
   const can = useCan();
@@ -89,8 +94,9 @@ export function DataGrid<T>({
     if (onSortChange || !activeSort) return rows;
     const column = columns.find((c) => c.accessor === activeSort.column);
     const value = column?.sortValue ?? ((r: T) => (r as Record<string, unknown>)[activeSort.column]);
+    const compare = column?.compare ?? compareValues;
     const factor = activeSort.direction === "asc" ? 1 : -1;
-    return [...rows].sort((a, b) => factor * compareValues(value(a), value(b)));
+    return [...rows].sort((a, b) => factor * compare(value(a), value(b)));
   }, [records, columns, activeSort, onSortChange]);
 
   const shown = !pagination && perPage ? sorted.slice((localPage - 1) * perPage, localPage * perPage) : sorted;
@@ -146,6 +152,7 @@ export function DataGrid<T>({
     onRowClick: onRowClick ? ({ record }: { record: T }) => onRowClick(record) : undefined,
     sortStatus,
     onSortStatusChange,
+    rowClassName: rowClassName ? (record: T) => rowClassName(record) : undefined,
     ...paginationProps,
     ...selectionProps,
   } as unknown as DataTableProps<T>;

@@ -50,6 +50,14 @@ export function compareValues(a: unknown, b: unknown): number {
   return COLLATOR.compare(String(a), String(b));
 }
 
+/** Codes de comptes dans l'ordre du plan : caractère par caractère, jamais en nombres
+ *  (401 < 40109 < 4011 < 411 < 703 ; `compareValues` mettrait 703 avant 40109). */
+export function compareCodes(a: unknown, b: unknown): number {
+  const x = a === null || a === undefined ? "" : String(a);
+  const y = b === null || b === undefined ? "" : String(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
 /** Code NAF tel que Sirene le renvoie (« 6820B ») → affichage officiel (« 68.20B »). */
 export function formatNaf(code: string | null | undefined): string {
   return code && code.length === 5 ? `${code.slice(0, 2)}.${code.slice(2)}` : code ?? "";

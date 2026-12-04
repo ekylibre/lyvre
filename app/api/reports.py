@@ -4,11 +4,12 @@ from flask import jsonify, request, url_for
 
 from app.models import Account, FiscalYear
 from app.queries.dashboard import dashboard_data
-from app.services.ledger import general_ledger, trial_balance
+from app.services.ledger import general_ledger
 from app.services import agri_reports
+from app.services import balance as balance_service
 from app.services.reports import bilan_layout_key, build_bilan, build_compte_resultat, compte_resultat_rows
 
-from . import ApiError, bp
+from . import ApiError, bp, invalid
 
 
 def current_chart():
@@ -87,14 +88,24 @@ def report_index():
 
 @bp.route("/reports/balance")
 def report_balance():
+    """`sort` (`code`, `-debit_cents`…) et `subtotals` (`class,group`, appliqués au seul tri sur le code) :
+    lignes calculées par `app.services.balance`, les mêmes que les exports (claudedocs/design_editions_balance.md).
+    `items` (comptes, ordre du plan) garde sa forme d'origine."""
     years = _fiscal_years()
     fy = _selected(years)
-    rows, _ = trial_balance(fy.id) if fy else ([], None)
-    return jsonify(items=[{
-        "account_id": r["account"].id, "code": r["account"].code, "label": r["account"].label,
-        "debit_cents": r["debit_cents"], "credit_cents": r["credit_cents"],
-        "balance_debit_cents": r["balance_debit"], "balance_credit_cents": r["balance_credit"],
-    } for r in rows], meta=_meta(years, fy))
+    try:
+        sort, descending = balance_service.parse_sort(request.args.get("sort"))
+    except balance_service.BalanceError as exc:
+        raise invalid(str(exc), "sort") from None
+    result = balance_service.build(fy.id if fy else None, sort, descending,
+                                   balance_service.parse_subtotals(request.args.get("subtotals")))
+    return jsonify(
+        items=[{"account_id": a.account_id, "code": a.code, "label": a.label, **a.sums.as_dict()}
+               for a in result.accounts],
+        lines=[line.as_dict() for line in result.lines],
+        totals={**result.total.as_dict(), "balanced": result.balanced, "gaps": result.gaps},
+        meta={**_meta(years, fy), "sort": f"{'-' if descending else ''}{sort}",
+              "subtotals_applied": list(result.subtotals_applied)})
 
 
 @bp.route("/reports/grand-livre")

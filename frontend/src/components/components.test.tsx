@@ -7,6 +7,7 @@ import { renderWithProviders, TEST_SESSION } from "../test/render";
 import { ConfirmButton } from "./ConfirmButton";
 import { DataGrid, formatSort, parseSort, type GridColumn } from "./DataGrid";
 import { MoneyInput, MoneyText } from "./Money";
+import { compareCodes } from "../lib/format";
 
 interface Row { id: number; code: string; label: string }
 
@@ -37,6 +38,16 @@ describe("DataGrid", () => {
     await userEvent.click(screen.getByText("Code"));
     expect(codes()).toEqual(["VT", "BQ", "AC"]);
     expect(screen.getByText("3 élément(s)")).toBeInTheDocument();
+  });
+
+  it("utilise la comparaison de la colonne et la classe de ligne", () => {
+    const accounts: Row[] = [{ id: 1, code: "703", label: "Ventes" }, { id: 2, code: "40109", label: "Coop" },
+      { id: 3, code: "401", label: "Fournisseurs" }];
+    renderWithProviders(<DataGrid id="accounts" records={accounts}
+      columns={[{ ...COLUMNS[0], compare: compareCodes }, COLUMNS[1]]} defaultSort={{ column: "code", direction: "asc" }}
+      rowClassName={(r) => (r.code === "401" ? "lv-row-total" : undefined)} />);
+    expect(codes()).toEqual(["401", "40109", "703"]);
+    expect(screen.getAllByRole("row")[1]).toHaveClass("lv-row-total");
   });
 
   it("masque une colonne et mémorise le choix dans les préférences", async () => {

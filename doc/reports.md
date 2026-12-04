@@ -17,7 +17,33 @@ Liste tous les comptes ayant au moins un mouvement sur l'exercice sélectionné.
 | Solde débiteur | `max(débit - crédit, 0)` |
 | Solde créditeur | `max(crédit - débit, 0)` |
 
-La ligne de totaux en bas vérifie l'équilibre général : Σ soldes débiteurs = Σ soldes créditeurs.
+**Ordre des comptes :** celui du plan, en comparant les codes caractère par caractère (`401` < `40109` < `4011`
+< `411` < `703`). Les codes ne sont jamais comparés comme des nombres, sinon `703` passerait avant `40109`.
+
+**Tri :** au clic sur un en-tête. Le tri est fait par le serveur, et la colonne et le sens sont gardés dans
+l'URL (`sort=code`, `sort=-debit_cents`…). À montant égal, l'ordre du plan est conservé.
+
+**Sous-totaux** (cases « par classe » et « par compte à 3 chiffres », cochées par défaut, dernier choix mémorisé) :
+
+- seulement quand le tri porte sur la colonne Compte. Pour un autre tri, les cases sont désactivées ;
+- « Total 401 — Fournisseurs » sous les comptes d'un regroupement à 3 chiffres qui en compte au moins deux ;
+- « Total classe 4 — Comptes de tiers » sous chaque classe ;
+- libellés repris des comptes d'en-tête du plan ;
+- en ordre décroissant, chaque sous-total reste sous son groupe.
+
+**Total général :** toujours en dernière ligne. Les soldes débiteurs et créditeurs sont additionnés séparément.
+Si Σ débit ≠ Σ crédit, ou si Σ soldes débiteurs ≠ Σ soldes créditeurs, un avertissement « Balance déséquilibrée »
+donne l'écart.
+
+**API :** `GET /api/v1/reports/balance?fy_id=&sort=&subtotals=class,group`. La réponse contient :
+
+- `items` : les comptes, dans l'ordre du plan ;
+- `lines` : les lignes affichées, avec leur `kind` (`account`, `group`, `class` ou `total`) ;
+- `totals` : les sommes et le contrôle (`balanced`, `gaps`).
+
+Un `sort` inconnu renvoie 422.
+
+Calcul : `app/services/balance.py`. Conception : `claudedocs/design_editions_balance.md`.
 
 ---
 
