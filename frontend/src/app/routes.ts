@@ -112,6 +112,8 @@ export const PAGES: Record<string, () => Promise<PageModule>> = {
   "lettering.index": () => import("../features/lettering/LetteringPage"),
   "assets.index": () => import("../features/assets/AssetsPage"),
   "assets.detail": () => import("../features/assets/AssetDetailPage"),
+  "loans.index": () => import("../features/loans/LoansPage"),
+  "loans.detail": () => import("../features/loans/LoanDetailPage"),
   "account_roles.index": () => import("../features/lettering/AccountRolesPage"),
   "subscriptions.detail": () => import("../features/subscriptions/SubscriptionDetailPage"),
   "sales.index": () => import("../features/sales/SalesPage"),

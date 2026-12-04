@@ -68,6 +68,7 @@ from .analytic import (Activity, ActivityProduction, AnalyticAllocation, Analyti
                        Campaign, Workshop)
 from .assistant import AssistantConversation, AssistantMessage, AssistantProposal
 from .annex import AnnexSection
+from .loan import Loan, LoanInstallment
 from .checklist import ChecklistMark
 from .coop_statement import CoopStatement, CoopStatementLine
 from .ereporting import EreportingExport
@@ -80,7 +81,7 @@ from .agenda_subscription import AgendaSubscription
 __all__ = [
     "ChecklistMark",
     "CoopStatement", "CoopStatementLine", "EreportingExport", "EkylibreSnapshot", "EkylibreVariantLink",
-    "AssistantConversation", "AssistantMessage", "AssistantProposal", "AnnexSection",
+    "AssistantConversation", "AssistantMessage", "AssistantProposal", "AnnexSection", "Loan", "LoanInstallment",
     "Activity", "ActivityProduction", "AnalyticAllocation", "AnalyticKey", "AnalyticKeyMember", "AnalyticRule", "AnalyticSnapshot", "Campaign", "Workshop",
     "MsaAdjustment", "MsaBase", "MsaCall", "MsaPerson",
     "DeadlineState",

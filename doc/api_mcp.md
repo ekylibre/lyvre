@@ -10,7 +10,7 @@ navigateur. La même clé sert au **serveur MCP** de Lyvre et à l'**API REST**.
   rattachée. Un expert-comptable (lecture seule) ne peut pas avoir de clé qui écrit. Si la personne perd son accès,
   la clé cesse de fonctionner.
 - **Par domaine, en lecture et en écriture.** Les domaines disponibles sont : Comptabilité, Banque, Achats, Ventes,
-  Tiers, TVA et fiscal, Immobilisations et stocks, Agronomie (exploitations seulement), Échéancier et Documents.
+  Tiers, TVA et fiscal, Immobilisations, emprunts et stocks, Agronomie (exploitations seulement), Échéancier et Documents.
   Cocher l'écriture coche la lecture.
 - **Rien n'est définitif sans vous.** Les outils d'écriture ne créent que des brouillons :
   - factures d'achat « à vérifier », jamais comptabilisées avant d'être marquées vérifiées ;

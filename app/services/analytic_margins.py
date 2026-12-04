@@ -132,7 +132,7 @@ def _stocks(fy: FiscalYear, buckets: dict, unallocated: dict, warnings: set) -> 
             values[(line.activity_id, cls)] += delta
         if missing:
             warnings.add(f"Inventaire {year.label} : {len(missing)} ligne(s) sans valeur, écartée(s) des marges "
-                         f"({', '.join(missing)}) — valorisez-les (Compta › Immobilisations et stocks › Inventaire de clôture).")
+                         f"({', '.join(missing)}) — valorisez-les (Compta › Immobilisations, emprunts et stocks › Inventaire de clôture).")
     for (activity_id, cls), delta in values.items():
         if not delta:
             continue
