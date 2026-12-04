@@ -61,7 +61,10 @@ def test_form_by_regime_and_exports(farm):
     assert item["form"] == "2139" and "non renseigné" in item["warnings"][0]
     _regime("micro")
     item = client.get(f"{farm['url']}/liasse").get_json()["item"]
-    assert item["form"] is None and "Micro-BA" in item["reason"]
+    assert item["form"] == "2139" and item["simulation"] and item["title"].startswith("Simulation")  # issue #2
+    assert "à ne pas déposer" in item["warnings"][0]
+    tax = client.get(f"{farm['url']}/tax-result").get_json()["item"]
+    assert tax["micro_ba"] and "simulation" in tax["warnings"][0]
     TaxProfile.query.delete()
     _regime("simplified")
     resp = client.get(f"/fiscal-years/{farm['fy'].id}/liasse.xlsx")

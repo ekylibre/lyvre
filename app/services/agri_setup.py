@@ -3,8 +3,9 @@ forme juridique, impôt (IR / IS), régime des bénéfices agricoles et premier 
 validés **avant** le provisioning ; puis écrits dans la base de la nouvelle instance. Le SIREN et le régime de TVA,
 facultatifs, suivent le même chemin.
 
-Le régime choisit le mode de tenue (C3) : micro-BA → comptabilité simplifiée (recettes et dépenses, exercice civil),
-réel simplifié et réel normal → partie double en engagement (AGD10).
+Le régime borne le mode de tenue (C3) : réel simplifié et réel normal → partie double en engagement (AGD10) ;
+micro-BA → comptabilité simplifiée (recettes et dépenses) par défaut, ou partie double sur demande, pour reprendre un
+historique tenu ailleurs (issue #2). Au micro-BA, l'exercice est l'année civile dans les deux cas.
 """
 from __future__ import annotations
 
@@ -42,10 +43,11 @@ class FarmProfile:
     created_on: date | None
     siren: str | None = None
     vat_regime: str | None = None
+    micro_bookkeeping: str = "simple"   # tenue choisie au micro-BA (issue #2)
 
     @property
     def bookkeeping(self) -> str:
-        return "simple" if self.ba_regime == "micro" else "double"
+        return self.micro_bookkeeping if self.ba_regime == "micro" else "double"
 
     @property
     def has_associates(self) -> bool:
@@ -107,7 +109,11 @@ def parse(data: dict) -> FarmProfile:
     vat_regime = str(data.get("vat_regime") or "").strip() or None
     if vat_regime and vat_regime not in KINDS["vat_regime"]["values"]:
         raise SetupError("Régime de TVA inconnu.", "vat_regime")
-    return FarmProfile(form, income_tax, ba_regime, start, end, created_on, siren, vat_regime)
+    micro_bookkeeping = str(data.get("bookkeeping") or "simple")
+    if ba_regime == "micro" and micro_bookkeeping not in ("simple", "double"):
+        raise SetupError("Mode de tenue inconnu.", "bookkeeping")
+    return FarmProfile(form, income_tax, ba_regime, start, end, created_on, siren, vat_regime,
+                       micro_bookkeeping if ba_regime == "micro" else "simple")
 
 
 def fiscal_year_label(start: date, end: date) -> str:

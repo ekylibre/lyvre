@@ -8,7 +8,7 @@ import { MoneyText } from "../../components/Money";
 type Row = { case: string; label: string; kind: string; amount_cents: number | null; detail: boolean; note: string | null; unit: string | null;
   accounts: string[] | null; exclude: string[] | null };
 export interface LiasseView {
-  form: string | null; reason?: string; millesime?: number; title?: string; reliability?: string; not_covered?: string[]; warnings?: string[];
+  form: string | null; reason?: string; millesime?: number; title?: string; simulation?: boolean; reliability?: string; not_covered?: string[]; warnings?: string[];
   tables: { code: string; title: string; rows: Row[]; checks: { label: string; ok: boolean; difference_cents: number }[] }[];
 }
 
@@ -23,7 +23,8 @@ export function LiassePanel({ fyId }: { fyId: number }) {
   return (
     <Paper withBorder p="md" mt="lg">
       <Group justify="space-between" mb="xs">
-        <Title order={4}>Aide à la liasse{l.form ? ` ${l.form} (millésime ${l.millesime})` : ""}</Title>
+        <Group gap="xs"><Title order={4}>Aide à la liasse{l.form ? ` ${l.form} (millésime ${l.millesime})` : ""}</Title>
+          {l.simulation && <Badge color="paille">Simulation, à ne pas déposer</Badge>}</Group>
         {l.form && (
           <Group gap="xs">
             <Button size="xs" variant="default" component="a" href={`/fiscal-years/${fyId}/liasse.xlsx`}>XLSX</Button>

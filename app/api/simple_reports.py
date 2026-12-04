@@ -46,13 +46,17 @@ def simple_treasury():
 
 
 def _micro_year() -> int:
-    """Exploitation agricole en comptabilité simplifiée (micro-BA) ; année civile `?year=` (défaut : en cours)."""
+    """Exploitation agricole au micro-BA : en comptabilité simplifiée, ou en partie double si le régime de l'année est
+    le micro-BA (issue #2) ; année civile `?year=` (défaut : en cours)."""
+    from app.services import tax_profile
+
     instance = current_instance()
-    if current_chart() != "agri" or instance is None or instance.bookkeeping != "simple":
-        raise ApiError("not_found", "État réservé aux exploitations agricoles au micro-BA.", 404)
     year = request.args.get("year", type=int) or date.today().year
     if not 1990 <= year <= 2100:
         raise ApiError("validation_error", "Année invalide.", 422, fields={"year": "Année invalide."})
+    if current_chart() != "agri" or instance is None or \
+            (instance.bookkeeping != "simple" and not tax_profile.is_micro_ba(date(year, 12, 31))):
+        raise ApiError("not_found", "État réservé aux exploitations agricoles au micro-BA.", 404)
     return year
 
 

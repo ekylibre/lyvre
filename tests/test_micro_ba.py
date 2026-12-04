@@ -172,3 +172,46 @@ def test_exit_from_micro_warns(app, login_as):
     inst = Instance.query.filter_by(slug="test").one()
     body = admin.patch(f"/api/v1/instances/{inst.id}", json={"label": inst.label, "bookkeeping": "double"}).get_json()
     assert any("72 E bis" in n["message"] for n in body["notices"])
+
+
+# ------------------------------------------------------------------ micro-BA en partie double (issue #2)
+
+def _micro_regime(start="2026-01-01"):
+    from app.models import TaxProfile
+    db.session.add(TaxProfile(kind="ba_regime", value="micro", start_date=date.fromisoformat(start), origin="law"))
+    db.session.commit()
+
+
+def test_double_bookkeeping_keeps_micro_regime(app, login_as):
+    """Passage en partie double sans quitter le micro-BA : pas de message de sortie, reprise d'historique au menu."""
+    admin = login_as(is_admin=True)
+    _agri("simple")
+    _micro_regime()
+    inst = Instance.query.filter_by(slug="test").one()
+    body = admin.patch(f"/api/v1/instances/{inst.id}", json={"label": inst.label, "bookkeeping": "double"}).get_json()
+    messages = " ".join(n["message"] for n in body["notices"])
+    assert "reste le micro-BA" in messages and "72 E bis" not in messages
+    from app.menu_config import build_nav
+    keys = {i.get("key") for m in build_nav(chart="agri", is_admin=True, bookkeeping="double") for i in m.get("items", [])}
+    assert "reprise" in keys
+
+
+def test_double_micro_fiscal_year_is_civil(app, login_as):
+    client = login_as()
+    _agri("double")
+    _micro_regime()
+    bad = client.post("/api/v1/fiscal-years", json={"label": "2026-2027", "start_date": "2026-05-01", "end_date": "2027-04-30"})
+    assert bad.status_code == 422 and "end_date" in bad.get_json()["error"]["fields"]
+    assert client.post("/api/v1/fiscal-years", json={"label": "2026", "start_date": "2026-01-01",
+                                                      "end_date": "2026-12-31"}).status_code == 201
+
+
+def test_double_micro_states(app, login_as):
+    """En partie double, le récapitulatif du micro-BA suit le régime et prévient que les recettes sont en engagement."""
+    client = login_as()
+    _agri("double")
+    assert client.get("/api/v1/simple/reports/micro-ba?year=2026").status_code == 404  # régime réel ou absent
+    _micro_regime()
+    body = client.get("/api/v1/simple/reports/micro-ba?year=2026").get_json()
+    assert any("produits comptabilisés" in w for w in body["warnings"])
+    assert client.get("/api/v1/simple/reports/receipts-book?year=2026").status_code == 200

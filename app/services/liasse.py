@@ -3,8 +3,8 @@
 - **Correspondance datée** cases → comptes dans `data/liasse/<formulaire>_<millésime>.json`, cases lues sur les
   formulaires officiels fournis (hors git), correspondance proposée par Lyvre d'après le plan agricole et **à valider**
   par l'expert-comptable (fiabilité I).
-- **Formulaire** selon le régime BA à la clôture : réel simplifié → 2139, réel normal → 2143 ; rien au micro-BA ni à
-  l'IS (liasse société). Millésime : le plus récent qui n'est pas postérieur à l'année de clôture.
+- **Formulaire** selon le régime BA à la clôture : réel simplifié → 2139, réel normal → 2143 ; rien à l'IS (liasse
+  société). Au micro-BA tenu en partie double, la 2139 en **simulation** (« si vous étiez au réel », issue #2). Millésime : le plus récent qui n'est pas postérieur à l'année de clôture.
 - **Règles d'une case** : soldes de comptes (`accounts` + `mode`, comme les états de Lyvre), totaux de cases
   (`sum` / `minus`), éléments du résultat fiscal (`tax`, depuis le tableau de passage), ou saisie (case laissée vide).
 - **Pas d'EDI-TDFC** : un état case → montant à recopier, à l'écran, en XLSX et en PDF.
@@ -50,13 +50,17 @@ def load(form: str, year: int) -> tuple[dict, list[str]]:
         return json.load(fh), warnings
 
 
+SIMULATION_NOTICE = ("Micro-BA : simulation « si vous étiez au réel », à ne pas déposer. Au micro-BA, il n'y a pas "
+                     "de liasse : les recettes se déclarent sur la 2042 C PRO.")
+
+
 def form_for(fy: FiscalYear) -> tuple[str | None, str | None]:
     from app.services import tax_profile
     if (tax_profile.current_value("income_tax", fy.end_date) or "").upper() == "IS":
         return None, "Société à l'IS : liasse 2033 ou 2050 du référentiel société."
     regime = tax_profile.current_value("ba_regime", fy.end_date)
-    if regime == "micro":
-        return None, "Micro-BA : pas de liasse, recettes à déclarer sur la 2042 C PRO."
+    if regime == "micro":   # issue #2 : partie double au micro-BA, liasse du réel simplifié en simulation
+        return "2139", SIMULATION_NOTICE
     if regime not in FORMS:
         return "2139", "Régime BA non renseigné (Structure › Fiscalité) : liasse du réel simplifié (2139) présentée."
     return FORMS[regime], None
@@ -174,7 +178,10 @@ def compute(fy: FiscalYear) -> dict:
         listed = ", ".join(f"{u['code']} ({_eur(u['balance_cents'])})" for u in uncovered[:10])
         more = f" et {len(uncovered) - 10} autres" if len(uncovered) > 10 else ""
         warnings.append(f"Comptes de bilan non repris dans les cases : {listed}{more}.")
-    return {"form": form, "millesime": spec["millesime"], "title": spec["title"], "reliability": spec.get("reliability"),
+    simulation = notice == SIMULATION_NOTICE
+    title = f"Simulation — {spec['title']}" if simulation else spec["title"]
+    return {"form": form, "millesime": spec["millesime"], "title": title, "reliability": spec.get("reliability"),
+            "simulation": simulation,
             "sources": spec.get("sources", []), "read_on": spec.get("read_on"), "not_covered": spec.get("not_covered", []),
             "fiscal_year": {"id": fy.id, "label": fy.label, "end_date": fy.end_date.isoformat()},
             "warnings": warnings, "tables": tables, "uncovered": uncovered}

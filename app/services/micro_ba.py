@@ -119,6 +119,11 @@ def summary(year: int) -> dict:
                         "suivante (CGI art. 69).")
     if "I" in (allowance_rel, threshold_rel, minimum_rel):
         warnings.append("Un paramètre réglementaire utilisé est à valider (Administration › Paramètres réglementaires).")
+    from app.tenant import current_instance
+    instance = current_instance()
+    if instance is not None and instance.bookkeeping == "double":   # issue #2 : partie double au micro-BA
+        warnings.append("Partie double : les recettes sont les produits comptabilisés (classe 7), pas les encaissements. "
+                        "Corrigez-les des créances clients d'ouverture et de clôture si elles sont importantes.")
     return {"year": year, "years": years, "average_cents": average, "allowance_bp": allowance,
             "minimum_cents": minimum, "profit_cents": profit, "threshold_cents": threshold,
             "reliability": {"allowance": allowance_rel, "minimum": minimum_rel, "threshold": threshold_rel},
