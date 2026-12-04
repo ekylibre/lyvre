@@ -68,6 +68,20 @@ EDITIONS = [
      "Fichier des écritures comptables à tout moment, brouillards compris, sans rien valider."),
 ]
 
+# Éditions du lot D (F5) : écran générique `/reports/editions/<édition>` (le document des exports, affiché).
+DOC_EDITIONS = [
+    ("journaux", "Journaux", "book-open",
+     "Écritures par journal, avec le total de chaque écriture et de chaque journal ; centralisation mensuelle."),
+    ("balance-agee", "Balance âgée des tiers", "calendar-range",
+     "Soldes non lettrés des clients et des fournisseurs, répartis par ancienneté de l'échéance."),
+    ("immobilisations", "Liste des immobilisations", "landmark",
+     "Registre par compte : valeur d'origine, amortissements antérieurs, dotation, valeur nette."),
+    ("amortissements", "Simulation des amortissements", "chart-line",
+     "Dotations prévues sur l'exercice et les cinq suivants, par fiche et par compte."),
+    ("stocks", "Détail des stocks", "file-chart-column",
+     "Inventaire de clôture par famille : quantité, prix unitaire, valeur."),
+]
+
 
 # Exports des éditions (lot B, claudedocs/design_editions_exports.md) : un fichier par édition et par format,
 # construit par app/services/editions à partir des mêmes services que l'écran.
@@ -122,7 +136,54 @@ def report_index():
                             "url": url_for("exports.agri_statements_xlsx", fy_id=fy.id)})
         items.append({"key": key, "title": title, "icon": icon, "summary": summary,
                       "url": url_for(endpoint), "exports": exports})
+    from app.services import stock_inventory
+    for key, title, icon, summary in DOC_EDITIONS:
+        if key == "stocks" and not stock_inventory.enabled():
+            continue
+        items.append({"key": key, "title": title, "icon": icon, "summary": summary,
+                      "url": url_for("reports.edition", edition=key),
+                      "exports": export_links(key, fy.id) if fy else []})
     return jsonify(items=items, meta=_meta(years, fy, _previous(fy)))
+
+
+def _cell(value):
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    if hasattr(value, "as_integer_ratio") and not isinstance(value, (int, float)):
+        return str(value)                                      # Decimal (quantités)
+    return value
+
+
+def _rows(rows) -> list[dict]:
+    return [{"kind": r.kind, "indent": r.indent, "cells": {k: _cell(v) for k, v in r.cells.items()}} for r in rows]
+
+
+@bp.route("/reports/<edition>/view")
+def report_view(edition):
+    """Document d'une édition du lot D, pour l'écran : le même que les exports (mêmes lignes, mêmes totaux).
+    Paramètres de l'édition (`journal_id`, `start`, `end`, `centralized`, `as_of`) ; `meta.journals` pour le choix."""
+    from app.models import Journal
+    from app.services.editions import editions
+
+    if edition not in {key for key, *_ in DOC_EDITIONS}:
+        raise ApiError("not_found", "Édition inconnue.", 404)
+    years = _fiscal_years()
+    fy = _selected(years)
+    meta = {**_meta(years, fy), "journals": [{"value": str(j.id), "label": f"{j.code} — {j.label}"}
+                                             for j in Journal.query.order_by(Journal.code)]}
+    if fy is None:
+        return jsonify(item=None, meta=meta)
+    try:
+        doc = editions.build(edition, fy, _previous(fy), request.args.to_dict(), current_chart())
+    except editions.EditionError as exc:
+        raise ApiError("not_found", str(exc), 404) from None
+    return jsonify(item={
+        "edition": doc.edition, "title": doc.title, "status": doc.status, "subtitle": doc.subtitle,
+        "blocks": [{"title": b.title,
+                    "columns": [{"key": c.key, "title": c.title, "kind": c.kind} for c in b.columns],
+                    "sections": [{"title": s.title, "rows": _rows(s.rows), "footer": _rows(s.footer)}
+                                 for s in b.sections]} for b in doc.blocks],
+    }, meta=meta)
 
 
 # Édition « Export FEC » (lot C, F4) : FEC réglementaire (.txt) et vue tableur de contrôle, sans rien valider.

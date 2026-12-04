@@ -7,7 +7,7 @@ import csv
 from dataclasses import dataclass
 from io import BytesIO, StringIO
 
-from .model import BALANCE, DATE, KIND_LABELS, MONEY, STRONG, Block, ReportDoc
+from .model import BALANCE, DATE, KIND_LABELS, MONEY, QUANTITY, STRONG, Block, ReportDoc
 
 FILLS = {"band": "D9DBDA", "footer": "DBE8F5", "carry": "DBE8F5", "section": "EEF1EF", "group": "F2F4F3",
          "class": "E9EDEB", "total": "E9EDEB", "result": "D9DBDA", "header": "E4ECF4"}
@@ -36,6 +36,8 @@ def _value(row, column):
     value = row.cells.get(column.key)
     if column.numeric:
         return None if value is None else value / 100
+    if column.kind == QUANTITY:
+        return None if value is None else float(value)
     return value
 
 
@@ -96,6 +98,8 @@ def render_csv(doc: ReportDoc) -> bytes:
                     cells.append(f"{value:.2f}".replace(".", ","))
                 elif kind == DATE:
                     cells.append(value.strftime("%d/%m/%Y"))
+                elif kind == QUANTITY:
+                    cells.append(f"{value:.3f}".rstrip("0").rstrip(".").replace(".", ","))
                 else:
                     cells.append(str(value))
             kind = [KIND_LABELS.get(flat.kind, flat.kind)] if block.kind_column else []
@@ -137,6 +141,8 @@ def render_xlsx(doc: ReportDoc) -> bytes:
                     c.number_format = EURO_FORMAT
                 elif kind == DATE:
                     c.number_format = "DD/MM/YYYY"
+                elif kind == QUANTITY:
+                    c.number_format = "#,##0.###"
                 if flat.kind in STRONG:
                     c.font = Font(bold=True)
                 if fill:
@@ -231,6 +237,9 @@ def render_ods(doc: ReportDoc) -> bytes:
                 elif _numeric(kind):
                     cell = TableCell(valuetype="float", value=f"{value:.2f}", stylename=style(flat.kind, MONEY))
                     cell.addElement(P(text=f"{value:,.2f} €".replace(",", " ").replace(".", ",")))
+                elif kind == QUANTITY:
+                    cell = TableCell(valuetype="float", value=f"{value:g}", stylename=style(flat.kind, "text"))
+                    cell.addElement(P(text=f"{value:g}".replace(".", ",")))
                 elif kind == DATE:
                     cell = TableCell(valuetype="date", datevalue=value.isoformat(), stylename=style(flat.kind, DATE))
                     cell.addElement(P(text=value.strftime("%d/%m/%Y")))

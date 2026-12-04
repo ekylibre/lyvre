@@ -205,3 +205,22 @@ def test_copy_opening_for_a_first_inventory(farm):
     assert lines["31111"]["quantity"] == "0.000" and lines["31111"]["value_cents"] in (0, None)
     assert "stock initial 6 692,66 €" in lines["31111"]["notes"]
     assert client.post(f"{farm['url']}/copy-opening").status_code == 409
+
+
+def test_stock_edition_groups_by_family(farm):
+    """Lot D (F5.5) : détail des stocks par famille, cumul et total ; mêmes valeurs que l'inventaire."""
+    _line(farm, account_code="31111", label="Ammonitrate", quantity="10.5", unit="t", method="actual",
+          unit_value_cents=25000)
+    client, fy = farm["client"], farm["fy"]
+    view = client.get(f"/api/v1/reports/stocks/view?fy_id={fy.id}").get_json()["item"]
+    sections = view["blocks"][0]["sections"]
+    row = sections[0]["rows"][0]["cells"]
+    assert row["label"] == "Ammonitrate" and row["quantity"] == "10.500" and row["value_cents"] == 262500
+    assert sections[0]["footer"][0]["cells"]["value_cents"] == 262500
+    assert sections[-1]["rows"][0]["cells"] == {"label": "Total des stocks", "value_cents": 262500,
+                                                "depreciation_cents": 0, "net_cents": 262500}
+    text = client.get(f"/api/v1/reports/stocks/export.csv?fy_id={fy.id}").data.decode("utf-8-sig")
+    assert ";10,5;t;250,00;2625,00;" in text
+    assert client.get(f"/api/v1/reports/stocks/export.pdf?fy_id={fy.id}").data[:4] == b"%PDF"
+    items = client.get(f"/api/v1/reports/?fy_id={fy.id}").get_json()["items"]
+    assert any(i["key"] == "stocks" for i in items)
