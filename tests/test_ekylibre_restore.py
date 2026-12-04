@@ -447,3 +447,22 @@ def test_shipments_become_delivery_notes(app, tmp_path):
     assert all(l.product_id == product.id for n in notes.values() for l in n.lines)
     assert ctx.stats["delivery_notes"] == 3 and ctx.stats["delivery_notes_invoiced"] == 1
     assert any("1 bon(s) de livraison Ekylibre livré(s) et jamais facturé(s)" in n for n in ctx.notes)
+
+
+def test_asset_account_without_movement_is_mapped(tmp_path):
+    """Fiche d'immobilisation sur un compte sans mouvement dans la période (23 « en cours ») : le compte est repris,
+    sinon l'import échoue sur « compte non repris » (reprise EARL, 04/12/2026)."""
+    path = tmp_path / "ferme-immo.zip"
+    sql = build_sql(None, False, False) + "\n".join([
+        copy_block("accounts", ["id", "number", "name"], [(30, "23000000", "Immobilisations en cours")]),
+        copy_block("fixed_assets", ["id", "name", "depreciable_amount", "depreciation_method", "started_on",
+                                    "asset_account_id", "state"], [(1, "Moulin", "2000.00", "linear", "2024-06-01", 30,
+                                                                    "in_use")]),
+    ]) + "\n"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("ferme.sql", sql)
+    data = _data(path)
+    std = profile.standard(data)
+    data.set_period(std.start, std.until)
+    mapping = report.plan(data, Chart.from_file(chart_file("agri")), std)
+    assert "23000000" in mapping["accounts"]

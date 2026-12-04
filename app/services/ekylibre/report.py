@@ -24,6 +24,9 @@ def plan(data: EkyData, chart: Chart, profile=None) -> dict:
         for key in ("supplier_account_id", "client_account_id"):
             if entity["id"] in data.entities_used() and data.account_number(entity.get(key)):
                 numbers.add(data.account_number(entity.get(key)))
+    # Comptes des fiches d'immobilisation, même sans mouvement dans la période (ex. 23 « en cours ») : la fiche
+    # reprise doit pouvoir y être rattachée.
+    numbers |= {data.account_number(row.get("asset_account_id")) for row in data.rows["fixed_assets"]}
     absorb = profile.absorb_purchase_vat if profile is not None else True
     accounts = map_accounts(data, chart, {n for n in numbers if n}, absorb_vat=absorb,
                             reclass_stock=profile is not None and profile.stock_reclass)
