@@ -316,6 +316,10 @@ l'enregistrement), `/entries/<id>`, `/entries/<id>/edit` ([guide de saisie](sais
 | POST | `/api/v1/lettering/reprise` | Administrateur : lettrage des pièces déjà payées |
 | GET · PUT | `/api/v1/account-roles` | Comptes par défaut `{roles: {role: account_id\|null}, lettering_gap_cents}` (PUT : administrateur) |
 | POST | `/api/v1/fiscal-years/<id>/period-lock/rewind` | Administrateur : `{until \| null, reason}` recule ou retire le verrou |
+| GET · POST | `/api/v1/loans` | Registre des emprunts (F7a), création ; `meta` : périodicités, modes, différés, comptes 16 / 66 / 61-62 ; `reconciliation` de l'exercice (`?fy_id=`) |
+| GET · PATCH · DELETE | `/api/v1/loans/<id>` | Fiche avec tableau d'amortissement et totaux ; modification (régénère un tableau calculé) ; suppression |
+| POST | `/api/v1/loans/<id>/bank-schedule` | Tableau de la banque collé `{text, dry_run?}` ; aperçu (`count`, `warnings`, `totals`) ou remplacement |
+| POST | `/api/v1/loans/<id>/computed-schedule` | Retour au tableau calculé depuis la fiche |
 
 Toute modification ou suppression d'une écriture validée, par n'importe quelle route, est refusée
 (409, code `entry_validated`) par la garde `ledger_guard` ; une écriture datée dans la période

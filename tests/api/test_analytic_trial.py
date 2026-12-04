@@ -69,4 +69,4 @@ def test_inventory_zero_quantity_and_grouped_warning(farm):
     warnings = client.get(f"/api/v1/fiscal-years/{fy.id}/activity-margins").get_json()["item"]["warnings"]
     stock = [w for w in warnings if w.startswith("Inventaire 2026")]
     assert stock == ["Inventaire 2026 : 1 ligne(s) sans valeur, écartée(s) des marges (« Blé ») — valorisez-les "
-                     "(Compta › Immobilisations et stocks › Inventaire de clôture)."]
+                     "(Compta › Immobilisations, emprunts et stocks › Inventaire de clôture)."]

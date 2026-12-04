@@ -114,7 +114,7 @@ def test_farm_compta_has_three_submenus_and_gestion_menu():
                                              "accounting_settings"]
     assert compta["entries"]["also"] == ["lettering.index"]              # lot NV2 : onglet
     assert compta["editions"]["endpoint"] == "reports.index" and "reports.sig" in compta["editions"]["also"]  # NV3
-    assert _keys(compta["fixed_and_stock"]["items"]) == ["assets", "stock"]
+    assert _keys(compta["fixed_and_stock"]["items"]) == ["assets", "loans", "stock"]
     assert "vat_returns" in _keys(compta["tax_social"]["items"]) and "msa" in _keys(compta["tax_social"]["items"])
     assert _keys(nav["gestion"]["items"]) == ["projects", "budgets", "budget_tracking", "agenda", "activities",
                                               "analytic", "activity_margins"]
@@ -127,7 +127,7 @@ def test_farm_compta_has_three_submenus_and_gestion_menu():
 def test_single_entry_submenu_collapses_and_empty_one_disappears():
     nav = {m["key"]: m for m in build_nav("asso", is_admin=True)}
     keys = _keys(nav["compta"]["items"])
-    assert "fixed_and_stock" not in keys and "assets" in keys          # une seule entrée : remontée
+    assert "fixed_and_stock" in keys and "assets" not in keys          # immobilisations et emprunts (F7a)
     assert "tax_social" not in keys and "vat_returns" not in keys      # TVA désactivée : sous-menu vide
     with_vat = {m["key"]: m for m in build_nav("asso", is_admin=True, features={"vat_returns"})}
     assert "vat_returns" in _keys(with_vat["compta"]["items"])         # une seule entrée : remontée

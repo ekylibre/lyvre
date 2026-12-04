@@ -245,7 +245,7 @@ from . import (  # noqa: E402,F401
     access, activity_report, agent, api_keys, assets, brevo, data_import, associate_expenses, associates, bank_accounts, bank_statements,
     budgets, calculators, cash, cash_forecast, chart, coop_statements, customer_orders, deliveries, demo_load, documents, ekylibre, entities, entries, ereporting, fiscal_years,
     impact, imports, lettering,
-    instances, integrations, journals, leases, lookups, members, notifications, odoo, organization, payouts,
+    instances, integrations, journals, leases, loans, lookups, members, notifications, odoo, organization, payouts,
     products, projects, purchases, receipts, reconciliation, regulatory, reports, rules, sales, search, session,
     share_movements, tax_profiles,
     sirene,

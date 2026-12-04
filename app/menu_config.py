@@ -77,7 +77,7 @@ MENUS = [
         "icon": "calculator",
         "charts": _ALL,
         "active": ["accounts", "journals", "fiscal_years", "vat_returns", "rfa", "ereporting", "aids", "stock", "tax_result",
-                   "msa", "products", "entries", "reports", "lettering", "assets"],
+                   "msa", "products", "entries", "reports", "lettering", "assets", "loans"],
         "items": [
             {"key": "entries", "label": "Écritures", "icon": "notebook-pen", "endpoint": "entries.index", "charts": _ALL,
              "bookkeeping": _DOUBLE, "also": ["lettering.index"]},            # lot NV2 : onglet Lettrage
@@ -86,8 +86,9 @@ MENUS = [
              "charts": _ALL, "bookkeeping": _DOUBLE,
              "also": ["reports.balance", "reports.grand_livre", "reports.bilan", "reports.compte_resultat", "reports.sig", "reports.fec",
                       "reports.plaquette", "reports.annex"]},
-            {"key": "fixed_and_stock", "label": "Immobilisations et stocks", "icon": "warehouse", "charts": _ALL, "items": [
+            {"key": "fixed_and_stock", "label": "Immobilisations, emprunts et stocks", "icon": "warehouse", "charts": _ALL, "items": [
                 {"key": "assets", "label": "Immobilisations", "icon": "building-2", "endpoint": "assets.index", "charts": _ALL},
+                {"key": "loans", "label": "Emprunts", "icon": "banknote", "endpoint": "loans.index", "charts": _ALL},
                 {"key": "stock", "label": "Inventaire de clôture", "icon": "boxes", "pictogram": "silo",
                  "endpoint": "stock.index", "charts": ["agri"], "bookkeeping": _DOUBLE},
             ]},

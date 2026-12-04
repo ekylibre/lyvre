@@ -118,6 +118,8 @@
     {"rule": "/lettering/", "endpoint": "lettering.index"},
     {"rule": "/assets/", "endpoint": "assets.index"},
     {"rule": "/assets/<int:asset_id>", "endpoint": "assets.detail"},
+    {"rule": "/loans/", "endpoint": "loans.index"},
+    {"rule": "/loans/<int:loan_id>", "endpoint": "loans.detail"},
     {"rule": "/configuration/account-roles", "endpoint": "account_roles.index"},
     {"rule": "/subscriptions/<int:sub_id>", "endpoint": "subscriptions.detail"},
     {"rule": "/sales/", "endpoint": "sales.index"},
