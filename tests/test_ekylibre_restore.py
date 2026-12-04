@@ -354,6 +354,14 @@ def test_period_documents_loan_and_foreign_vat(app, tmp_path, monkeypatch):
     loans = text.split("## Emprunts")[1].split("##")[0]
     assert "Emprunt tracteur" in loans and "| 10 mois |" in loans and "| 2 / 3 | 0 / 2 | 800,00 € |" in loans
     assert "⚠️" in loans                                                      # échéances échues non passées
+    from app.models import Loan                                               # F7b : fiche et tableau d'Ekylibre
+    assert not [n for n in ctx.notes if 'Emprunt' in n], ctx.notes
+    loan = Loan.query.one()
+    assert (loan.label, loan.lender, loan.principal_cents, loan.account.code[:3], loan.schedule_source) == (
+        "Emprunt tracteur", "Coop", 100000, "164", "ekylibre")
+    assert [(i.due_date, i.principal_cents, i.remaining_cents) for i in loan.installments][:2] == [
+        (date(2025, 11, 1), 10100, 90000), (date(2025, 12, 1), 10100, 80000)]
+    assert ctx.stats["loans"] == 1
     oss = text.split("## TVA étrangère des ventes (OSS)")[1].split("##")[0]
     assert "| BE | 21 % | 1 | 10,00 € | 2,10 € | 44575992 |" in oss and "| FR" not in oss
     assert "Relevé 03/2025 — Banque" in text

@@ -83,6 +83,8 @@ DOC_EDITIONS = [
      "Registre par compte : valeur d'origine, amortissements antérieurs, dotation, valeur nette."),
     ("amortissements", "Simulation des amortissements", "chart-line",
      "Dotations prévues sur l'exercice et les cinq suivants, par fiche et par compte."),
+    ("echeancier", "Échéancier des emprunts", "banknote",
+     "Capital, intérêts et assurance de l'exercice et des cinq suivants, par emprunt ; annuités totales."),
     ("stocks", "Détail des stocks", "file-chart-column",
      "Inventaire de clôture par famille : quantité, prix unitaire, valeur."),
 ]

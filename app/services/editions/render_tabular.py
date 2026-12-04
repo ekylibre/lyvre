@@ -4,6 +4,7 @@ Les trois formats lisent la même table à plat (`flatten`) : montants en euros 
 entiers (le PDF les coupe, pas le tableur). Le solde progressif du grand livre est signé (débit positif).
 """
 import csv
+import re
 from dataclasses import dataclass
 from io import BytesIO, StringIO
 
@@ -69,7 +70,8 @@ def preamble(doc: ReportDoc) -> list[str]:
 
 
 def _sheet_title(block: Block, doc: ReportDoc) -> str:
-    return (block.title or doc.title)[:31]
+    """Nom de feuille : 31 caractères, sans les caractères interdits par Excel (« Rapprochement au 31/12/2025 »)."""
+    return re.sub(r"[\\/*?:\[\]]", "-", block.title or doc.title)[:31]
 
 
 def _numeric(kind: str) -> bool:

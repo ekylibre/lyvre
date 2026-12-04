@@ -136,3 +136,40 @@ def test_api(login_as, ledger):
     assert done["item"]["schedule_source"] == "bank"
     assert client.post(f"{API}/{item['id']}/computed-schedule").get_json()["item"]["schedule_source"] == "computed"
     assert client.delete(f"{API}/{item['id']}").status_code == 200 and Loan.query.count() == 0
+
+
+# ------------------------------------------------------------------ échéancier pluriannuel (F7b)
+
+def test_schedule_edition(ledger):
+    from app.services.editions import editions, render_pdf, render_tabular
+    loans.save(None, _data(ledger, duration_periods=36, insurance_cents=500))               # moyen terme
+    loans.save(None, _data(ledger, label="Court", principal_cents=60_000, duration_periods=6, rate_percent="0"))
+    loans.save(None, _data(ledger, label="Soldé", start_date="2023-01-01", duration_periods=12))   # hors exercice
+    db.session.commit()
+    doc = editions.build("echeancier", ledger["fy"], None, {}, "asso")
+    capital, charges, gap = doc.blocks
+    assert [s.title for s in capital.sections[:2]] == ["Emprunts à moyen et long terme", "Emprunts à court terme"]
+    long_row = capital.sections[0].rows[0].cells
+    assert long_row["label"] == "Tracteur — Crédit Agricole" and long_row["begin_cents"] == 1_200_000
+    assert long_row["y0"] + long_row["y1"] + long_row["y2"] + long_row["y3"] == 1_200_000 and long_row["rest_cents"] == 0
+    assert capital.sections[1].rows[0].cells["y0"] == 60_000
+    total = capital.sections[-1].rows[0].cells
+    assert total["principal_cents"] == 1_260_000
+    interest, insurance, summary = charges.sections
+    assert [interest.title, insurance.title, summary.title] == ["Intérêts", "Assurance", "Annuités totales"]
+    assert insurance.footer[0].cells["y0"] == 11 * 500                                    # 11 échéances en 2025
+    annuities = summary.rows[-1].cells
+    assert annuities["label"] == "Annuités" and annuities["y0"] == (
+        total["y0"] + interest.footer[0].cells["y0"] + insurance.footer[0].cells["y0"])
+    assert gap.title == "Rapprochement au 31/12/2025" and "1 compte" in doc.subtitle    # rien n'est comptabilisé
+    assert render_pdf.render(doc)[:4] == b"%PDF" and render_tabular.render_xlsx(doc)
+
+
+def test_schedule_in_plaquette_only_with_loans(ledger):
+    from app.services.editions import plaquette
+    titles = [t for t, *_ in plaquette._statements(ledger["fy"], "asso")]
+    assert "Échéancier des emprunts" not in titles
+    loans.save(None, _data(ledger))
+    db.session.commit()
+    titles = [t for t, *_ in plaquette._statements(ledger["fy"], "asso")]
+    assert titles[titles.index("Simulation des amortissements") + 1] == "Échéancier des emprunts"

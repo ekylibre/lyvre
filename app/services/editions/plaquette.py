@@ -69,6 +69,9 @@ def _statements(fy: FiscalYear, chart: str) -> list[tuple[str, str, dict]]:
         parts.append(("Biens vivants et en-cours", "living-assets", {}))
     parts += [("Liste des immobilisations", "immobilisations", {}),
               ("Simulation des amortissements", "amortissements", {})]
+    from .registers import loans_in
+    if loans_in(fy):
+        parts.append(("Échéancier des emprunts", "echeancier", {}))
     if stock_inventory.enabled() and StockLine.query.filter_by(fiscal_year_id=fy.id).first() is not None:
         parts.append(("Détail des stocks", "stocks", {}))
     return parts

@@ -813,6 +813,65 @@ def step_assets(ctx: Context) -> None:
                          f"vers {land.code} au {data.start:%d/%m/%Y} (brouillard, à valider avec l'expert-comptable).")
 
 
+EKY_PERIODS = {"month": "month", "trimester": "quarter", "semester": "semester", "year": "year"}
+
+
+def step_loans(ctx: Context) -> None:
+    """Emprunts (F7b) : une fiche par emprunt d'Ekylibre non soldé avant la période reprise, avec son tableau
+    d'échéances tel qu'Ekylibre l'a calculé (il fait foi). Compte d'emprunt non repris : emprunt signalé, pas créé."""
+    from app.models import Loan
+    from app.services import loans as loans_service
+    data = ctx.data
+    for row in data.loans():
+        repayments = data.repayments_of(row["id"])
+        if repayments and day(repayments[-1]["due_on"]) < data.start:
+            continue                                                     # soldé avant la reprise
+        ref = f"EKY-LOAN-{row['id']}"
+        if Loan.query.filter_by(source_ref=ref).first() is not None:
+            continue
+        number = data.account_number(row.get("loan_account_id"))
+        account = ctx.accounts.get(number)
+        if account is None or not account.code.startswith("16"):
+            ctx.notes.append(f"Emprunt « {row.get('name')} » : compte {number or '—'} non repris en 16…, fiche non créée.")
+            continue
+
+        def optional(key, prefixes):
+            target = ctx.accounts.get(data.account_number(row.get(key)))
+            return target.id if target is not None and target.code.startswith(prefixes) else None
+
+        start = day(row["started_on"])
+        first = day(repayments[0]["due_on"]) if repayments else None
+        lender = (data.get("entities", row.get("lender_id")) or {}).get("full_name")
+        duration = len(repayments) or int(row.get("repayment_duration") or 1)
+        try:
+            loan = loans_service.save(None, {
+                "label": row.get("name") or "Emprunt", "lender": lender, "principal_cents": cents(row["amount"]),
+                "rate_percent": row.get("interest_percentage") or 0,
+                "period": EKY_PERIODS.get(row.get("repayment_period"), "month"), "duration_periods": duration,
+                "start_date": start.isoformat(), "first_due_date": first.isoformat() if first and first > start else None,
+                "deferral_periods": min(int(row.get("shift_duration") or 0), duration - 1),
+                "deferral_kind": "total" if row.get("shift_method") == "anatocism" else "partial",
+                "method": "linear" if row.get("repayment_method") == "constant_rate" else "annuity",
+                "insurance_rate_percent": row.get("insurance_percentage") or None,
+                "account_id": account.id, "interest_account_id": optional("interest_account_id", ("66",)),
+                "insurance_account_id": optional("insurance_account_id", ("61", "62")), "notes": "Reprise Ekylibre"})
+        except loans_service.LoanError as exc:
+            ctx.notes.append(f"Emprunt « {row.get('name')} » non repris : {exc}")
+            continue
+        loan.source_ref = ref
+        if repayments:
+            rows = []
+            for r in repayments:
+                interest, insurance = cents(r.get("interest_amount") or 0), cents(r.get("insurance_amount") or 0)
+                base = r.get("base_amount")
+                principal = cents(base) if base not in (None, "") else cents(r["amount"]) - interest - insurance
+                rows.append({"due_date": day(r["due_on"]), "principal_cents": principal, "interest_cents": interest,
+                             "insurance_cents": insurance, "remaining_cents": cents(r.get("remaining_amount") or 0)})
+            loan.schedule_source = "ekylibre"
+            loans_service.store_schedule(loan, rows)
+        ctx.stats["loans"] += 1
+
+
 def _journal_od() -> Journal:
     journal = Journal.query.filter_by(code="OD").first()
     if journal is None:
@@ -1085,6 +1144,7 @@ def run(data: EkyData, accounts_plan, entities_plan, chart: Chart, source=None, 
     if not ctx.profile.is_sci:
         step_shipments(ctx)                                              # lot L5 : bons de livraison
     step_assets(ctx)
+    step_loans(ctx)
     if not ctx.profile.is_sci and ctx.profile.chart == "agri":           # lot RE4 : agronomie (Q7)
         from app.services.ekylibre import agronomy
         if ctx.profile.agronomy & {"activities", "surfaces"}:

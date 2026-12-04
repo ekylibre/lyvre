@@ -414,9 +414,9 @@ services que l'écran ; `paginate.py`, `render_pdf.py` et `app/templates/edition
 
 ---
 
-## Journaux, balance âgée, immobilisations, amortissements, stocks
+## Journaux, balance âgée, immobilisations, amortissements, emprunts, stocks
 
-Cinq éditions, chacune avec un écran `/reports/editions/<édition>` et les exports PDF, XLSX, ODS et CSV
+Six éditions, chacune avec un écran `/reports/editions/<édition>` et les exports PDF, XLSX, ODS et CSV
 (`/api/v1/reports/<édition>/export.<format>`). L'écran affiche le document des exports
 (`GET /api/v1/reports/<édition>/view`) : mêmes lignes, mêmes totaux. Code : `app/services/editions/registers.py`.
 
@@ -437,6 +437,12 @@ Cinq éditions, chacune avec un écran `/reports/editions/<édition>` et les exp
   du registre (`assets.ledger_gaps`), un tableau « Rapprochement avec la comptabilité » termine l'édition.
 - **Simulation des amortissements** (`amortissements`) : valeur nette à l'ouverture, puis dotation prévue de
   l'exercice et des cinq suivants, par fiche et par compte, d'après le plan (`assets.schedule`).
+- **Échéancier des emprunts** (`echeancier`, F7b) : emprunts débloqués au plus tard à la clôture et non soldés à
+  l'ouverture (`doc/emprunts.md`). Emprunts à moyen et long terme, puis à court terme (durée initiale d'un an au
+  plus), chacun avec son total. Trois tableaux, sur l'exercice et les cinq suivants : **capital remboursé** (capital
+  initial, taux, fin, restant dû au début, remboursements par exercice, restant dû ensuite), **intérêts**,
+  **assurance** (s'il y en a) ; puis les **annuités totales**. Quand le capital restant dû à la clôture diffère du
+  solde d'un compte d'emprunt, un tableau « Rapprochement » termine l'édition.
 - **Détail des stocks** (`stocks`, exploitation agricole qui tient un inventaire) : par famille, compte,
   désignation, quantité, unité, prix unitaire, valeur, dépréciation, valeur nette ; cumul par famille et total.
 
@@ -479,7 +485,8 @@ Un seul PDF par exercice, chaque partie sur une nouvelle page :
 4. les états : compte de résultat N / N-1 avec la variation en valeur et en %, bilan, soldes intermédiaires de
    gestion avec la part du chiffre d'affaires, **compte de résultat détaillé** (rubrique à deux chiffres puis
    compte par compte, N / N-1 / variation), biens vivants et en-cours (exploitation agricole), liste des
-   immobilisations, simulation des amortissements, détail des stocks (inventaire saisi) ;
+   immobilisations, simulation des amortissements, échéancier des emprunts (s'il y en a), détail des stocks
+   (inventaire saisi) ;
 5. pages optionnelles, à cocher : balance, grand livre, journaux, balance âgée des tiers.
 
 Les états sont en **euros sans centimes** ; les pages optionnelles gardent les centimes. Le pied « Page x / y »

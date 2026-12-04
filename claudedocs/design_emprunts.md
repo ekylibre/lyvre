@@ -68,9 +68,10 @@ Les écarts sont signalés sur la liste des emprunts.
   l'exercice. Menu Compta › « Immobilisations, emprunts et stocks ».
 - `/loans/<id>` : fiche, tableau d'amortissement avec ses totaux, import du tableau de la banque.
 
-## 6. F7b (PR suivante)
+## 6. F7b
 
 - Édition `echeancier` : annuités de l'exercice et des cinq suivants par emprunt, moyen et long terme séparés du
   court terme (durée initiale d'un an au plus), totaux capital, intérêts et assurance. Elle entre dans la
   plaquette, après la simulation des amortissements.
-- Reprise d'Ekylibre : `loans` et `loan_repayments` deviennent des fiches au tableau `ekylibre`.
+- Reprise d'Ekylibre : `loans` et `loan_repayments` deviennent des fiches au tableau `ekylibre` (étape
+  `importer.step_loans`, comptes des emprunts ajoutés au plan de reprise).

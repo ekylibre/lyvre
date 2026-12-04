@@ -1,7 +1,7 @@
 # Emprunts
 
 Compta › Immobilisations, emprunts et stocks › **Emprunts** (`/loans/`). Conception :
-`claudedocs/design_emprunts.md` (lot F7a).
+`claudedocs/design_emprunts.md` (lots F7a et F7b).
 
 ## Fiche
 
@@ -45,4 +45,17 @@ Sous la liste, pour l'exercice en cours, par compte :
 | `POST /api/v1/loans/<id>/bank-schedule` | tableau de la banque (`text`, `dry_run` pour l'aperçu) |
 | `POST /api/v1/loans/<id>/computed-schedule` | retour au tableau calculé |
 
-À venir (F7b) : échéancier pluriannuel dans les éditions et la plaquette, reprise des emprunts d'Ekylibre.
+## Échéancier pluriannuel
+
+Édition « Échéancier des emprunts » (Éditions comptables, `echeancier`) : capital, intérêts et assurance de
+l'exercice et des cinq suivants, moyen et long terme séparés du court terme, annuités totales, rapprochement.
+Exports PDF, XLSX, ODS, CSV ; dans la plaquette après la simulation des amortissements dès qu'un emprunt court
+sur l'exercice. Détail : `doc/reports.md`.
+
+## Reprise d'Ekylibre
+
+Chaque emprunt d'Ekylibre non soldé avant la période reprise devient une fiche « Repris d'Ekylibre » : prêteur,
+capital, taux, périodicité, différé (`anatocism` : différé total), assurance, comptes 16 / 66 / 61-62 repris. Le
+tableau est celui d'Ekylibre (capital, intérêts, assurance, restant dû de chaque échéance) et fait foi ; « Revenir
+au calcul » le recalcule depuis la fiche. Un emprunt dont le compte n'est pas un 16… n'est pas créé, signalé au
+rapport.

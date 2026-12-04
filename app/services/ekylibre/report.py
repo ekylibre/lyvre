@@ -27,6 +27,8 @@ def plan(data: EkyData, chart: Chart, profile=None) -> dict:
     # Comptes des fiches d'immobilisation, même sans mouvement dans la période (ex. 23 « en cours ») : la fiche
     # reprise doit pouvoir y être rattachée.
     numbers |= {data.account_number(row.get("asset_account_id")) for row in data.rows["fixed_assets"]}
+    numbers |= {data.account_number(loan.get(key)) for loan in data.loans()                  # F7b : fiches d'emprunt
+                for key in ("loan_account_id", "interest_account_id", "insurance_account_id")}
     absorb = profile.absorb_purchase_vat if profile is not None else True
     accounts = map_accounts(data, chart, {n for n in numbers if n}, absorb_vat=absorb,
                             reclass_stock=profile is not None and profile.stock_reclass)
@@ -49,14 +51,15 @@ PERIODS = {"month": "mois", "trimester": "trimestres", "semester": "semestres", 
 
 
 def loans_section(data: EkyData, accounts: dict) -> list[str]:
-    """Emprunts (lot RE3) : Lyvre n'a pas de fiche d'emprunt ; écritures reprises, échéancier résumé ici."""
+    """Emprunts (lot RE3, F7b) : fiches créées avec le tableau d'Ekylibre ; échéancier résumé ici."""
     loans = data.loans()
     if not loans:
         return []
     out = ["", "## Emprunts", "",
-           "Lyvre n'a pas de fiche d'emprunt : les écritures d'Ekylibre (déblocage, échéances passées) sont reprises ; "
-           "les échéances à venir ne sont pas créées. Capital restant dû (échéancier) comparé au solde du compte "
-           "d'emprunt : un écart vient d'échéances échues non passées en écriture dans Ekylibre.", ""]
+           "Chaque emprunt non soldé devient une fiche (Compta › Immobilisations, emprunts et stocks › Emprunts) avec "
+           "le tableau d'échéances d'Ekylibre, qui fait foi ; les écritures (déblocage, échéances passées) sont "
+           "reprises. Capital restant dû (échéancier) comparé au solde du compte d'emprunt : un écart vient "
+           "d'échéances échues non passées en écriture dans Ekylibre.", ""]
     rows = []
     balances = data.balances_before(data.until + timedelta(days=1))
     for loan in loans:

@@ -78,7 +78,7 @@ def schedule(loan: Loan) -> list[dict]:
     return rows
 
 
-def _store(loan: Loan, rows: list[dict]) -> None:
+def store_schedule(loan: Loan, rows: list[dict]) -> None:
     loan.installments.clear()
     db.session.flush()
     for position, row in enumerate(rows, 1):
@@ -91,7 +91,7 @@ def _store(loan: Loan, rows: list[dict]) -> None:
 def recompute(loan: Loan) -> None:
     """Tableau calculé : régénéré. Importé ou repris : inchangé (il fait foi)."""
     if loan.schedule_source == "computed":
-        _store(loan, schedule(loan))
+        store_schedule(loan, schedule(loan))
 
 
 # ------------------------------------------------------------------ fiche
@@ -278,7 +278,7 @@ def parse_bank_schedule(text: str, principal_cents: int) -> tuple[list[dict], li
 def import_bank_schedule(loan: Loan, text: str) -> list[str]:
     rows, warnings = parse_bank_schedule(text, loan.principal_cents)
     loan.schedule_source = "bank"
-    _store(loan, rows)
+    store_schedule(loan, rows)
     return warnings
 
 
