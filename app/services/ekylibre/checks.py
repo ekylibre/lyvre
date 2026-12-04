@@ -1,4 +1,5 @@
 """Contrôles préalables d'un export Ekylibre (rapport de reprise, anomalies A1–A9 des besoins)."""
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -29,8 +30,22 @@ def balances(data: EkyData, entries, exclude_journals=()) -> Counter:
     return result
 
 
+OPENING_JOURNALS = ("RG", "REPO")
+OPENING_NAME = re.compile(r"nouveau", re.I)
+
+
+def is_opening(data: EkyData, entry: dict) -> bool:
+    """Écriture de report d'Ekylibre, datée du premier jour d'un exercice : journal de report (RG, REPO, à-nouveau
+    de la clôture) ou à-nouveau saisi en OD par le centre comptable (« A nouveau CER 1.1.2025 », et l'annulation de
+    l'à-nouveau automatique qui l'accompagne)."""
+    when = day(entry["printed_on"])
+    if not any(day(f["started_on"]) == when for f in data.rows.get("financial_years", [])):
+        return False
+    return data.journal_code(entry["journal_id"]) in OPENING_JOURNALS or bool(OPENING_NAME.search(entry.get("name") or ""))
+
+
 def opening_entries(data: EkyData) -> list[dict]:
-    return [e for e in data.entries() if data.journal_code(e["journal_id"]) == "RG" and day(e["printed_on"]) == data.start]
+    return [e for e in data.entries() if day(e["printed_on"]) == data.start and is_opening(data, e)]
 
 
 def vat_lines(data: EkyData) -> list[tuple[dict, dict]]:
@@ -39,7 +54,7 @@ def vat_lines(data: EkyData) -> list[tuple[dict, dict]]:
     found = []
     for entry in data.entries():
         journal = data.journal_code(entry["journal_id"])
-        if journal == "RG" or (journal != "ACHA" and entry["id"] not in at_paying and entry.get("resource_type") != "Purchase"):
+        if journal in OPENING_JOURNALS or is_opening(data, entry) or (journal != "ACHA" and entry["id"] not in at_paying and entry.get("resource_type") != "Purchase"):
             continue
         for item in data.items_by_entry[entry["id"]]:
             if (data.account_number(item["account_id"]) or "").startswith("4456"):

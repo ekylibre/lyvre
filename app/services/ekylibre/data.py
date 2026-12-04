@@ -119,13 +119,15 @@ class EkyData:
     def excluded_entries(self) -> list[dict]:
         return [e for e in self.rows["journal_entries"] if e["id"] in self.excluded_entry_ids]
 
-    def balances_before(self, when: date, fiscal_year_id: str | None = None) -> Counter:
+    def balances_before(self, when: date, fiscal_year_id: str | None = None, since: date | None = None) -> Counter:
         """Solde (débit − crédit, centimes) par numéro de compte des lignes datées avant `when`, tous états
         confondus (lot RE2 : à-nouveaux calculés), hors écritures écartées ; `fiscal_year_id` : lignes de cet
-        exercice seulement."""
+        exercice seulement ; `since` : lignes datées de ce jour ou après (depuis le dernier report d'Ekylibre)."""
         result = Counter()
         for entry in self.rows["journal_entries"]:
-            if day(entry["printed_on"]) >= when or (fiscal_year_id and entry["financial_year_id"] != fiscal_year_id):
+            printed = day(entry["printed_on"])
+            if printed >= when or (since and printed < since) \
+                    or (fiscal_year_id and entry["financial_year_id"] != fiscal_year_id):
                 continue
             if entry["id"] in self.excluded_entry_ids:
                 continue

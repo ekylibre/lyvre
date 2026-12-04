@@ -466,3 +466,49 @@ def test_asset_account_without_movement_is_mapped(tmp_path):
     data.set_period(std.start, std.until)
     mapping = report.plan(data, Chart.from_file(chart_file("agri")), std)
     assert "23000000" in mapping["accounts"]
+
+
+# ------------------------------------------------------------------ reports d'Ekylibre (écart Graines et Pépins, 04/12/2026)
+
+def _add_entry(data, entry_id, journal, printed_on, name, items, fy="1"):
+    """Écriture ajoutée au mini-dump dans le journal `journal` (créé au besoin) ; `items` = (compte, débit, crédit)."""
+    if not any(j["code"] == journal for j in data.rows["journals"]):
+        data.rows["journals"].append({"id": f"j{journal}", "code": journal, "name": journal, "nature": "various"})
+    journal_id = next(j["id"] for j in data.rows["journals"] if j["code"] == journal)
+    data.rows["journal_entries"].append({"id": entry_id, "journal_id": journal_id, "financial_year_id": fy,
+                                         "number": f"{journal}{entry_id}", "state": "closed", "printed_on": printed_on,
+                                         "name": name})
+    for position, (account, debit, credit) in enumerate(items, 1):
+        data.rows["journal_entry_items"].append({"id": f"{entry_id}{position}", "entry_id": entry_id, "account_id": account,
+                                                 "name": name, "real_debit": debit, "real_credit": credit,
+                                                 "position": str(position)})
+    data._index()
+
+
+def test_accountant_opening_in_an_od_is_the_opening(farm):
+    """« A nouveau CER 1.1.2025 » saisi en OD au premier jour : c'est l'ouverture, aucun à-nouveau n'est calculé
+    (sinon les soldes sont comptés deux fois)."""
+    from app.services.ekylibre import opening
+    data = _data(farm)
+    _add_entry(data, "95", "OPER", "2025-01-01", "A nouveau CER 1.1.2025", [("8", "1300.00", "0.00"), ("1", "0.00", "1300.00")],
+               fy="2")
+    std = profile.standard(data)
+    data.set_period(std.start, std.until)
+    assert [e["number"] for e in checks.opening_entries(data)] == ["OPER95"]
+    assert opening.needed(data, std) is False
+    assert not checks.is_opening(data, {**data.get("journal_entries", "95"), "printed_on": "2025-03-01"})  # hors 1er jour
+
+
+def test_computed_opening_starts_from_the_last_report(farm):
+    """Exercice clôturé dans Ekylibre (report REPO au 01/01/2024) : le cumul repart du report, les lignes antérieures
+    y sont résumées."""
+    from app.services.ekylibre import opening
+    data = _data(farm)
+    _add_entry(data, "96", "REPO", "2024-01-01", "A nouveau au 1-1-2024", [("8", "500.00", "0.00"), ("1", "0.00", "500.00")])
+    _add_entry(data, "97", "OPER", "2023-06-01", "Ancienne écriture", [("8", "999.00", "0.00"), ("1", "0.00", "999.00")])
+    std = profile.standard(data)
+    data.set_period(std.start, std.until)
+    assert opening.last_report(data) == date(2024, 1, 1)
+    computed = opening.compute(data)
+    assert computed.balances == {"51200000": 180000, "10100000": -150000}       # 500 + 1000 + 300 ; 999 écarté
+    assert any("report d'Ekylibre du 01/01/2024" in n for n in computed.notes)

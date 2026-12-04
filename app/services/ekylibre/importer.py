@@ -18,7 +18,7 @@ from app.models import (
 from app.models.bank_statement import SOURCE_EKYLIBRE as STATEMENT_SOURCE_EKYLIBRE, BankStatement
 from app.models.journal_entry import SOURCE_OPENING
 from app.services import lettering, validation
-from app.services.ekylibre.checks import vat_lines
+from app.services.ekylibre.checks import is_opening, vat_lines
 from app.services.ekylibre.data import EkyData, cents, day
 from app.services.ekylibre.mapping import JOURNAL_LABELS, AccountTarget, Chart, EntityTarget, map_journal
 from app.services.ledger import post_entry
@@ -328,7 +328,7 @@ def step_entries(ctx: Context) -> None:
             ctx.skipped_entries.append(entry["number"])   # total nul : refusé par Lyvre, sans effet sur les soldes
             continue
         fy = ctx.years[entry["financial_year_id"]]
-        opening = code == "RG"
+        opening = day(entry["printed_on"]) == ctx.data.start and is_opening(ctx.data, entry)
         reference = (entry.get("reference_number") or entry["number"] or "")[:50] or None
         created = post_entry(fy.id, ctx.journals[map_journal(code)].id, day(entry["printed_on"]),
                              (entry.get("name") or entry["number"] or "")[:500], rows,

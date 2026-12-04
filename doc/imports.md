@@ -242,6 +242,16 @@ Le profil est détecté (SCI, exploitation agricole…) :
 Le même moteur sert aux scripts (`scripts/restore_ekylibre.py`, `scripts/import_ekylibre_sci.py`,
 `app/services/ekylibre/`).
 
+Ouverture du premier jour repris : une écriture de report d'Ekylibre datée du premier jour d'un exercice en tient
+lieu, qu'elle soit dans le journal de report (`RG`, `REPO`) ou saisie en OD par le centre comptable
+(« A nouveau CER 1.1.2025 », reconnue à son intitulé). Elle est reprise telle quelle et **aucun à-nouveau n'est
+calculé** : sinon les soldes seraient comptés deux fois (constat sur Graines et Pépins le 04/12/2026 : bilan 2025
+gonflé à 1,3 M€ au lieu de 241 k€, perte 2024 restée au 129).
+
+Sans écriture de report au premier jour, les à-nouveaux sont calculés par cumul des écritures antérieures, **à
+partir du dernier report d'Ekylibre** (exercice clôturé ou à-nouveau du centre comptable) : les écritures qui le
+précèdent y sont résumées.
+
 À-nouveaux calculés, deux cas de sauvegardes réelles :
 
 - **écart d'arrondi** : des lignes d'Ekylibre à plus de deux décimales, arrondies au centime, peuvent déséquilibrer
