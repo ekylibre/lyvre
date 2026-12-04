@@ -111,6 +111,8 @@ def register(app) -> None:
     if not app.config["LYVRE_DEMO"]:
         return
     app.config["LYVRE_DEMO_CREDENTIALS"] = credentials()  # page de connexion (app/templates/spa.html)
+    from app import demo_altcha   # import tardif : demo_altcha importe ce module
+    app.config["LYVRE_DEMO_ALTCHA"] = demo_altcha.enabled()   # preuve de travail à la connexion (spa.html)
     _install_network_block()
     app.config["MAX_CONTENT_LENGTH"] = int(os.environ.get("DEMO_MAX_UPLOAD_MB", "10")) * 1024 * 1024
 

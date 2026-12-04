@@ -68,7 +68,12 @@ export interface Preferences {
   [key: string]: unknown;
 }
 
-export interface DemoCredentials { email: string; password: string }
+export interface DemoCredentials {
+  email: string;
+  password: string;
+  /** Preuve de travail ALTCHA exigée à la connexion (secret présent côté serveur). */
+  altcha?: boolean;
+}
 
 /** Démo unifiée GAEC JOULIN (ekylibre/demo-data) : version chargée, rechargement en cours. */
 export interface DemoSession extends DemoCredentials {
@@ -80,7 +85,7 @@ export interface DemoSession extends DemoCredentials {
 export function demoCredentials(): DemoCredentials | null {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="lyvre-demo"]');
   const email = meta?.dataset.email, password = meta?.dataset.password;
-  return email && password ? { email, password } : null;
+  return email && password ? { email, password, altcha: meta?.dataset.altcha === "1" } : null;
 }
 
 export type InstanceRole = "admin" | "treasurer" | "accountant" | "delivery";
@@ -187,7 +192,8 @@ export function useLogin() {
   const client = useQueryClient();
   return useMutation({
     meta: { silent: true },  // erreur affichée par le formulaire
-    mutationFn: (credentials: { email: string; password: string }) =>
+    // `altcha` : preuve de travail de la démonstration (app/demo_altcha.py), absente ailleurs.
+    mutationFn: (credentials: { email: string; password: string; altcha?: string }) =>
       api.post<Session>("/api/v1/session/login", credentials, { redirect: false }),
     onSuccess: (session) => {
       client.clear();

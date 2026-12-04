@@ -1,6 +1,6 @@
 // Connexion (FM5) : POST /api/v1/session/login, puis instance ou page demandée (`next`) ; lien
 // « Mot de passe oublié ? » vers la demande d'un lien de réinitialisation.
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Alert, Anchor, Button, Code, PasswordInput, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
@@ -8,6 +8,10 @@ import { safeNext } from "../../api/client";
 import { demoCredentials, useLogin, useSession, type Session } from "../../api/session";
 import { AppLink, useGoTo } from "../../app/navigation";
 import { AuthCard } from "./AuthCard";
+import { DemoAltcha, type DemoAltchaHandle } from "./DemoAltcha";
+
+/** Preuve ALTCHA absente ou refusée (démonstration). */
+export const ALTCHA_REFUSED = "Vérification anti-robot échouée : réessayez.";
 
 /** Après connexion : choisir son mot de passe s'il est à changer, puis l'instance s'il n'y en a
  * pas, sinon la page demandée. */
@@ -25,6 +29,9 @@ export default function LoginPage() {
   const { data: session } = useSession();
   const login = useLogin();
   const demo = demoCredentials();
+  const altcha = useRef<DemoAltchaHandle>(null);
+  const [altchaError, setAltchaError] = useState<string | null>(null);
+  const [proving, setProving] = useState(false);
   const form = useForm({
     mode: "uncontrolled",
     initialValues: { email: "", password: "" },
@@ -41,12 +48,29 @@ export default function LoginPage() {
 
   return (
     <AuthCard title="Connexion">
-      <form onSubmit={form.onSubmit((values) => login.mutate(values, {
-        onSuccess: (s) => goTo(afterLogin(s, next), { replace: true }),
-      }))}>
+      <form onSubmit={form.onSubmit(async (values) => {
+        setAltchaError(null);
+        let proof: string | undefined;
+        if (demo?.altcha) {
+          // Démonstration : la preuve est calculée dès l'ouverture de la page ; on attend la fin du calcul.
+          setProving(true);
+          proof = await altcha.current?.waitPayload().catch(() => undefined);
+          setProving(false);
+          if (!proof) {
+            altcha.current?.reset();
+            setAltchaError(ALTCHA_REFUSED);
+            return;
+          }
+        }
+        login.mutate({ ...values, altcha: proof }, {
+          onSuccess: (s) => goTo(afterLogin(s, next), { replace: true }),
+          onError: () => altcha.current?.reset(),   // une preuve ne sert qu'une fois
+        });
+      })}>
         <Stack>
           {reset && !login.error && <Alert color="lichen" role="status">Mot de passe modifié : connectez-vous avec le nouveau.</Alert>}
-          {login.error && <Alert color="red" role="alert">{login.error.message}</Alert>}
+          {(altchaError || login.error) && <Alert color="red" role="alert">{altchaError ?? login.error?.message}</Alert>}
+          {demo?.altcha && <DemoAltcha ref={altcha} />}
           {demo && (
             <Alert color="lichen" title="Démonstration">
               <Stack gap="xs">
@@ -63,7 +87,7 @@ export default function LoginPage() {
             key={form.key("email")} {...form.getInputProps("email")} />
           <PasswordInput label="Mot de passe" autoComplete="current-password" required
             key={form.key("password")} {...form.getInputProps("password")} />
-          <Button type="submit" loading={login.isPending}>Se connecter</Button>
+          <Button type="submit" loading={proving || login.isPending}>Se connecter</Button>
           {!demo && <Anchor component={AppLink} href="/password/forgot" size="sm" ta="center">Mot de passe oublié ?</Anchor>}
           <Anchor href="/about" size="sm" ta="center">Découvrir Lyvre et ses fonctionnalités</Anchor>
         </Stack>

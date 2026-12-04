@@ -8,6 +8,7 @@
 # Démo unifiée GAEC JOULIN (ekylibre/demo-data, doc/site.md) : LYVRE_DEMO_ADMIN_TOKEN (rechargement par
 # l'orchestration, 32 caractères au moins) et LYVRE_DEMO_SERVICE_KEY (clé lyv_… de Duke, demo.aiffel.org),
 # depuis Infisical ; LYVRE_DEMO_GAEC=0 pour ne pas la charger. Seul volume : le cache des archives.
+# LYVRE_DEMO_ALTCHA_SECRET (32 caractères au moins) : preuve de travail ALTCHA à la connexion ; vide, aucune.
 # En local : docker compose -f docker-compose.demo.yml -f docker-compose.demo.local.yml up --build, puis
 # http://localhost:5001.
 services:
@@ -43,6 +44,8 @@ services:
       LYVRE_DEMO_GAEC: ${LYVRE_DEMO_GAEC:-1}
       LYVRE_DEMO_REF: ${LYVRE_DEMO_REF:-latest}
       LYVRE_DEMO_CACHE_DIR: /app/demo-cache
+      LYVRE_DEMO_ALTCHA_SECRET: ${LYVRE_DEMO_ALTCHA_SECRET:-}
+      LYVRE_DEMO_ALTCHA_COST: ${LYVRE_DEMO_ALTCHA_COST:-1000}
       DEMO_ALLOWED_HOSTS: api.github.com,codeload.github.com
     volumes:
       - demo-cache:/app/demo-cache

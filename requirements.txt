@@ -18,6 +18,8 @@ openpyxl==3.1.*
 pymupdf==1.26.*
 numpy==2.*
 pillow==12.*
+# Preuve de travail ALTCHA de la connexion de la démonstration (app/demo_altcha.py), MIT, sans dépendance.
+altcha==2.5.*
 pytest==8.3.*
 pytest-flask==1.3.*
 google-analytics-data==0.18.*

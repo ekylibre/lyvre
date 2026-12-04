@@ -43,6 +43,9 @@ services:
       LYVRE_DEMO_CACHE_DIR: /app/demo-cache
       LYVRE_DEMO_ADMIN_TOKEN: ${LYVRE_DEMO_ADMIN_TOKEN:?requise}
       LYVRE_DEMO_SERVICE_KEY: ${LYVRE_DEMO_SERVICE_KEY:?requise}
+      # Preuve de travail ALTCHA à la connexion (app/demo_altcha.py) ; Infisical /demo-lyvre:ALTCHA_SECRET.
+      LYVRE_DEMO_ALTCHA_SECRET: ${LYVRE_DEMO_ALTCHA_SECRET:?requise}
+      LYVRE_DEMO_ALTCHA_COST: ${LYVRE_DEMO_ALTCHA_COST:-1000}
       DEMO_ALLOWED_HOSTS: api.github.com,codeload.github.com
     volumes:
       - lyvre-demo-cache:/app/demo-cache

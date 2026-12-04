@@ -6,7 +6,8 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   {%- if config.LYVRE_DEMO %}
   {%- set demo = config.LYVRE_DEMO_CREDENTIALS %}
-  <meta name="lyvre-demo" data-email="{{ demo.email }}" data-password="{{ demo.password }}">
+  <meta name="lyvre-demo" data-email="{{ demo.email }}" data-password="{{ demo.password }}"
+        data-altcha="{{ '1' if config.LYVRE_DEMO_ALTCHA else '' }}">
   {%- endif %}
   <title>Lyvre</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
