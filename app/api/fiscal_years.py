@@ -50,7 +50,10 @@ def fiscal_years_create():
         raise invalid("La fin de l'exercice doit suivre son début.", "end_date")
     from app.tenant import current_chart, current_instance
     instance = current_instance()
-    if current_chart() == "agri" and instance is not None and instance.bookkeeping == "simple" and \
+    from app.services import tax_profile
+    micro = current_chart() == "agri" and instance is not None and \
+        (instance.bookkeeping == "simple" or tax_profile.is_micro_ba(start))   # issue #2 : quel que soit le mode de tenue
+    if micro and \
             ((start.month, start.day, end.month, end.day) != (1, 1, 12, 31) or start.year != end.year):
         raise invalid("Micro-BA : l'exercice est l'année civile (du 01/01 au 31/12).", "end_date")  # lot AG1.d
     fy = FiscalYear(label=label[:50], start_date=start, end_date=end,

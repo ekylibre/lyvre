@@ -204,13 +204,33 @@ def instances_update(instance_id):
     notices = [notice(f"Instance « {label} » mise à jour.")]
     if "bookkeeping" in data and data["bookkeeping"] != inst.bookkeeping:
         _change_bookkeeping(inst, data["bookkeeping"])
-        if inst.chart == "agri" and inst.bookkeeping == "double":  # lot AG1.d : sortie du micro-BA
-            notices.append(notice("Sortie du micro-BA : ouvrez une période « réel » dans Structure › Fiscalité. Les "
-                                  "créances du bilan d'ouverture sont à réintégrer au résultat (CGI art. 72 E bis).",
-                                  "warning"))
+        if inst.chart == "agri" and inst.bookkeeping == "double":
+            if _ba_regime(inst) == "micro":  # issue #2 : partie double au micro-BA, le régime ne change pas
+                notices.append(notice("Partie double activée : le régime reste le micro-BA (bénéfice forfaitaire, "
+                                      "exercice civil). La reprise d'historique (FEC, Ekylibre) est disponible."))
+            else:  # lot AG1.d : sortie du micro-BA
+                notices.append(notice("Sortie du micro-BA : ouvrez une période « réel » dans Structure › Fiscalité. "
+                                      "Les créances du bilan d'ouverture sont à réintégrer au résultat "
+                                      "(CGI art. 72 E bis).", "warning"))
     db.session.commit()
     clear_engine_cache(inst.id)
     return jsonify(item=_instance(inst), notices=notices)
+
+
+def _ba_regime(inst) -> str | None:
+    """Régime BA en cours de l'instance, lu par son propre moteur (route sans instance) ; base illisible : None."""
+    from datetime import date
+
+    from sqlalchemy.exc import SQLAlchemyError
+    try:
+        with get_tenant_engine(inst).connect() as conn:
+            return conn.execute(text(
+                "SELECT value FROM tax_profiles WHERE kind = 'ba_regime' AND start_date <= :on "
+                "AND (end_date IS NULL OR end_date >= :on) ORDER BY start_date DESC LIMIT 1"),
+                {"on": date.today()}).scalar()
+    except SQLAlchemyError:
+        current_app.logger.warning("Instance %s : régime BA illisible.", inst.slug, exc_info=True)
+        return None
 
 
 def _change_bookkeeping(inst, mode):

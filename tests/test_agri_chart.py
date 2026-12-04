@@ -175,6 +175,25 @@ def test_create_micro_farm_is_simple(admin):
     assert inst.bookkeeping == "simple" and not inst.has_associates
 
 
+def test_create_micro_farm_in_double_entry(admin):
+    """Issue #2 : micro-BA tenu en partie double, pour reprendre un historique ; le régime reste le micro-BA."""
+    resp = admin.post("/api/v1/instances", json={
+        "slug": "ferme-micro-pd", "label": "Ferme", "chart": "agri", "legal_form_code": "EI", "ba_regime": "micro",
+        "bookkeeping": "double", "fy_start": "2027-01-01", "fy_end": "2027-12-31"})
+    assert resp.status_code == 201, resp.get_json()
+    assert Instance.query.filter_by(slug="ferme-micro-pd").one().bookkeeping == "double"
+    profiles = {(p.kind, p.value) for p in _tenant_rows("ferme-micro-pd", TaxProfile)}
+    assert ("ba_regime", "micro") in profiles
+
+
+def test_real_regime_ignores_simple_bookkeeping(admin):
+    resp = admin.post("/api/v1/instances", json={
+        "slug": "ferme-reel", "label": "Ferme", "chart": "agri", "legal_form_code": "EI", "ba_regime": "simplified",
+        "bookkeeping": "simple", "fy_start": "2027-01-01", "fy_end": "2027-12-31"})
+    assert resp.status_code == 201, resp.get_json()
+    assert Instance.query.filter_by(slug="ferme-reel").one().bookkeeping == "double"
+
+
 @pytest.mark.parametrize("extra,field", [
     ({"legal_form_code": ""}, "legal_form_code"),
     ({"ba_regime": ""}, "ba_regime"),

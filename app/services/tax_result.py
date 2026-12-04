@@ -168,12 +168,17 @@ def compute(fy: FiscalYear) -> dict:
         warnings += msa_ventilation.tax_warnings(fy, lines)
     if any(l.get("source") == "capital_gains" for l in lines):
         warnings.append("Plus-values : régime court / long terme et seuils de l'art. 151 septies à valider.")
+    from app.services import tax_profile
+    micro = not company_is and tax_profile.is_micro_ba(fy.end_date)   # issue #2 : partie double au micro-BA
+    if micro:
+        warnings.insert(0, "Micro-BA : ce résultat fiscal est une simulation « si vous étiez au réel ». Le bénéfice "
+                           "imposable est le bénéfice forfaitaire (moyenne des recettes après abattement).")
     return {"fiscal_year": {"id": fy.id, "label": fy.label, "end_date": fy.end_date.isoformat(), "status": fy.status},
             "accounting_result_cents": accounting, "lines": lines,
             "additions_cents": sum(l["amount_cents"] for l in lines if l["amount_cents"] > 0),
             "deductions_cents": -sum(l["amount_cents"] for l in lines if l["amount_cents"] < 0),
             "fiscal_result_before_ja_cents": before_ja, "fiscal_result_before_dep_cents": before_dep,
-            "fiscal_result_cents": total, "company_is": company_is, "associates": rows, "warnings": warnings,
+            "fiscal_result_cents": total, "company_is": company_is, "micro_ba": micro, "associates": rows, "warnings": warnings,
             "frozen": False, "frozen_at": None}
 
 

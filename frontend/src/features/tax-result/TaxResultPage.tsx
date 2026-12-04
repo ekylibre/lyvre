@@ -16,6 +16,7 @@ import { CowProvisionPanel } from "./CowProvisionPanel";
 import { DepPanel } from "./DepPanel";
 import { GainsCreditsPanel } from "./GainsCreditsPanel";
 import { LiassePanel } from "./LiassePanel";
+import { MicroBaSummary } from "../simple/MicroBaPanels";
 import { SpreadPanel } from "./SpreadPanel";
 import { ExplainButton } from "../assistant/AssistantDrawer";
 import { CalculatorLink } from "../tools/CalculatorLink";
@@ -24,7 +25,7 @@ export interface TaxLine { key: string; id?: number; kind?: string; label: strin
   source: string; link?: string; to_validate?: boolean }
 export interface TaxResultView {
   fiscal_year: { id: number; label: string; end_date: string; status: string }; accounting_result_cents: number; lines: TaxLine[];
-  additions_cents: number; deductions_cents: number; fiscal_result_cents: number; company_is: boolean; warnings: string[];
+  additions_cents: number; deductions_cents: number; fiscal_result_cents: number; company_is: boolean; micro_ba?: boolean; warnings: string[];
   frozen: boolean; frozen_at: string | null;
   associates: { associate_id: number; name: string; share_bp: number; basis: string; is_operator: boolean; fiscal_result_cents: number; ja_cents?: number }[];
   fiscal_result_before_ja_cents?: number;
@@ -56,7 +57,13 @@ export default function TaxResultPage() {
         <Select aria-label="Exercice" w={180} allowDeselect={false} value={fyId ? String(fyId) : null}
           data={years.items.map((y) => ({ value: String(y.id), label: `Exercice ${y.label}` }))} onChange={(x) => setParams({ fiscal_year: x ?? "" })} />
         {r.frozen && <Badge color="gray">Figé à la clôture</Badge>}
+        {r.micro_ba && <Badge color="paille">Simulation : si vous étiez au réel</Badge>}
       </FilterBar>
+      {r.micro_ba && (
+        <Paper withBorder p="md" mb="md">
+          <Title order={4} mb="xs">Micro-BA : bénéfice forfaitaire {r.fiscal_year.end_date.slice(0, 4)}</Title>
+          <MicroBaSummary year={r.fiscal_year.end_date.slice(0, 4)} />
+        </Paper>)}
       {r.warnings.map((w) => <Alert key={w} color="paille" mb="xs">{w}
         <ExplainButton question={`Résultat fiscal de l'exercice ${r.fiscal_year.label} : explique cette alerte et ce que je dois faire : « ${w} »`} /></Alert>)}
       <SimpleGrid cols={{ base: 2, sm: 4 }} mb="md">

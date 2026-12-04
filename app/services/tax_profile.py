@@ -126,6 +126,11 @@ def current_value(kind: str, on: date | None = None) -> str | None:
     return period.value if period else None
 
 
+def is_micro_ba(on: date | None = None) -> bool:
+    """Régime des bénéfices agricoles au micro-BA à cette date, quel que soit le mode de tenue (issue #2)."""
+    return current_value("ba_regime", on) == "micro"
+
+
 def _overlaps(kind, start, end, exclude_id=None) -> TaxProfile | None:
     for other in periods(kind):
         if other.id == exclude_id:

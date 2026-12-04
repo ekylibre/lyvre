@@ -26,7 +26,7 @@
 > - `app/services/agri_chart.map_pcga1986` ;
 > - `agri` ajouté aux énumérations (provisionnement, amorçage, menus, rôles avec 6578 / 7578 par défaut, Qonto recommandé, contreparties du solde bancaire, libellé du journal des modifications) ;
 > - **comptabilité simplifiée ouverte à `agri`** : garde, menus, catégories agricoles avec `excluded_from_micro` ;
-> - création d'instance : profil validé avant le provisioning (`app/services/agri_setup.py`), puis forme, régimes datés et premier exercice écrits dans la nouvelle base ; micro-BA → mode simple et exercice civil ;
+> - création d'instance : profil validé avant le provisioning (`app/services/agri_setup.py`), puis forme, régimes datés et premier exercice écrits dans la nouvelle base ; micro-BA → mode simple (ou partie double au choix, issue #2) et exercice civil ;
 > - formulaire en 3 blocs numérotés.
 >
 > Écarts avec la conception :
@@ -141,7 +141,7 @@
 |---|---|---|
 | C1 | Nouveau référentiel **`Instance.chart = "agri"`**, au même niveau que `asso`, `sci` et `societe` | Les menus, rôles, états et intégrations sont déjà pilotés par `chart` ; on ajoute une valeur, on ne crée pas de mécanisme |
 | C2 | **Plan agri = plan `societe` (PCG 2026) + comptes de l'art. 131-1 du titre 5 du Recueil 2026**, extraits du PDF par script et versionnés (`data/plan_comptable_agri.json`). En cas de conflit de numéro, **le titre 5 l'emporte** (§ 2.2) | Le règlement agricole complète le PCG (art. 111-2) ; même méthode que T1 (`scripts/build_pcg_chart.py`) ; aucune saisie ne dépend de Lexicon (AGD4) |
-| C3 | **Le régime BA choisit le mode de tenue** : micro-BA → `bookkeeping = "simple"` ; réel simplifié **et** réel normal → partie double **en engagement** (Q-A1). Le réel simplifié ne diffère qu'au niveau fiscal (liasse 2139, AG6) | Réutilise le mode simple du lot D et la bascule simple → double existante ; aucune base trésorerie à maintenir. C'est la pratique des cabinets constatée dans les FEC réels (401/411 lettrés) |
+| C3 | **Le régime BA choisit le mode de tenue** : micro-BA → `bookkeeping = "simple"` par défaut, ou `"double"` sur demande pour reprendre un historique (issue #2, `claudedocs/besoins_microba_partie_double_pieces.md` § MB ; les écrans fiscaux suivent alors le régime : forfait, résultat fiscal et liasse en simulation) ; réel simplifié **et** réel normal → partie double **en engagement** (Q-A1). Le réel simplifié ne diffère qu'au niveau fiscal (liasse 2139, AG6) | Réutilise le mode simple du lot D et la bascule simple → double existante ; aucune base trésorerie à maintenir. C'est la pratique des cabinets constatée dans les FEC réels (401/411 lettrés) |
 | C4 | **Profil fiscal daté** dans la base de l'instance : régimes (IR/IS, BA, TVA, base de tenue) par période et options datées | Un régime change en cours de vie (micro → réel, option IS) ; l'assistant (AG9) lira les dates de renonciation |
 | C5 | **Paramètres réglementaires** : valeurs datées et sourcées dans `data/regulatory/*.json` (versionnées), **surchargeables** dans la méta-base par l'administrateur | N1 : aucun seuil dans le code ; une valeur annuelle (A) peut être saisie sans livraison |
 | C6 | **Régularisations de clôture agricoles** (aides acquises en 441, MSA à payer en 4311, compensation 472 → 402/412) = **écritures d'inventaire** existantes (`closing.INVENTORY_KINDS`), contrepassées à l'ouverture | Le mécanisme (date de clôture, contrepassation automatique, étape « inventaire ») existe déjà |

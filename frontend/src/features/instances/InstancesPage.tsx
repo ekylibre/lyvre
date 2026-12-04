@@ -88,6 +88,7 @@ function CreateForm({ meta, onDone }: { meta: Meta | undefined; onDone: () => vo
                     <Select label="Régime des bénéfices agricoles" required data={meta.agri.ba_regimes}
                       {...form.getInputProps("ba_regime")} onChange={(v) => {
                         form.setFieldValue("ba_regime", v ?? "");
+                        form.setFieldValue("bookkeeping", v === "micro" ? "simple" : "double");
                         if (v === "micro") { // micro-BA : exercice civil
                           const year = new Date().getFullYear();
                           form.setFieldValue("fy_start", `${year}-01-01`);
@@ -95,8 +96,12 @@ function CreateForm({ meta, onDone }: { meta: Meta | undefined; onDone: () => vo
                         }
                       }} />)}
                 </SimpleGrid>
+                {micro && (
+                  <Select label="Tenue de la comptabilité" mt="sm" allowDeselect={false} {...form.getInputProps("bookkeeping")}
+                    description="Partie double : pour reprendre un historique tenu dans un autre logiciel ou par un comptable (FEC, Ekylibre). Le régime reste le micro-BA."
+                    data={[{ value: "simple", label: "Comptabilité simplifiée (recettes et dépenses)" }, { value: "double", label: "Partie double" }]} />)}
                 <Text size="xs" c="dimmed" mt={6}>{micro
-                  ? "Micro-BA : comptabilité simplifiée (recettes et dépenses), exercice civil."
+                  ? "Micro-BA : bénéfice forfaitaire, exercice civil."
                   : "Réel : partie double en engagement ; le régime se change ensuite dans Structure › Fiscalité."}</Text>
               </Fieldset>
               <Fieldset legend="3. Premier exercice">

@@ -39,12 +39,32 @@ describe("création d'une exploitation", () => {
     await user.click(await screen.findByRole("option", { name: "Entreprise individuelle" }));
     await user.click(screen.getByRole("combobox", { name: /Régime des bénéfices agricoles/ }));
     await user.click(await screen.findByRole("option", { name: "Micro-BA" }));
-    expect(screen.getByText(/comptabilité simplifiée \(recettes et dépenses\), exercice civil/)).toBeInTheDocument();
+    expect(screen.getByText(/Micro-BA : bénéfice forfaitaire, exercice civil/)).toBeInTheDocument();
+    // issue #2 : la tenue se choisit au micro-BA, simplifiée par défaut
+    expect(screen.getByRole("combobox", { name: /Tenue de la comptabilité/ })).toHaveValue("Comptabilité simplifiée (recettes et dépenses)");
     await user.type(screen.getByLabelText(/^Slug/), "ferme-micro");
     await user.type(screen.getByLabelText(/^Libellé/), "Ferme");
     await user.click(screen.getByRole("button", { name: "Créer l'instance" }));
     const year = new Date().getFullYear();
     await waitFor(() => expect(posted[0]).toMatchObject({ chart: "agri", legal_form_code: "EI", ba_regime: "micro",
-      income_tax: "IR", fy_start: `${year}-01-01`, fy_end: `${year}-12-31` }));
+      bookkeeping: "simple", income_tax: "IR", fy_start: `${year}-01-01`, fy_end: `${year}-12-31` }));
+  });
+
+  it("micro-BA en partie double (issue #2)", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<InstancesPage />, { session: { ...TEST_SESSION, user: { ...TEST_SESSION.user!, is_admin: true } },
+      route: "/instances/new" });
+    await user.click(await screen.findByRole("combobox", { name: /Plan comptable/ }));
+    await user.click(await screen.findByRole("option", { name: /Exploitation agricole/ }));
+    await user.click(screen.getByRole("combobox", { name: /^Forme/ }));
+    await user.click(await screen.findByRole("option", { name: "Entreprise individuelle" }));
+    await user.click(screen.getByRole("combobox", { name: /Régime des bénéfices agricoles/ }));
+    await user.click(await screen.findByRole("option", { name: "Micro-BA" }));
+    await user.click(screen.getByRole("combobox", { name: /Tenue de la comptabilité/ }));
+    await user.click(await screen.findByRole("option", { name: "Partie double" }));
+    await user.type(screen.getByLabelText(/^Slug/), "ferme-pd");
+    await user.type(screen.getByLabelText(/^Libellé/), "Ferme");
+    await user.click(screen.getByRole("button", { name: "Créer l'instance" }));
+    await waitFor(() => expect(posted.at(-1)).toMatchObject({ ba_regime: "micro", bookkeeping: "double" }));
   });
 });
