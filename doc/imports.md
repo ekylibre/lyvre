@@ -248,8 +248,15 @@ Le profil est détecté (SCI, exploitation agricole…) :
 
 - exercices et **à-nouveaux calculés** ;
 - écritures et TVA des achats et des ventes ;
-- tiers aux noms uniques ;
-- pièces de la période ;
+- tiers aux noms uniques, avec leur adresse, leur **e-mail** (l'adresse par défaut ; les autres en copie des envois
+  de factures) et leurs **téléphones** (dans les notes de la fiche) ;
+- comptes bancaires et **caisse** en espèces (compte 53) ;
+- pièces de la période : factures d'achat, relevés, et **PDF des ventes émises** par Ekylibre (la plus ancienne
+  impression de chaque facture, devis ou avoir, retrouvée par sa pièce jointe ou par son numéro) : la facture
+  ouverte dans Lyvre est celle qu'Ekylibre a produite. Une vente émise sans PDF dans la sauvegarde garde le PDF de
+  Lyvre ;
+- **articles vendus** dans la période : un produit de vente par article (unité, dernier prix, compte et TVA), lié
+  aux lignes de facture ;
 - emprunts : une fiche par emprunt non soldé avec le tableau d'échéances d'Ekylibre (`doc/emprunts.md`), comparé
   au solde du compte d'emprunt au rapport ;
 - TVA étrangère (OSS) ;

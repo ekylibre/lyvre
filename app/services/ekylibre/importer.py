@@ -117,6 +117,10 @@ def step_structure(ctx: Context) -> None:
         entity.siret, entity.vat_number, entity.iban = target.siret, target.vat_number, target.iban
         entity.address_line1, entity.postal_code, entity.city = target.address_line1, target.postal_code, target.city
         entity.account_code, entity.customer_account_code = target.supplier_code, target.customer_code
+        entity.email = entity.email or target.email
+        entity.billing_emails = entity.billing_emails or target.billing_emails
+        if target.phones and target.phones not in (entity.notes or ""):
+            entity.notes = "\n".join(filter(None, [entity.notes, f"Téléphone : {target.phones}"]))
         db.session.add(entity)
         ctx.entities[eky_id] = entity
     db.session.flush()
@@ -440,10 +444,15 @@ def _compare_cumulative(ctx: Context) -> list[str]:
 def step_bank(ctx: Context) -> None:
     data = ctx.data
     for cash in data.rows["cashes"]:
-        if cash.get("nature") != "bank_account":
-            continue
         account = ctx.accounts.get(data.account_number(cash["main_account_id"]))
         if account is None:
+            continue
+        if cash.get("nature") == "cash_box" and account.code.startswith("53"):   # caisse en espèces (lot D.1)
+            if not BankAccount.query.filter_by(account_id=account.id).first():
+                db.session.add(BankAccount(label=(cash.get("name") or "Caisse")[:100], kind="cash", account_id=account.id))
+                ctx.stats["cash_boxes"] += 1
+            continue
+        if cash.get("nature") != "bank_account":
             continue
         bank = BankAccount(label=cash["name"][:100], iban=(cash.get("iban") or "").replace(" ", "")[:34] or None,
                            kind="bank", account_id=account.id)
@@ -582,6 +591,7 @@ def step_sales(ctx: Context) -> None:
                   key=lambda s: (s.get("invoiced_at") or s.get("created_at"), int(s["id"])))
     for state, count in sorted(skipped.items()):
         ctx.notes.append(f"{count} pièce(s) de vente à l'état « {state} » dans Ekylibre non reprise(s) (Q6).")
+    units = {u["id"]: u for u in data.rows.get("units", [])}
     for row in rows:
         entity = ctx.entities.get(row["client_id"])
         if entity is None:
@@ -608,6 +618,17 @@ def step_sales(ctx: Context) -> None:
                                        total_cents=abs(cents(item.get("amount"))), account_id=account.id if account else None,
                                        vat_rate_bp=0 if ctx.profile.is_sci else (_rate_bp(ctx, item.get("tax_id")) or 0)))
             ctx.sale_lines[item["id"]] = line
+            if item.get("variant_id") and not ctx.profile.is_sci:   # catalogue : article vendu → produit de vente
+                variant = data.get("product_nature_variants", item["variant_id"]) or {}
+                name = (variant.get("name") or item.get("label") or "").strip()
+                if name:
+                    unit = (units.get(item.get("conditioning_unit_id")) or {}).get("name") or variant.get("unit_name")
+                    price = abs(cents(item.get("unit_pretax_amount"))) or None
+                    product = _shipment_product(ctx, name, unit, price, item)
+                    if price and draft is False:
+                        product.sale_price_cents = price          # ventes par date : le dernier prix pratiqué reste
+                    db.session.flush()
+                    line.product_id, line.unit = product.id, (product.unit or None)
         db.session.add(sale)
         db.session.flush()
         ctx.sales[row["id"]] = sale
@@ -918,8 +939,40 @@ def step_attachments(ctx: Context, source, year_from: int) -> None:
             ctx.notes.append(f"Achat {purchase.invoice_number} : {len(documents)} pièces, la première seule est reprise.")
     if not ctx.profile.is_sci:
         _statement_files(ctx, source, year_from)
+        _sale_files(ctx, source, year_from)
         _documents_left(ctx)
     db.session.flush()
+
+
+def _sale_files(ctx: Context, source, year_from: int) -> None:
+    """PDF des ventes émises par Ekylibre : la facture envoyée reste celle d'Ekylibre (Lyvre ne la refait pas).
+    La plus ancienne impression est gardée, rangée comme une facture émise par Lyvre (`ventes/<année>/`)."""
+    from werkzeug.utils import secure_filename
+
+    from app.services import attachments
+    reprints = 0
+    for eky_id, sale in ctx.sales.items():
+        if sale.status == "draft" or not sale.number or sale.issue_date is None or sale.issue_date.year < year_from:
+            continue
+        documents = ctx.data.sale_documents(ctx.data.by_id["sales"][eky_id])
+        found = next((f for f in (source.document_file(d["id"]) for d in documents)
+                      if f is not None and f[1].startswith(b"%PDF")), None)
+        if found is None:
+            ctx.stats["sale_files_missing"] += 1
+            continue
+        relative = f"ventes/{sale.issue_date.year}/{secure_filename(sale.number) or f'vente-{sale.id}'}.pdf"
+        target = attachments.instance_dir() / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(found[1])
+        sale.pdf_path = relative
+        ctx.stats["sale_files"] += 1
+        reprints += max(len(documents) - 1, 0)
+    if ctx.stats["sale_files"]:
+        ctx.notes.append(f"{ctx.stats['sale_files']} PDF de vente d'Ekylibre repris (la plus ancienne impression de chaque "
+                         f"pièce{f' ; {reprints} réimpression(s) laissée(s) dans la sauvegarde' if reprints else ''}).")
+    if ctx.stats["sale_files_missing"]:
+        ctx.notes.append(f"{ctx.stats['sale_files_missing']} vente(s) émise(s) sans PDF dans la sauvegarde : Lyvre "
+                         "produira le sien à l'ouverture.")
 
 
 def _statement_files(ctx: Context, source, year_from: int) -> None:
@@ -949,7 +1002,7 @@ def _statement_files(ctx: Context, source, year_from: int) -> None:
             ctx.stats["statement_files"] += 1
 
 
-DOCUMENT_KINDS = {"Sale": "pièce(s) de vente (PDF produits par Ekylibre ; Lyvre produit les siens)",
+DOCUMENT_KINDS = {"Sale": "pièce(s) de vente hors période ou en brouillon",
                   "JournalEntry": "pièce(s) d'écritures", "Payslip": "bulletin(s) de paie", "Parcel": "pièce(s) de livraisons",
                   "OutgoingPayment": "pièce(s) de règlements", "ProductNatureVariant": "pièce(s) d'articles",
                   "IncomingPayment": "pièce(s) d'encaissements"}
@@ -958,8 +1011,9 @@ DOCUMENT_KINDS = {"Sale": "pièce(s) de vente (PDF produits par Ekylibre ; Lyvre
 def _documents_left(ctx: Context) -> None:
     """Pièces d'Ekylibre que Lyvre ne range pas (pas de champ pièce sur ces objets) : nombres au rapport."""
     left = Counter()
-    for (kind, _id), rows in ctx.data.attachments.items():
-        if kind not in ("Purchase", "BankStatement"):
+    restored_sales = {eky_id for eky_id, sale in ctx.sales.items() if sale.pdf_path}
+    for (kind, resource_id), rows in ctx.data.attachments.items():
+        if kind not in ("Purchase", "BankStatement") and not (kind == "Sale" and resource_id in restored_sales):
             left[kind] += len(rows)
     for kind, count in sorted(left.items()):
         ctx.notes.append(f"Non repris, reste dans la sauvegarde : {count} {DOCUMENT_KINDS.get(kind, f'pièce(s) « {kind} »')}.")

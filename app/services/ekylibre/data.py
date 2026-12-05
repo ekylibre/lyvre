@@ -74,6 +74,11 @@ class EkyData:
         for att in self.rows["attachments"]:
             if not att.get("deleted_at"):
                 self.attachments[(att["resource_type"], att["resource_id"])].append(att)
+        # Impressions d'Ekylibre rattachées par leur clé (numéro de la pièce), sans ligne `attachments`.
+        self.documents_by_key = defaultdict(list)
+        for document in sorted(self.rows.get("documents", []), key=lambda d: (d.get("created_at") or "", int(d["id"]))):
+            if document.get("key"):
+                self.documents_by_key[(document.get("nature"), document["key"])].append(document)
         self.statement_items_by_entry = {i["journal_entry_id"]: i for i in self.rows["bank_statement_items"]
                                          if i.get("journal_entry_id")}
         self.items_by_letter = defaultdict(list)
@@ -217,6 +222,15 @@ class EkyData:
     def documents_of(self, resource_type, resource_id) -> list[dict]:
         return [self.get("documents", a["document_id"]) for a in self.attachments.get((resource_type, resource_id), [])
                 if self.get("documents", a["document_id"])]
+
+    def sale_documents(self, sale: dict) -> list[dict]:
+        """PDF d'une vente, le plus ancien d'abord : pièces jointes, sinon impressions d'Ekylibre de même numéro
+        (`sales_invoice` pour une facture ou un avoir, `sales_estimate` pour un devis)."""
+        attached = self.documents_of("Sale", sale["id"])
+        if attached:
+            return attached
+        nature = "sales_estimate" if sale.get("state") == "estimate" else "sales_invoice"
+        return self.documents_by_key.get((nature, sale.get("number")), []) if sale.get("number") else []
 
     def entities_used(self) -> set[str]:
         """Tiers utiles : fournisseurs, clients, payeurs de la période, associés, tiers des comptes mouvementés."""
