@@ -166,13 +166,20 @@ ou « Manquant », et le PDF qui s'ouvre dans le navigateur.
 
 - **Compte Qonto** : « Récupérer les relevés » télécharge les relevés des mois **terminés** de l'exercice
   en cours ; chaque synchronisation le fait aussi. Un relevé inchangé n'est pas retéléchargé ; un relevé
-  modifié par Qonto **remplace** le précédent. Lecture seule chez Qonto ; une erreur sur les relevés
-  n'empêche pas la synchronisation.
-- **Autre compte bancaire** : « Déposer un relevé » (mois d'un exercice ouvert, PDF de 10 Mo au plus) ;
-  un dépôt pour un mois déjà rempli le remplace.
+  modifié par Qonto **remplace** le précédent récupéré de Qonto. Un relevé **déposé à la main** n'est jamais
+  remplacé : s'il diffère de celui de Qonto, il est gardé et l'écart signalé. Lecture seule chez Qonto ; une
+  erreur sur les relevés n'empêche pas la synchronisation.
+- **Déposer des relevés** (issue #3) : un ou plusieurs PDF de 10 Mo au plus, un par mois, pour **tout mois
+  passé**, que l'exercice soit ouvert, clôturé ou antérieur au premier exercice. Le mois est lu dans le nom du
+  fichier (`2024-05`, `202405`, `05-2024`, `mai 2024`…) et se corrige avant l'envoi. Sur un compte Qonto, seuls
+  les mois **antérieurs au premier relevé récupéré de Qonto** se déposent.
+- **Remplacement** : sur un exercice ouvert, un dépôt pour un mois déjà rempli le remplace. Sur un exercice
+  **clôturé**, le dépôt est en ajout seul : il faut d'abord **retirer** le relevé.
+- **Retirer** un relevé : motif obligatoire ; le relevé sort du mois mais reste conservé (ligne et fichier) ;
+  l'administrateur le retrouve sous « Relevés retirés ». Un nouveau relevé peut alors être déposé.
 - Les relevés sont rangés dans le dossier de l'instance (`uploads/<instance>/releves/`), compris dans les
   sauvegardes. **Personne ne les supprime** ; un compte qui a des relevés ne se supprime plus. Le
-  comptable les consulte, sans récupérer ni déposer.
+  comptable les consulte, sans récupérer, déposer ni retirer.
 - L'[archive pour l'expert-comptable](cloture.md) les reprend avec le FEC.
 
 ## Après les imports : le rapprochement

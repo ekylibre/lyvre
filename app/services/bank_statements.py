@@ -10,6 +10,10 @@
 - **Stockage** : `instance/uploads/<instance>/releves/<id du compte>/<AAAA-MM>.pdf`, chemin construit
   ici et vérifié dans le dossier de l'instance ; écriture dans un fichier temporaire puis renommage.
   Le lien Qonto n'est jamais conservé. Aucune suppression (R6).
+- **Dépôt** (issue #3, RB) : tout mois passé (jusqu'au mois en cours), exercice ouvert, clôturé ou absent. Sur un
+  compte Qonto, seulement avant le premier relevé récupéré de Qonto (`qonto_start`) ; la synchronisation ne
+  remplace jamais un relevé déposé et signale l'écart. Sur un mois d'exercice clôturé, ajout seul : un relevé
+  présent ne se remplace qu'après un **retrait tracé** (`remove`, motif obligatoire, ligne et fichier gardés).
 """
 from __future__ import annotations
 
@@ -73,6 +77,20 @@ def _root() -> Path:
     return attachments.instance_dir()
 
 
+def active(bank_account_id: int, period: date) -> BankStatement | None:
+    """Relevé en vigueur du mois (non retiré)."""
+    return BankStatement.query.filter_by(bank_account_id=bank_account_id, period=period, removed_at=None).first()
+
+
+def _free_path(bank_account: BankAccount, period: date) -> str:
+    """Chemin du fichier d'un nouveau relevé ; `AAAA-MM-2.pdf`… si un relevé retiré garde déjà le premier."""
+    relative, n = relative_path(bank_account, period), 1
+    while BankStatement.query.filter_by(file_path=relative).first() is not None:
+        n += 1
+        relative = relative_path(bank_account, period).removesuffix(".pdf") + f"-{n}.pdf"
+    return relative
+
+
 def relative_path(bank_account: BankAccount, period: date) -> str:
     return f"{STATEMENTS_DIR}/{bank_account.id}/{period:%Y-%m}.pdf"
 
@@ -106,12 +124,12 @@ def save(bank_account: BankAccount, period: date, content: bytes, *, source: str
     label = f"{period:%m/%Y}"
     _check_pdf(content, label)
     digest = hashlib.sha256(content).hexdigest()
-    statement = BankStatement.query.filter_by(bank_account_id=bank_account.id, period=period).first()
+    statement = active(bank_account.id, period)
     if statement is not None and statement.sha256 == digest:
         statement.qonto_id = qonto_id or statement.qonto_id
         statement.file_size = len(content)
         return statement, "unchanged"
-    relative = relative_path(bank_account, period)
+    relative = statement.file_path if statement is not None else _free_path(bank_account, period)
     _write(relative, content)
     now = datetime.utcnow()
     outcome = "replaced" if statement is not None else "new"
@@ -149,21 +167,23 @@ def _download(client, item: dict) -> bytes:
 
 def fetch_qonto(bank_account: BankAccount, client=None, user_id: int | None = None,
                 today: date | None = None) -> dict:
-    """Relevés Qonto des mois visés : `{new, replaced, unchanged, errors}` ; commit. Les erreurs d'un
-    relevé n'arrêtent pas les autres ; une erreur de la liste remonte (QontoError)."""
+    """Relevés Qonto des mois visés : `{new, replaced, unchanged, kept, errors}` ; commit. Un relevé déposé à la
+    main n'est jamais remplacé (RB1bis) : s'il diffère de celui de Qonto, il est gardé et l'écart signalé
+    (`kept`). Les erreurs d'un relevé n'arrêtent pas les autres ; une erreur de la liste remonte (QontoError)."""
     from app.services import qonto_client
     from app.services.qonto_client import QontoError
 
     if not bank_account.qonto_account_id:
         raise StatementError("Ce compte bancaire n'est pas rattaché à Qonto.")
-    result = {"new": 0, "replaced": 0, "unchanged": 0, "errors": []}
+    result = {"new": 0, "replaced": 0, "unchanged": 0, "kept": [], "errors": []}
     wanted = months(current_fiscal_year(today), today)
     if not wanted:
         return result
     client = client or qonto_client.from_app_config()
     items = client.list_statements(bank_account.qonto_account_id, _qonto_period(wanted[0]), _qonto_period(wanted[-1]))
     stored = {s.period: s for s in BankStatement.query.filter(BankStatement.bank_account_id == bank_account.id,
-                                                              BankStatement.period.in_(wanted))}
+                                                              BankStatement.period.in_(wanted),
+                                                              BankStatement.removed_at.is_(None))}
     for item in items:
         period = _parse_period(item.get("period"))
         if period not in wanted or (item.get("bank_account_id") not in (None, bank_account.qonto_account_id)):
@@ -173,6 +193,13 @@ def fetch_qonto(bank_account: BankAccount, client=None, user_id: int | None = No
         if known is not None and known.source == SOURCE_QONTO and known.qonto_id == item.get("id") \
                 and known.file_size == file.get("file_size"):
             result["unchanged"] += 1
+            continue
+        if known is not None and known.source != SOURCE_QONTO:
+            if known.file_size == file.get("file_size"):
+                result["unchanged"] += 1
+            else:
+                result["kept"].append(f"Relevé {period:%m/%Y} : le relevé déposé est conservé ; celui de Qonto "
+                                      "est différent (à comparer, puis retirer le relevé déposé s'il est erroné).")
             continue
         try:
             content = _download(client, item)
@@ -193,17 +220,34 @@ def fetch_qonto(bank_account: BankAccount, client=None, user_id: int | None = No
 
 # ------------------------------------------------------------------ dépôt (lot RQ3)
 
-def upload_months(today: date | None = None) -> list[date]:
-    """Mois d'un relevé déposable : mois des exercices ouverts, jusqu'au mois en cours (plus récent d'abord)."""
-    today = today or date.today()
-    current = today.replace(day=1)
-    out = set()
-    for fy in FiscalYear.query.filter(FiscalYear.closed.is_(False)):
-        day = fy.start_date.replace(day=1)
-        while day <= min(fy.end_date, today):
-            out.add(day)
-            day = (day + timedelta(days=32)).replace(day=1)
-    return sorted((d for d in out if d <= current), reverse=True)
+FIRST_MONTH = date(1990, 1, 1)
+
+
+def qonto_start(bank_account: BankAccount) -> date | None:
+    """Premier mois dont Qonto a fourni le relevé (compte Qonto) : le dépôt manuel s'arrête avant (RB1bis)."""
+    if not bank_account.qonto_account_id:
+        return None
+    return (db.session.query(db.func.min(BankStatement.period))
+            .filter(BankStatement.bank_account_id == bank_account.id, BankStatement.source == SOURCE_QONTO,
+                    BankStatement.removed_at.is_(None)).scalar())
+
+
+def upload_window(bank_account: BankAccount, today: date | None = None) -> dict | None:
+    """Mois déposables (RB1) : `{first, last}` (1ers du mois, bornes comprises) ; None pour une caisse."""
+    if bank_account.kind != "bank":
+        return None
+    last = (today or date.today()).replace(day=1)
+    start = qonto_start(bank_account)
+    if start is not None:
+        last = min(last, (start - timedelta(days=1)).replace(day=1))
+    return {"first": FIRST_MONTH, "last": last} if last >= FIRST_MONTH else None
+
+
+def closed_fiscal_year(period: date) -> FiscalYear | None:
+    """Exercice clôturé qui couvre le mois, s'il y en a un."""
+    end = (period + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    return (FiscalYear.query.filter(FiscalYear.closed.is_(True), FiscalYear.start_date <= end,
+                                    FiscalYear.end_date >= period).first())
 
 
 def parse_month(text: str | None) -> date | None:
@@ -217,24 +261,43 @@ def parse_month(text: str | None) -> date | None:
 
 def store_upload(bank_account: BankAccount, period_text: str | None, file_storage, user_id: int | None = None,
                  today: date | None = None) -> tuple[BankStatement, str]:
-    """Relevé PDF déposé pour un compte **hors Qonto** (sur un compte Qonto, la synchronisation le
-    remplacerait) ; remplace celui du mois (R4) ; commit. StatementError sinon."""
-    if bank_account.qonto_account_id:
-        raise StatementError("Ce compte est rattaché à Qonto : ses relevés se récupèrent depuis Qonto.")
+    """Relevé PDF déposé pour un mois passé (RB1) ; commit. Exercice ouvert : remplace celui du mois (R4) ;
+    exercice clôturé : ajout seul (RB2). Compte Qonto : mois antérieurs au premier relevé Qonto (RB1bis).
+    StatementError sinon."""
     if bank_account.kind != "bank":
         raise StatementError("Une caisse n'a pas de relevé de compte.")
     period = parse_month(period_text)
     if period is None:
         raise StatementError("Choisissez le mois du relevé.")
-    if period not in upload_months(today):
-        raise StatementError(f"Le mois {period:%m/%Y} n'appartient pas à un exercice ouvert (ou n'a pas commencé).")
+    window = upload_window(bank_account, today)
+    start = qonto_start(bank_account)
+    if start is not None and period >= start:
+        raise StatementError(f"Ce compte reçoit ses relevés de Qonto depuis {start:%m/%Y} : seuls les mois "
+                             "antérieurs se déposent à la main.")
+    if window is None or not window["first"] <= period <= window["last"]:
+        raise StatementError(f"Le mois {period:%m/%Y} n'a pas commencé.")
     if file_storage is None or not file_storage.filename:
         raise StatementError("Choisissez le fichier PDF du relevé.")
     content = file_storage.stream.read(MAX_SIZE + 1)
+    current, closed = active(bank_account.id, period), closed_fiscal_year(period)
+    if current is not None and closed is not None and current.sha256 != hashlib.sha256(content).hexdigest():
+        raise StatementError(f"L'exercice {closed.label} est clôturé : le relevé de {period:%m/%Y} ne se remplace "
+                             "pas. Retirez-le d'abord (avec un motif), puis déposez le nouveau.")
     statement, outcome = save(bank_account, period, content, source=SOURCE_UPLOAD,
                               file_name=Path(file_storage.filename).name[:255], user_id=user_id)
     db.session.commit()
     return statement, outcome
+
+
+def remove(statement: BankStatement, reason: str | None, user_id: int | None) -> BankStatement:
+    """Retrait tracé (RB2), motif obligatoire ; la ligne et le fichier restent. Sans commit."""
+    reason = (reason or "").strip()
+    if not reason:
+        raise StatementError("Motif du retrait obligatoire.")
+    if statement.removed:
+        raise StatementError("Relevé déjà retiré.")
+    statement.removed_at, statement.removed_by_user_id, statement.removed_reason = datetime.utcnow(), user_id, reason[:300]
+    return statement
 
 
 # ------------------------------------------------------------------ consultation
@@ -242,16 +305,22 @@ def store_upload(bank_account: BankAccount, period_text: str | None, file_storag
 def overview(bank_account: BankAccount, today: date | None = None) -> list[dict]:
     """Mois de l'exercice en cours (manquants compris) et relevés stockés d'autres mois, du plus récent
     au plus ancien : `{period, statement}` (statement nul si manquant)."""
-    stored = {s.period: s for s in bank_account.statements}
+    stored = {s.period: s for s in bank_account.statements.filter(BankStatement.removed_at.is_(None))}
     periods = set(months(current_fiscal_year(today), today)) | set(stored)
     return [{"period": p, "statement": stored.get(p)} for p in sorted(periods, reverse=True)]
+
+
+def removed(bank_account: BankAccount) -> list[BankStatement]:
+    """Relevés retirés (historique, administrateur), du plus récent au plus ancien."""
+    return (bank_account.statements.filter(BankStatement.removed_at.isnot(None))
+            .order_by(BankStatement.period.desc(), BankStatement.removed_at.desc()).all())
 
 
 # ------------------------------------------------------------------ archive pour l'expert-comptable (lot RQ4)
 
 def for_fiscal_year(fy: FiscalYear) -> list[BankStatement]:
     return (BankStatement.query.filter(BankStatement.period >= fy.start_date.replace(day=1),
-                                       BankStatement.period <= fy.end_date)
+                                       BankStatement.period <= fy.end_date, BankStatement.removed_at.is_(None))
             .order_by(BankStatement.bank_account_id, BankStatement.period).all())
 
 

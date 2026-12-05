@@ -939,7 +939,7 @@ def _statement_files(ctx: Context, source, year_from: int) -> None:
                 ctx.notes.append(f"Relevé {statement.get('number') or ''} du {period:%m/%Y} ({bank.label}) : "
                                  "fichier absent de l'archive ou pas en PDF, non repris.")
                 continue
-            if BankStatement.query.filter_by(bank_account_id=bank.id, period=period).first() is not None:
+            if bank_statements.active(bank.id, period) is not None:
                 ctx.notes.append(f"Relevé {statement.get('number') or ''} du {period:%m/%Y} ({bank.label}) : "
                                  "un relevé de ce mois est déjà repris (un par mois dans Lyvre), non repris.")
                 continue

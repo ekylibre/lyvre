@@ -77,7 +77,7 @@ def test_months_of_the_current_fiscal_year():
 def test_fetch_stores_then_skips_unchanged_and_replaces_changed(bank):
     ba, fake = bank["ba"], bank["fake"]
     result = bank_statements.fetch_qonto(ba)
-    assert result == {"new": 3, "replaced": 0, "unchanged": 0, "errors": []}
+    assert result == {"new": 3, "replaced": 0, "unchanged": 0, "kept": [], "errors": []}
     assert fake.calls[0] == ("list", "qa-1", "07-2026", "10-2026")
     july = BankStatement.query.filter_by(period=date(2026, 7, 1)).one()
     assert july.file_path == f"releves/{ba.id}/2026-07.pdf" and july.qonto_id == "st-07-2026"
@@ -185,12 +185,10 @@ def _post(client, ba_id, period, content, name="releve.pdf"):
     return client.post(f"/api/v1/bank-accounts/{ba_id}/statements", data=data, content_type="multipart/form-data")
 
 
-def test_upload_on_a_non_qonto_account_then_replace(bank, monkeypatch):
+def test_upload_on_a_non_qonto_account_then_replace(bank):
     client, other = bank["client"], _other(bank)
-    monkeypatch.setattr(bank_statements, "upload_months",
-                        lambda today=None, _u=bank_statements.upload_months: _u(TODAY))
-    months = client.get(f"/api/v1/bank-accounts/{other.id}/statements").get_json()["upload_months"]
-    assert months == ["2026-11", "2026-10", "2026-09", "2026-08", "2026-07"]
+    upload = client.get(f"/api/v1/bank-accounts/{other.id}/statements").get_json()["upload"]
+    assert upload == {"first": "1990-01", "last": f"{date.today():%Y-%m}", "qonto_from": None}
     resp = _post(client, other.id, "2026-10", PDF_V1, "CA-octobre.pdf")
     assert resp.status_code == 201 and resp.get_json()["notices"][0]["message"] == "Relevé de 10/2026 déposé."
     statement = BankStatement.query.filter_by(bank_account_id=other.id).one()
@@ -202,15 +200,11 @@ def test_upload_on_a_non_qonto_account_then_replace(bank, monkeypatch):
     assert BankStatement.query.count() == 1
 
 
-def test_upload_refusals(bank, monkeypatch):
+def test_upload_refusals(bank):
     client, other = bank["client"], _other(bank)
-    monkeypatch.setattr(bank_statements, "upload_months",
-                        lambda today=None, _u=bank_statements.upload_months: _u(TODAY))
-    assert client.get(f"/api/v1/bank-accounts/{bank['ba'].id}/statements").get_json()["upload_months"] == []
     cases = [
-        (bank["ba"].id, "2026-10", PDF_V1, "rattaché à Qonto"),
-        (other.id, "2026-12", PDF_V1, "n'appartient pas"),     # mois pas commencé
-        (other.id, "2025-10", PDF_V1, "n'appartient pas"),     # hors exercice ouvert
+        (other.id, "2099-01", PDF_V1, "n'a pas commencé"),
+        (other.id, "1989-12", PDF_V1, "n'a pas commencé"),
         (other.id, "octobre", PDF_V1, "Choisissez le mois"),
         (other.id, "2026-10", None, "Choisissez le fichier"),
         (other.id, "2026-10", b"GIF89a", "n'est pas un PDF"),
@@ -267,3 +261,61 @@ def test_accountant_archive_with_fec_and_accountant_role(app, login_as, monkeypa
     assert archive.read("808534283FEC20270630.txt").startswith(b"JournalCode")
     assert "FEC : 808534283FEC20270630.txt" in archive.read("LISEZMOI.txt").decode()
     assert bank["client"].get("/fiscal-years/999/accountant-archive.zip").status_code == 404
+
+
+# ------------------------------------------------------------------ issue #3 (RB) : mois passés, exercice clos, Qonto
+
+def test_any_past_month_even_before_the_first_fiscal_year(bank):
+    other = _other(bank)
+    assert _post(bank["client"], other.id, "2019-03", PDF_V1).status_code == 201   # aucun exercice en 2019
+    items = bank["client"].get(f"/api/v1/bank-accounts/{other.id}/statements").get_json()["items"]
+    assert "2019-03" in [i["period"] for i in items if i["statement"]]
+
+
+def test_closed_fiscal_year_is_add_only_then_traced_removal(bank):
+    client, other = bank["client"], _other(bank)
+    db.session.add(FiscalYear(label="2024", start_date=date(2024, 1, 1), end_date=date(2024, 12, 31), closed=True))
+    db.session.commit()
+    assert _post(client, other.id, "2024-05", PDF_V1).status_code == 201
+    assert _post(client, other.id, "2024-05", PDF_V1).get_json()["notices"][0]["message"].endswith("déjà déposé.")
+    refused = _post(client, other.id, "2024-05", PDF_V2)
+    assert refused.status_code == 422 and "Retirez-le d'abord" in refused.get_json()["error"]["message"]
+    first = BankStatement.query.filter_by(bank_account_id=other.id).one()
+    url = f"/api/v1/bank-accounts/{other.id}/statements/{first.id}/remove"
+    assert client.post(url, json={"reason": " "}).status_code == 422
+    assert client.post(url, json={"reason": "Relevé d'un autre compte"}).status_code == 200
+    assert client.post(url, json={"reason": "encore"}).status_code == 422          # déjà retiré
+    assert _post(client, other.id, "2024-05", PDF_V2).status_code == 201
+    second = BankStatement.query.filter_by(bank_account_id=other.id, removed_at=None).one()
+    assert second.id != first.id and second.file_path == f"releves/{other.id}/2024-05-2.pdf"
+    db.session.refresh(first)
+    assert first.removed_reason == "Relevé d'un autre compte" and bank_statements.path_for(first).read_bytes() == PDF_V1
+    assert [s.id for s in bank_statements.for_fiscal_year(FiscalYear.query.filter_by(label="2024").one())] == [second.id]
+    body = client.get(f"/api/v1/bank-accounts/{other.id}/statements").get_json()
+    assert body["removed"] == []                                                    # trésorier : pas d'historique
+    assert client.get(f"/bank-statements/{first.id}.pdf").status_code == 404
+
+
+def test_removed_statements_are_listed_and_served_to_the_admin(app, login_as, monkeypatch, tmp_path):
+    bank = _bank(app, login_as, monkeypatch, tmp_path, role="admin")
+    client, other = bank["client"], _other(bank)
+    _post(client, other.id, "2026-08", PDF_V1)
+    statement = BankStatement.query.one()
+    client.post(f"/api/v1/bank-accounts/{other.id}/statements/{statement.id}/remove", json={"reason": "Doublon"})
+    body = client.get(f"/api/v1/bank-accounts/{other.id}/statements").get_json()
+    assert [(r["period"], r["removed_reason"]) for r in body["removed"]] == [("2026-08", "Doublon")]
+    assert client.get(f"/bank-statements/{statement.id}.pdf").status_code == 200
+    assert _post(client, other.id, "2026-08", PDF_V2).status_code == 201           # exercice ouvert : nouveau dépôt
+
+
+def test_qonto_account_manual_months_before_qonto_and_sync_keeps_them(bank):
+    client, ba = bank["client"], bank["ba"]
+    assert _post(client, ba.id, "2026-10", PDF_V2, "octobre-banque.pdf").status_code == 201   # avant toute synchro
+    result = bank_statements.fetch_qonto(ba, today=TODAY)
+    assert result["new"] == 2 and len(result["kept"]) == 1 and "10/2026" in result["kept"][0]
+    october = BankStatement.query.filter_by(bank_account_id=ba.id, period=date(2026, 10, 1)).one()
+    assert october.source == "upload" and bank_statements.path_for(october).read_bytes() == PDF_V2
+    assert client.get(f"/api/v1/bank-accounts/{ba.id}/statements").get_json()["upload"]["qonto_from"] == "2026-07"
+    refused = _post(client, ba.id, "2026-08", PDF_V1)
+    assert refused.status_code == 422 and "depuis 07/2026" in refused.get_json()["error"]["message"]
+    assert _post(client, ba.id, "2026-06", PDF_V1).status_code == 201
