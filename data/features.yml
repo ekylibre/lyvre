@@ -235,11 +235,13 @@ features:
     domain: compta
     title: Pièces justificatives
     text: PDF ou photo joints à l'écriture, même validée ou d'un exercice clôturé, dépôt groupé apparié par la référence de pièce, filtre « sans pièce », retrait tracé avec motif, pièces dans l'archive de l'expert-comptable.
+    since: 2026.12.1
   - id: emprunts
     domain: compta
     title: Emprunts
     text: Registre des emprunts, tableau d'amortissement calculé (différé, assurance) ou repris de la banque, rapprochement avec les comptes 16 et 66, échéancier pluriannuel.
   # --- Banque
+    since: 2026.12.1
   - id: import-bancaire
     domain: banque
     title: Relevés importés
@@ -292,6 +294,7 @@ features:
     title: Livraisons et commandes
     text: Bons de livraison saisis au téléphone et facturés à plusieurs sur une facture, commandes et commandes permanentes, écrans « À livrer » et « À facturer », rôle livreur limité aux bons.
   # --- Baux
+    since: 2026.12.1
   - id: assistant-bail
     domain: baux
     structures: [sci]
@@ -492,10 +495,12 @@ features:
     domain: pilotage
     title: Éditions comptables
     text: Balance avec sous-totaux, grand livre, journaux et centralisateur, balance âgée, immobilisations et amortissements, stocks ; en PDF, Excel, LibreOffice ou CSV ; export FEC à tout moment, brouillards compris, sans rien valider.
+    since: 2026.12.1
   - id: plaquette
     domain: pilotage
     title: Plaquette et annexe
     text: Comptes annuels en un PDF (couverture, sommaire, états N / N-1, compte de résultat détaillé), annexe rédigée ou pré-rédigée par l'assistant, archivée à la clôture.
+    since: 2026.12.1
   - id: reprise
     domain: pilotage
     title: Reprise d'historique

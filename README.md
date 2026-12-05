@@ -15,7 +15,7 @@ Hébergé chez vous.
 
 **[lyvre.org](https://lyvre.org)** · **[Essayer la démo](https://demo.lyvre.org)** · [Installer](#démarrage-rapide)
 
-<!-- version -->[![Version 2026.11.6](https://img.shields.io/badge/version-2026.11.6-2f6b4f)](CHANGELOG.md)<!-- /version -->
+<!-- version -->[![Version 2026.12.1](https://img.shields.io/badge/version-2026.12.1-2f6b4f)](CHANGELOG.md)<!-- /version -->
 [![Site lyvre.org](https://img.shields.io/badge/site-lyvre.org-2f6b4f)](https://lyvre.org)
 [![Licence AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-2f6b4f)](LICENSE)
 [![Auto-hébergé](https://img.shields.io/badge/auto--h%C3%A9berg%C3%A9-Docker-3a4440)](doc/docker.md)
@@ -323,6 +323,10 @@ Nouveautés), sur [lyvre.org/nouveautes](https://lyvre.org/nouveautes/) (avec un
 [CHANGELOG.md](CHANGELOG.md), actions requises à la mise à jour en tête. Les dernières :
 
 <!-- news -->
+- **2026.12.1 — Éditions comptables, emprunts, livraisons et pièces justificatives** (05/12/2026)
+  - Pièces justificatives des écritures — un PDF ou une photo se joint à une écriture depuis sa fiche, même validée ou d'un exercice clôturé, sans rien changer aux montants.
+  - Pièces en masse — Écritures › « Déposer des pièces » rattache des fichiers ou des archives zip aux écritures de l'exercice d'après leur nom, qui reprend la référence de pièce (F123.pdf, F123-2.pdf…).
+  - Éditions comptables — chaque édition (balance, grand livre, bilan, compte de résultat, SIG, biens vivants) s'exporte en PDF, Excel, LibreOffice ou CSV, avec l'en-tête officiel, la pagination et les…
 - **2026.11.6 — Comptabilité agricole et sociétés** (18/11/2026)
   - Facturation électronique — l'écran e-reporting indique la date à laquelle l'émission et l'e-reporting deviennent obligatoires pour l'entreprise : 1er septembre 2026 pour une grande entreprise ou une…
   - Accès API et serveur MCP — Configuration › Accès API crée des clés par usage (par exemple « Aiffel — saisie terrain »), rattachées à un membre de la structure et jamais plus puissantes que son rôle…
@@ -333,9 +337,6 @@ Nouveautés), sur [lyvre.org/nouveautes](https://lyvre.org/nouveautes/) (avec un
   - Compta › Déclarations de TVA — le menu réapparaît pour les instances dont un exercice prépare la TVA (il était masqué en production).
 - **2026.11.3 — Correctif : saisie d'une facture d'achat sans fichier** (01/11/2026)
   - Achats › Nouvelle facture — le lien « Saisir sans fichier » ouvre de nouveau le formulaire vide (il fallait recharger la page).
-- **2026.11.2 — Factures réglées en plusieurs fois** (01/11/2026)
-  - Une facture se règle en plusieurs fois — acomptes, échéancier, virements échelonnés.
-  - « Rattacher à une facture » dans Banque › Transactions — une ligne de relevé règle (ou encaisse) en tout ou partie une facture d'achat ou de vente déjà saisie, avec le restant après rattachement.
 
 Toutes les versions : [CHANGELOG.md](CHANGELOG.md) · [lyvre.org/nouveautes](https://lyvre.org/nouveautes/)
 <!-- /news -->
