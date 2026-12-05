@@ -43,7 +43,7 @@ Hébergé chez vous.
   <tr>
     <td width="25%" valign="top"><b>📒 Comptabilité complète</b><br><sub>Partie double au clavier ou comptabilité simplifiée, plan associatif, SCI, agricole ou général, lettrage, immobilisations.</sub></td>
     <td width="25%" valign="top"><b>🏦 Banque sans ressaisie</b><br><sub>Qonto ou OFX, rapprochement au clavier avec suggestions, règles, factures lues automatiquement.</sub></td>
-    <td width="25%" valign="top"><b>✅ Prêt pour l'expert-comptable</b><br><sub>Écritures validées intangibles, clôture guidée, à-nouveaux, FEC conforme, accès en lecture seule.</sub></td>
+    <td width="25%" valign="top"><b>✅ Prêt pour l'expert-comptable</b><br><sub>Écritures validées intangibles, pièces jointes, clôture guidée, FEC conforme, éditions et plaquette en PDF, accès en lecture seule.</sub></td>
     <td width="25%" valign="top"><b>🔐 Libre et chez vous</b><br><sub>AGPL-3.0, une base par structure, sauvegardes avec les pièces, aucune donnée envoyée sans intégration activée.</sub></td>
   </tr>
 </table>
@@ -165,12 +165,14 @@ Hébergé chez vous.
 - **Comptabilité simplifiée** : Recettes et dépenses par catégorie, passage en partie double sans ressaisie.
 - **Écritures intangibles** : Validation par lots, écritures corrigées par extourne, historique, verrouillage de période.
 - **Lettrage et immobilisations** : Lettrage automatique ou au clavier, à-nouveaux détaillés, immobilisations et amortissements, charges et produits constatés d'avance, contributions volontaires en nature.
+- **Pièces justificatives** : PDF ou photo joints à l'écriture, même validée ou d'un exercice clôturé, dépôt groupé apparié par la référence de pièce, filtre « sans pièce », retrait tracé avec motif, pièces dans l'archive de l'expert-comptable.
+- **Emprunts** : Registre des emprunts, tableau d'amortissement calculé (différé, assurance) ou repris de la banque, rapprochement avec les comptes 16 et 66, échéancier pluriannuel.
 </details>
 
 <details>
 <summary><b>🏦 Banque et caisse</b></summary>
 
-- **Relevés importés** : Import OFX et synchronisation Qonto, dédoublonnés, opérations annulées gérées, relevés de compte conservés.
+- **Relevés importés** : Import OFX et synchronisation Qonto, dédoublonnés, opérations annulées gérées ; relevés de compte conservés, déposés pour tout mois passé, même d'un exercice clôturé.
 - **Rapprochement au clavier** : Suggestions classées, rapprochement en masse et annulable, règles de catégorisation proposées depuis un mois.
 - **Factures réglées en plusieurs fois** : Acomptes, échéanciers et virements échelonnés rattachés à une facture d'achat ou de vente.
 - **Caisse et trésorerie** : Caisse en espèces et dépôts en banque, solde bancaire face au solde comptable, prévisionnel de trésorerie sur 12 mois.
@@ -190,6 +192,7 @@ Hébergé chez vous.
 - **Devis, factures et avoirs** : Numérotés, PDF Factur-X, journal des ventes, envoi par e-mail, relances et factures récurrentes.
 - **Encaissements rapprochés** : Facture encaissée depuis le relevé, TVA à l'encaissement ou sur les débits.
 - **Facturation électronique** : Envoi et réception par une plateforme agréée (SUPER PDP), e-reporting, autofactures et décomptes de coopérative.
+- **Livraisons et commandes** : Bons de livraison saisis au téléphone et facturés à plusieurs sur une facture, commandes et commandes permanentes, écrans « À livrer » et « À facturer », rôle livreur limité aux bons.
 </details>
 
 <details>
@@ -212,7 +215,7 @@ Hébergé chez vous.
 <summary><b>🌾 Exploitation agricole</b></summary>
 
 - **Plan « Exploitation agricole »** : EI, EARL, GAEC, SCEA, création en trois étapes (forme, impôt et régime, premier exercice), bilan et compte de résultat agricoles, soldes intermédiaires de gestion, annexe des biens vivants.
-- **Micro-BA ou réel** : Livre des recettes du micro-BA, récapitulatif sur trois ans et bénéfice forfaitaire, simulation micro-BA ou réel et alerte de changement de régime.
+- **Micro-BA ou réel** : Livre des recettes du micro-BA, récapitulatif sur trois ans et bénéfice forfaitaire, simulation micro-BA ou réel et alerte de changement de régime ; au micro-BA, tenue simplifiée ou en partie double, résultat fiscal et liasse en simulation.
 - **Articles et règles agricoles** : Engrais, semences, aliments, animaux avec compte et taux de TVA proposés ; règles bancaires MSA, ASP, FranceAgriMer et fermages.
 - **Inventaire de clôture** : Stocks ligne par ligne au coût réel, au coût standard ou au prix de détail, valeur fiscale (méthode forfaitaire, stock bloqué), écriture de stock sans extourne à l'ouverture.
 - **Avances aux cultures** : Une fiche par culture en terre, valorisée sur vos barèmes par hectare et par mois ou au coût réel des charges retenues.
@@ -245,7 +248,9 @@ Hébergé chez vous.
 
 - **Tableau de bord** : Résultat, facturé, encours, carte « À traiter » ; budget prévu / réalisé, comptabilité par projet, rapport d'activité.
 - **Clôture guidée** : Assistant en étapes, clôture provisoire puis définitive, affectation du résultat, FEC et archive pour l'expert-comptable.
-- **Reprise d'historique** : FEC, tableur, export Ekylibre, restauration d'une sauvegarde Ekylibre.
+- **Éditions comptables** : Balance avec sous-totaux, grand livre, journaux et centralisateur, balance âgée, immobilisations et amortissements, stocks ; en PDF, Excel, LibreOffice ou CSV ; export FEC à tout moment, brouillards compris, sans rien valider.
+- **Plaquette et annexe** : Comptes annuels en un PDF (couverture, sommaire, états N / N-1, compte de résultat détaillé), annexe rédigée ou pré-rédigée par l'assistant, archivée à la clôture.
+- **Reprise d'historique** : FEC seul ou avec ses pièces dans une archive, tableur, export Ekylibre, restauration d'une sauvegarde Ekylibre (emprunts et livraisons compris).
 </details>
 
 <details>

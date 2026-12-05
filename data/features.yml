@@ -16,7 +16,7 @@ highlights:
     text: Qonto ou OFX, rapprochement au clavier avec suggestions, règles, factures lues automatiquement.
   - emoji: ✅
     title: Prêt pour l'expert-comptable
-    text: Écritures validées intangibles, clôture guidée, à-nouveaux, FEC conforme, accès en lecture seule.
+    text: Écritures validées intangibles, pièces jointes, clôture guidée, FEC conforme, éditions et plaquette en PDF, accès en lecture seule.
   - emoji: 🔐
     title: Libre et chez vous
     text: AGPL-3.0, une base par structure, sauvegardes avec les pièces, aucune donnée envoyée sans intégration activée.
@@ -195,7 +195,7 @@ domains:
   - id: pilotage
     emoji: 📊
     title: Pilotage et clôture
-    intro: Ce qui reste à faire, le résultat au fil de l'année, puis une clôture guidée jusqu'au FEC.
+    intro: Ce qui reste à faire, le résultat au fil de l'année, puis une clôture guidée jusqu'au FEC et à la plaquette.
     captures:
       - file: tableau-de-bord.png
         alt: Tableau de bord, à traiter, résultat, facturé et encours clients
@@ -231,11 +231,19 @@ features:
     domain: compta
     title: Lettrage et immobilisations
     text: Lettrage automatique ou au clavier, à-nouveaux détaillés, immobilisations et amortissements, charges et produits constatés d'avance, contributions volontaires en nature.
+  - id: pieces-justificatives
+    domain: compta
+    title: Pièces justificatives
+    text: PDF ou photo joints à l'écriture, même validée ou d'un exercice clôturé, dépôt groupé apparié par la référence de pièce, filtre « sans pièce », retrait tracé avec motif, pièces dans l'archive de l'expert-comptable.
+  - id: emprunts
+    domain: compta
+    title: Emprunts
+    text: Registre des emprunts, tableau d'amortissement calculé (différé, assurance) ou repris de la banque, rapprochement avec les comptes 16 et 66, échéancier pluriannuel.
   # --- Banque
   - id: import-bancaire
     domain: banque
     title: Relevés importés
-    text: Import OFX et synchronisation Qonto, dédoublonnés, opérations annulées gérées, relevés de compte conservés.
+    text: Import OFX et synchronisation Qonto, dédoublonnés, opérations annulées gérées ; relevés de compte conservés, déposés pour tout mois passé, même d'un exercice clôturé.
   - id: rapprochement
     domain: banque
     title: Rapprochement au clavier
@@ -279,6 +287,10 @@ features:
     domain: ventes
     title: Facturation électronique
     text: Envoi et réception par une plateforme agréée (SUPER PDP), e-reporting, autofactures et décomptes de coopérative.
+  - id: livraisons
+    domain: ventes
+    title: Livraisons et commandes
+    text: Bons de livraison saisis au téléphone et facturés à plusieurs sur une facture, commandes et commandes permanentes, écrans « À livrer » et « À facturer », rôle livreur limité aux bons.
   # --- Baux
   - id: assistant-bail
     domain: baux
@@ -326,7 +338,7 @@ features:
     group: Plan et états
     structures: [agri]
     title: Micro-BA ou réel
-    text: Livre des recettes du micro-BA, récapitulatif sur trois ans et bénéfice forfaitaire, simulation micro-BA ou réel et alerte de changement de régime.
+    text: Livre des recettes du micro-BA, récapitulatif sur trois ans et bénéfice forfaitaire, simulation micro-BA ou réel et alerte de changement de régime ; au micro-BA, tenue simplifiée ou en partie double, résultat fiscal et liasse en simulation.
     since: 2026.11.6
   - id: catalogue-agricole
     domain: agri
@@ -476,10 +488,18 @@ features:
     domain: pilotage
     title: Clôture guidée
     text: Assistant en étapes, clôture provisoire puis définitive, affectation du résultat, FEC et archive pour l'expert-comptable.
+  - id: editions
+    domain: pilotage
+    title: Éditions comptables
+    text: Balance avec sous-totaux, grand livre, journaux et centralisateur, balance âgée, immobilisations et amortissements, stocks ; en PDF, Excel, LibreOffice ou CSV ; export FEC à tout moment, brouillards compris, sans rien valider.
+  - id: plaquette
+    domain: pilotage
+    title: Plaquette et annexe
+    text: Comptes annuels en un PDF (couverture, sommaire, états N / N-1, compte de résultat détaillé), annexe rédigée ou pré-rédigée par l'assistant, archivée à la clôture.
   - id: reprise
     domain: pilotage
     title: Reprise d'historique
-    text: FEC, tableur, export Ekylibre, restauration d'une sauvegarde Ekylibre.
+    text: FEC seul ou avec ses pièces dans une archive, tableur, export Ekylibre, restauration d'une sauvegarde Ekylibre (emprunts et livraisons compris).
   # --- Agents et API
   - id: cles-api
     domain: api

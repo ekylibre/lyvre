@@ -128,6 +128,19 @@ Le formulaire de création propose un **plan comptable** (`chart`), mémorisé d
 | `asso` (défaut) | `data/plan_comptable_asso.json` — 783 comptes | Association loi 1901 |
 | `sci` | `data/plan_comptable_sci.json` — 576 comptes | Société civile immobilière |
 | `societe` | `data/plan_comptable_societe.json` — 837 comptes (PCG 2026) | Société commerciale (SAS, SASU) |
+| `agri` | `data/plan_comptable_agri.json` — plan « Exploitation agricole » (Recueil PCG 2026) | EI, EARL, GAEC, SCEA ; création en trois étapes (forme, impôt et régime, premier exercice) |
+
+**Exploitation agricole : tenue et régime (issue #2).** Le mode de tenue (`instances.bookkeeping`) et le régime
+d'imposition (profil fiscal daté `ba_regime`) sont indépendants :
+
+- au **réel**, la tenue est en partie double ;
+- au **micro-BA**, la création propose la tenue **simplifiée** (par défaut) ou en **partie double**. Passer en
+  partie double plus tard ne change pas le régime : le message le confirme et rappelle la reprise d'historique ;
+- le premier exercice suit l'année civile dès que le régime est micro, quelle que soit la tenue ;
+- au micro-BA tenu en partie double, **Résultat fiscal** et la **liasse 2139** s'affichent en **simulation** (« si
+  vous étiez au réel », badge et exports titrés « Simulation »), à ne pas déposer ; le bénéfice forfaitaire et le
+  récapitulatif micro-BA restent sur le même écran. Les recettes du récapitulatif sont alors les produits
+  comptabilisés (classe 7), pas les encaissements : un avertissement le rappelle.
 
 Le plan comptable de l'instance courante (`app.tenant.current_chart()`) pilote :
 

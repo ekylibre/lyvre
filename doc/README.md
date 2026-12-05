@@ -1,6 +1,6 @@
 # Lyvre — Documentation
 
-Application web de comptabilité pour associations loi 1901 (plan comptable des associations) et SCI (plan comptable général adapté aux SCI). Le plan comptable est choisi par instance. Présentation, captures et démarrage rapide : [README du projet](../README.md) ; page publique **À propos** (`/about`) dans l'application.
+Application web de comptabilité pour associations loi 1901 (plan comptable des associations), SCI (plan comptable général adapté aux SCI), sociétés commerciales (PCG 2026) et exploitations agricoles (plan « Exploitation agricole »). Le plan comptable est choisi par instance. Présentation, captures et démarrage rapide : [README du projet](../README.md) ; page publique **À propos** (`/about`) dans l'application.
 
 ## Sommaire
 
@@ -15,18 +15,18 @@ Application web de comptabilité pour associations loi 1901 (plan comptable des 
 | [Modèles](models.md) | Schéma de base de données, tables, relations |
 | [Routes](routes.md) | Référence complète de toutes les URLs |
 | [Services](services.md) | Logique métier : comptabilité, imports, rapprochement |
-| [Imports](imports.md) | Guide import OFX (banque) et CSV Odoo, restauration d'une sauvegarde Ekylibre |
+| [Imports](imports.md) | Guide import OFX (banque) et CSV Odoo, relevés de compte (dépôt de tout mois passé, retrait tracé), reprise d'un FEC avec ses pièces, pièces en masse, restauration d'une sauvegarde Ekylibre |
 | [Base documentaire](base_documentaire/README.md) | Cadrage (sans code) d'une base de connaissances comptables par référentiel (PCG, ANC 2018-06, SCI) et d'un assistant contextuel : besoins, fiches, règles YAML, architecture, plan |
 | [Déclarations de TVA](tva.md) | CA3 mensuelle calculée depuis les écritures codées (codes de TVA, autoliquidation, ventes hors de France), contrôles, liquidation 44551 / 44567, dépôt sur TeleDEC et verrouillage du mois |
 | [Échéancier des exploitations](agenda.md) | Résumé du lundi par e-mail (commande `flask agenda send-weekly`, timer systemd ou cron, relais SMTP Brevo), destinataires et désabonnement |
 | [Clôturer un exercice](cloture.md) | Assistant de clôture : contrôles, inventaire, fonds dédiés, FEC, clôture provisoire / définitive, à-nouveaux, affectation |
-| [États financiers](reports.md) | Balance, grand livre, Bilan, Compte de résultat (asso / SCI) |
-| [Saisie et rapprochement](saisie_rapprochement.md) | Écrans au clavier : saisie d'écriture, espace de rapprochement, raccourcis |
+| [États financiers](reports.md) | Balance, grand livre, Bilan, Compte de résultat ; exports PDF, XLSX, ODS, CSV ; journaux, balance âgée, immobilisations, amortissements, échéancier des emprunts, stocks ; export FEC ; plaquette et annexe des comptes annuels |
+| [Saisie et rapprochement](saisie_rapprochement.md) | Écrans au clavier : saisie d'écriture, pièces justificatives, espace de rapprochement, raccourcis |
 | [Factures d'achat](achats.md) | Factures fournisseurs Qonto ou saisies (lecture Factur-X / PDF / OCR, pièce jointe) : catalogue, TVA de l'exercice, comptabilisation en engagement, règlements Qonto ou OFX |
 | [Immobilisations](immobilisations.md) | Registre, composants, plans linéaire / dégressif (année de 360 jours, méthodes d'Ekylibre), dotations à la clôture, mise en service, cession et rebut, annexe |
 | [Emprunts](emprunts.md) | Registre des emprunts, tableau d'amortissement calculé (différé, assurance) ou importé de la banque, rapprochement avec les comptes 16 et 66 |
 | [Lettrage](lettrage.md) | Comptes de tiers : lettrage automatique des factures et règlements, à la main au clavier, partiel, écart, propositions, à-nouveaux détaillés, FEC |
-| [Ventes](ventes.md) | Devis, factures et avoirs (numérotation continue, PDF Factur-X, journal VE), encaissements et relances, factures récurrentes, baux et quittances, avec ou sans Qonto ; abonnements d'achat dans [Factures d'achat](achats.md#abonnements) |
+| [Ventes](ventes.md) | Livraisons et commandes (bons facturés à plusieurs), devis, factures et avoirs (numérotation continue, PDF Factur-X, journal VE), encaissements et relances, factures récurrentes, baux et quittances, avec ou sans Qonto ; abonnements d'achat dans [Factures d'achat](achats.md#abonnements) |
 | [Sirene](sirene.md) | API Sirene v4 de l'INSEE : pré-remplissage de la Structure et des tiers, quota, cache, nomenclatures |
 | [Intégrations](integrations.md) | Qonto, SMTP, Stancer, Odoo, SUPER PDP (une seule plateforme agréée à la fois), HelloAsso, Google Analytics, Facebook : proposées selon la structure, désactivées par défaut, silencieuses quand elles sont désactivées, message quand une action en a besoin |
 - [Signature électronique des baux : serveur Documenso](signature_documenso.md)
@@ -50,8 +50,11 @@ Application web de comptabilité pour associations loi 1901 (plan comptable des 
 - **Import Odoo** — CSV de lignes de facturation, table de staging avant comptabilisation
 - **Comptabilité simplifiée** (associations) — Mode de tenue choisi par instance : recettes et dépenses par catégorie sans débit ni crédit (écritures en partie double générées), relevé importé catégorisé et rapproché, règles par catégorie ; écrans de partie double masqués
 - **Caisse** — Compte de trésorerie en espèces (53x) à côté des comptes bancaires : mouvements saisis, solde courant, dépôt en banque par le compte 581 (ni recette ni dépense), contrôle de clôture des virements internes
+- **Pièces justificatives** — PDF ou photo joints à une écriture, même validée ou d'un exercice clôturé ; dépôt groupé apparié par la référence de pièce (fichiers ou zip), archive « FEC + pièces » à la reprise, filtre « sans pièce », retrait tracé avec motif ; relevés de compte déposés pour tout mois passé, ajout seul sur un exercice clôturé
+- **Emprunts** — Registre, tableau d'amortissement calculé (différé, assurance) ou importé de la banque, rapprochement avec les comptes 16 et 66, échéancier pluriannuel, reprise d'Ekylibre
+- **Livraisons** — Bons de livraison facturés à plusieurs, commandes et commandes permanentes, écrans « À livrer » et « À facturer », rôle livreur, livraisons non facturées à la clôture
 - **Rapprochement bancaire** — Espace de travail au clavier : suggestions notées (compte bancaire, montant, date), rapprochement en un geste ou en masse, création d'écriture en panneau latéral, règles sur la sélection, annulation (Ctrl+Z), contrôles de montant et de compte
-- **États financiers** — Balance, grand livre, Bilan et Compte de résultat au format du plan de l'instance (associatif ou SCI) avec comparaison N/N-1 ; chaque compte compté une seule fois, tiers ventilés selon le sens du solde, bilan équilibré avant comme après clôture
+- **États financiers** — Balance (ordre du plan, sous-totaux, total), grand livre, Bilan et Compte de résultat au format du plan de l'instance avec comparaison N/N-1, exportés en PDF, Excel, LibreOffice ou CSV ; journaux, balance âgée, immobilisations, amortissements, stocks ; export FEC à tout moment ; plaquette des comptes annuels et annexe ; chaque compte compté une seule fois, tiers ventilés selon le sens du solde, bilan équilibré avant comme après clôture
 - **Projets / activités** — Axe analytique unique : projet sur les lignes d'écriture (saisie, fiche avec affectation et **ventilation** d'une ligne sur plusieurs projets, même rapprochée), les lignes de facture d'achat et les règles ; liste des projets avec charges, produits et résultat, par exercice
 - **Reçus fiscaux** (associations) — paramètres (éligibilité déclarée avec déclaration de responsabilité, articles du CGI, comptes de dons, signataire et signature, mentions requises vérifiées avant activation) ; dons de l'année repris par donateur (résolu depuis la banque ou le compte de tiers, ou choisi), dons en nature ; émission annuelle ou par don en arrière-plan, numérotation continue sans trou, PDF figé aux mentions des Cerfa 11580*05 (particuliers) et 16216*01 (entreprises), envoi par email, annulation motivée et réémission, état annuel (export tableur) ; adresse et nature des donateurs dans la fiche des tiers
 - **Prévisionnel de trésorerie** — 12 mois glissants : soldes actuels (banques, caisses), factures d'achat et clients non réglées, budget restant, saisies manuelles répétées ; graphique, détail par mois, alerte de solde négatif (aussi au tableau de bord)
