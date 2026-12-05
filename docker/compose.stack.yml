@@ -51,6 +51,9 @@ services:
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       PASSWORD_LOGIN: ${PASSWORD_LOGIN:-all}
       EXPORT_SIGNING_KEY: ${EXPORT_SIGNING_KEY:-}
+      # Jeu d'exemple des Instances (POST /accounts/{id}/sample) : archives de ekylibre/demo-data gardées
+      # dans le volume (le dossier par défaut, /app/demo-cache, n'est inscriptible que sur la pile de démo).
+      LYVRE_DEMO_CACHE_DIR: /app/instance/demo-cache
     # Pas de NAT reflection chez Eyona : les noms publics (Keycloak, l'autre Lyvre d'un transfert) sont
     # joints par le Traefik du LAN (même correctif que Fourmy).
     extra_hosts:
