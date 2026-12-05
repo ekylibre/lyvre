@@ -17,6 +17,109 @@ next:
     mensuelle).
   tech: agri_setup.parse et initialize (champs facultatifs siren et vat_regime, validés comme dans organization
     et tax_profile ; FiscalYear.vat_liable et vat_period d'après agri_setup.VAT_PERIODS) ; meta() expose vat_regimes.
+- kind: new
+  text: Pièces justificatives des écritures — un PDF ou une photo se joint à une écriture depuis sa fiche, même validée
+    ou d'un exercice clôturé, sans rien changer aux montants ; les pièces de l'achat, du décompte ou de la vente
+    d'origine s'y affichent aussi. La liste des écritures montre le nombre de pièces et filtre les écritures « sans
+    pièce » (hors à-nouveaux et écritures de clôture). Une pièce se retire avec un motif ; elle reste conservée et
+    l'administrateur la retrouve dans l'historique. L'archive pour l'expert-comptable emporte les pièces.
+  tech: 'table entry_attachments (migration e8f0a2c4b6d9), services/entry_attachments.py, routes /api/v1/entries/<id>/attachments
+    (dépôt, retrait, fichier), filtre pieces=missing ; accountant_archive pieces/ et pieces/index.csv (issue #3, PR #26).'
+- kind: new
+  text: 'Pièces en masse — Écritures › « Déposer des pièces » rattache des fichiers ou des archives zip aux écritures de
+    l''exercice d''après leur nom, qui reprend la référence de pièce (F123.pdf, F123-2.pdf…). Un écran de contrôle
+    montre les pièces appariées, celles qui visent plusieurs écritures (à choisir) et celles sans écriture (à
+    rechercher) ; rien n''est rattaché avant « Rattacher ». La reprise d''un FEC accepte aussi une archive « FEC +
+    pièces » : les pièces sont jointes après l''import.'
+  tech: 'services/piece_matching.py, POST /api/v1/fiscal-years/<id>/attachments/match et /attach, zip accepté par
+    /api/v1/imports/fec (issue #3, PR #27).'
+- kind: improved
+  text: 'Relevés de compte — un relevé se dépose pour tout mois passé, que l''exercice soit ouvert, clôturé ou antérieur
+    au premier exercice, et plusieurs PDF se déposent d''un coup, le mois lu dans le nom du fichier. Sur un exercice
+    clôturé, un relevé ne se remplace pas : on le retire d''abord, avec un motif, puis on dépose le nouveau. Un compte
+    Qonto accepte les relevés déposés à la main pour les mois antérieurs à son premier relevé Qonto ; la
+    synchronisation ne remplace jamais un relevé déposé et signale l''écart.'
+  tech: 'bank_statements.upload_window, qonto_start, closed_fiscal_year, remove ; index unique partiel
+    uq_bank_statements_active (migration c4d6e8f0a2b4) ; POST /api/v1/bank-accounts/<id>/statements/<sid>/remove ;
+    upload_months remplacé par upload (issue #3, PR #28).'
+- kind: fixed
+  text: Documents — un relevé de compte remplacé disparaissait de la liste des documents ; il y figure de nouveau.
+  tech: 'documents._bank_statements filtre removed_at au lieu de replaced_at (PR #28).'
+- kind: improved
+  structure: agri
+  text: Micro-BA tenu en partie double — à la création d'une exploitation au micro-BA, la tenue se choisit
+    (simplifiée par défaut, ou partie double). En partie double, le résultat fiscal et la liasse 2139 s'affichent en
+    simulation « si vous étiez au réel », à ne pas déposer, à côté du bénéfice forfaitaire ; le récapitulatif micro-BA
+    reste disponible.
+  tech: 'agri_setup.FarmProfile.micro_bookkeeping, tax_profile.is_micro_ba ; liasse SIMULATION_NOTICE, tax_result
+    micro_ba ; exercice calendaire selon le régime et non la tenue (issue #2, PR #25).'
+- kind: new
+  text: 'Éditions comptables — chaque édition (balance, grand livre, bilan, compte de résultat, SIG, biens vivants)
+    s''exporte en PDF, Excel, LibreOffice ou CSV, avec l''en-tête officiel, la pagination et les reports d''une page
+    à l''autre. Nouvelles éditions : journaux et journal centralisateur, balance âgée des clients et fournisseurs,
+    liste des immobilisations avec rapprochement avec la comptabilité, simulation des amortissements sur cinq ans,
+    détail des stocks et compte de résultat détaillé.'
+  tech: 'GET /api/v1/reports/<édition>/export.<format> et /view (WeasyPrint, rendu par paquets parallèles), écran
+    générique /reports/editions/<édition> (lots B et D, PR #16 et #18).'
+- kind: improved
+  text: Balance — les comptes sont triés dans l'ordre du plan (703 après 40109), avec des sous-totaux par classe et
+    par compte à 3 chiffres, un total général et une alerte si la balance est déséquilibrée.
+  tech: 'services/balance.py, paramètres sort et subtotals de /reports/balance (lot A, PR #15).'
+- kind: new
+  text: Export FEC à tout moment — Éditions › Export FEC produit le fichier d'un exercice ouvert, brouillards compris,
+    sans valider aucune écriture ; le fichier est alors marqué provisoire. Une synthèse (lignes, totaux, anomalies)
+    précède le téléchargement ; une vue tableur de contrôle est aussi proposée.
+  tech: 'page /reports/fec, numérotation provisoire annulée après production, fichier figé servi après clôture
+    définitive (lot C, PR #17).'
+- kind: new
+  text: Plaquette des comptes annuels — un seul PDF avec couverture, sommaire, identification de la structure et
+    états N / N-1 (compte de résultat, bilan, SIG, compte de résultat détaillé, immobilisations, amortissements,
+    échéancier des emprunts, stocks), pages optionnelles (balance, grand livre, journaux, balance âgée). Après la
+    clôture définitive, l'administrateur l'archive ; elle est ensuite servie telle quelle.
+  tech: '/reports/plaquette, POST /api/v1/reports/plaquette/archive, empreinte SHA-256 sur l''exercice (migration
+    d5f7a9b1c3e5) (lot E, PR #19).'
+- kind: new
+  text: Annexe des comptes annuels — faits marquants, règles et méthodes, événements postérieurs et commentaire de
+    gestion se rédigent à la main ou se pré-rédigent à la demande par l'assistant, à partir des seuls chiffres de
+    l'exercice ; l'origine de chaque section reste affichée. Validée, l'annexe entre dans la plaquette.
+  tech: 'table annex_sections, fiscal_years.annex_validated_*, assistant_conversations.purpose (migration e6a8b0c2d4f6)
+    (lot F, PR #20).'
+- kind: new
+  text: Emprunts — registre des emprunts (capital, taux, périodicité, différé partiel ou total, assurance, comptes 16,
+    66 et 61-62), tableau d'amortissement calculé ou collé depuis celui de la banque, rapprochement de l'exercice
+    avec les comptes, et échéancier pluriannuel dans les éditions et la plaquette. La restauration d'une sauvegarde
+    Ekylibre reprend les emprunts.
+  tech: 'tables loans et loan_installments (migration f7b9c1d3e5a7), pages /loans/, édition echeancier, step_loans
+    de la restauration Ekylibre (F7a et F7b, PR #22 et #23).'
+- kind: new
+  text: 'Livraisons — module à activer dans Structure : bons de livraison numérotés, saisis au téléphone, facturés à
+    plusieurs sur une seule facture ou en facturation mensuelle ; commandes clients et commandes permanentes
+    (hebdomadaires ou bimensuelles) avec les écrans « À livrer » et « À facturer » ; livraisons non facturées
+    comptabilisées à la clôture ; rôle « livreur » limité aux bons et aux commandes. La restauration d''une
+    sauvegarde Ekylibre reprend les livraisons.'
+  tech: 'has_deliveries, modules L1 à L5 (claudedocs/design_livraisons.md), 4 migrations (PR #6 et #8).'
+- kind: improved
+  text: Restauration d'une sauvegarde Ekylibre — l'écart d'arrondi des à-nouveaux va au report à nouveau, une
+    écriture (de clôture par exemple) peut être exclue des à-nouveaux, et les reports d'Ekylibre au premier jour
+    d'un exercice tiennent lieu d'ouverture au lieu d'être comptés deux fois.
+  tech: 'ekylibre/checks.is_opening (RG, REPO, intitulé « nouveau »), opening.compute depuis last_report (PR #6 et #21).'
+- kind: fixed
+  text: Restauration d'une sauvegarde Ekylibre — une immobilisation dont le compte n'avait aucun mouvement dans la
+    période faisait échouer l'import ; son compte est maintenant repris.
+  tech: 'report.plan ajoute le compte de chaque fiche d''immobilisation (PR #13).'
+- kind: fixed
+  structure: agri
+  text: Compte de résultat agricole — les transferts de charges (comptes 79) figurent dans les reprises et transferts
+    de charges ; le résultat du compte de résultat est de nouveau celui du bilan.
+  tech: 'ligne « Reprises… transferts de charges » ; test de couverture des classes 6 et 7 par référentiel (PR #21).'
+- kind: fixed
+  text: Factures Factur-X — une quantité ronde (7 280 par exemple) s'écrivait en notation scientifique, refusée par
+    le schéma.
+  tech: 'BT-129 sans exposant (PR #7).'
+- kind: fixed
+  text: Exports tableur — un nom de feuille contenant « / » (« Rapprochement au 31/12/2025 ») faisait échouer l'export
+    Excel.
+  tech: 'noms de feuille nettoyés des caractères interdits par Excel (PR #23).'
 versions:
 - version: 2026.11.6
   date: 2026-11-18
