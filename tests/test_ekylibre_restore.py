@@ -348,7 +348,12 @@ def test_period_documents_loan_and_foreign_vat(app, tmp_path, monkeypatch):
     statement = BankStatement.query.one()                                     # 2024 hors période : non repris
     assert (statement.period, statement.source, statement.file_name) == (date(2025, 3, 1), "ekylibre", "releve-2025-03.pdf")
     assert ctx.stats["statement_files"] == 1 and ctx.stats["attachments"] == 1
-    assert any("1 pièce(s) de vente" in n for n in ctx.notes)
+    from app.models import Sale
+    from app.services import sale_documents
+    issued = Sale.query.filter(Sale.status != "draft").first()               # PDF de la vente émise par Ekylibre
+    assert ctx.stats["sale_files"] == 1 and sale_documents.pdf_file(issued).read_bytes().startswith(b"%PDF")
+    assert any("1 PDF de vente d'Ekylibre repris" in n for n in ctx.notes)
+    assert not any("pièce(s) de vente" in n for n in ctx.notes)
     assert sorted(l.vat_rate_bp for l in SaleLine.query) == [1000, 2100]
     text = report.render(data, plan, [], str(archive), dry_run=False, imported=ctx, profile=std)
     loans = text.split("## Emprunts")[1].split("##")[0]
@@ -520,3 +525,68 @@ def test_computed_opening_starts_from_the_last_report(farm):
     computed = opening.compute(data)
     assert computed.balances == {"51200000": 180000, "10100000": -150000}       # 500 + 1000 + 300 ; 999 écarté
     assert any("report d'Ekylibre du 01/01/2024" in n for n in computed.notes)
+
+
+def contacts_sql():
+    """Coordonnées des tiers, caisse en espèces, article vendu et PDF de vente rattaché par sa clé (sans pièce jointe)."""
+    return [
+        copy_block("accounts", ["id", "number", "name"], [(15, "53000000", "Caisse")]),
+        copy_block("journal_entries", ["id", "journal_id", "financial_year_id", "number", "state", "printed_on", "name"], [
+            (30, 1, 2, "CAIS1", "draft", "2025-05-01", "Retrait")]),
+        copy_block("journal_entry_items", ["id", "entry_id", "account_id", "name", "real_debit", "real_credit", "position"], [
+            (50, 30, 15, "Caisse", "50.00", "0.00", 1), (51, 30, 8, "Banque", "0.00", "50.00", 2)]),
+        copy_block("cashes", ["id", "name", "nature", "main_account_id", "journal_id"], [(2, "Caisse du marché", "cash_box", 15, 1)]),
+        copy_block("entity_addresses", ["id", "entity_id", "canal", "by_default", "deleted_at", "coordinate"], [
+            (2, 2, "email", "f", None, "compta@exemple.test"), (3, 2, "email", "t", None, "sarah@exemple.test"),
+            (4, 2, "phone", "t", None, "05 00 00 00 00"), (5, 2, "mobile", "f", None, "06 00 00 00 00"),
+            (6, 2, "email", "f", "2024-01-01 00:00:00", "ancienne@exemple.test")]),
+        copy_block("units", ["id", "name"], [(1, "Bouteille")]),
+        copy_block("product_nature_variants", ["id", "name", "unit_name", "default_unit_name"], [(5, "Vin rouge 75 cl", "Unité", "unity")]),
+        copy_block("sale_items", ["id", "sale_id", "label", "quantity", "unit_pretax_amount", "pretax_amount", "amount",
+                                  "account_id", "variant_id", "conditioning_unit_id"], [
+            (3, 2, "Vin rouge", "2", "5.00", "10.00", "11.00", 9, 5, 1)]),
+        copy_block("documents", ["id", "name", "file_file_name", "nature", "key", "created_at"], [
+            (21, "Facture de vente - V2", "Facture de vente - V2.pdf", "sales_invoice", "V2", "2025-04-05 10:00:00"),
+            (20, "Facture de vente - V2", "Facture de vente - V2.pdf", "sales_invoice", "V2", "2025-04-02 10:00:00"),
+            (22, "Commande de vente - V2", "Commande.pdf", "sales_order", "V2", "2025-04-01 10:00:00")]),
+    ]
+
+
+def test_contacts_cash_box_products_and_sale_pdf(app, tmp_path, monkeypatch):
+    """E-mails et téléphones des tiers, caisse, articles vendus en produits, PDF de la facture émise par Ekylibre."""
+    from app.extensions import db
+    from app.models import Account, BankAccount, Entity, Product, Sale, SaleLine
+    from app.services import sale_documents
+    from app.services.ekylibre import importer
+    monkeypatch.setattr(app, "instance_path", str(tmp_path))
+    for code, label in (("101", "Capital"), ("401", "Fournisseurs"), ("411", "Clients"), ("445", "État TVA"),
+                        ("512", "Banque"), ("53", "Caisse"), ("601", "Achats"), ("701", "Ventes")):
+        db.session.add(Account(code=code, label=label, account_type="OTHER", is_header=True))
+    db.session.commit()
+    archive = tmp_path / "ferme-contacts.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("ferme.sql", build_sql() + "\n".join(contacts_sql()) + "\n")
+        for doc, content in ((20, b"%PDF-1.4 originale"), (21, b"%PDF-1.4 reimpression"), (22, b"%PDF-1.4 commande")):
+            zf.writestr(f"files/attachments/documents/000/000/{doc:03d}/original.pdf", content)
+    data = _data(archive)
+    std = profile.standard(data)
+    data.set_period(std.start, std.until)
+    chart = Chart.from_database()
+    plan = report.plan(data, chart, std)
+    with open_source(archive) as source:
+        ctx = importer.run(data, plan["accounts"], plan["entities"], chart, source=source,
+                           attachments_from=std.attachments_from, profile=std)
+    db.session.commit()
+    sarah = Entity.query.filter(Entity.email.isnot(None)).one()
+    assert (sarah.email, sarah.billing_emails) == ("sarah@exemple.test", "compta@exemple.test")   # supprimée ignorée
+    assert "Téléphone : 05 00 00 00 00, 06 00 00 00 00" in sarah.notes
+    cash = BankAccount.query.filter_by(kind="cash").one()
+    assert (cash.label, cash.account.code) == ("Caisse du marché", "530")
+    product = Product.query.one()
+    assert (product.name, product.unit, product.sale_price_cents, product.kind) == ("Vin rouge 75 cl", "Bouteille", 500, "sale")
+    assert SaleLine.query.filter_by(product_id=product.id).one().unit == "Bouteille"
+    v2 = Sale.query.filter_by(number="V2").one()
+    assert sale_documents.pdf_file(v2).read_bytes() == b"%PDF-1.4 originale"        # la plus ancienne impression
+    assert Sale.query.filter(Sale.pdf_path.isnot(None)).count() == 1                  # V1, V3 : pas de PDF
+    assert any("1 PDF de vente d'Ekylibre repris" in n and "1 réimpression" in n for n in ctx.notes)
+    assert any("2 vente(s) émise(s) sans PDF" in n for n in ctx.notes)

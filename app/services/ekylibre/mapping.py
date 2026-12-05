@@ -168,6 +168,9 @@ class EntityTarget:
     supplier_code: str | None
     customer_code: str | None
     original_name: str | None = None   # nom d'Ekylibre quand il a été rendu unique (Q5)
+    email: str | None = None           # adresse e-mail par défaut ; les autres vont en copie des envois
+    billing_emails: str | None = None
+    phones: str | None = None          # téléphones et portables (Lyvre : dans les notes de la fiche)
 
 
 def _address(data: EkyData, entity_id: str) -> tuple[str | None, str | None, str | None]:
@@ -181,6 +184,23 @@ def _address(data: EkyData, entity_id: str) -> tuple[str | None, str | None, str
     city_line = next((l for l in lines if l[:5].isdigit()), None)
     postal, city = (city_line[:5], city_line[5:].strip()) if city_line else (None, None)
     return street, postal, city
+
+
+def _contacts(data: EkyData, entity_id: str) -> tuple[str | None, str | None, str | None]:
+    """(e-mail par défaut, autres e-mails, téléphones) des coordonnées non supprimées, par défaut d'abord."""
+    rows = sorted((a for a in data.rows["entity_addresses"] if a["entity_id"] == entity_id and not a.get("deleted_at")
+                   and (a.get("coordinate") or "").strip()), key=lambda a: (a.get("by_default") != "t", int(a["id"])))
+
+    def values(*canals):
+        out = []
+        for a in rows:
+            value = a["coordinate"].strip()
+            if a.get("canal") in canals and value.casefold() not in {v.casefold() for v in out}:
+                out.append(value)
+        return out
+    emails, phones = values("email"), values("phone", "mobile")
+    return ((emails[0][:200] if emails else None), (", ".join(emails[1:]) or None),
+            (", ".join(phones)[:300] or None))
 
 
 def _key(name: str) -> str:
@@ -222,6 +242,7 @@ def map_entities(data: EkyData, accounts: dict[str, AccountTarget], dedupe: bool
         customer = accounts.get(data.account_number(entity.get("client_account_id")) or "")
         kind = "FOURNISSEUR" if entity.get("supplier") == "t" else "CLIENT" if entity.get("client") == "t" else "AUTRE"
         street, postal, city = _address(data, entity_id)
+        email, billing_emails, phones = _contacts(data, entity_id)
         targets[entity_id] = EntityTarget(
             entity_id, (entity.get("full_name") or "").strip()[:200], kind,
             "individual" if entity.get("nature") == "contact" else "company",
@@ -229,7 +250,8 @@ def map_entities(data: EkyData, accounts: dict[str, AccountTarget], dedupe: bool
             (entity.get("vat_number") or "").replace(" ", "")[:30] or None,
             (entity.get("iban") or "").replace(" ", "")[:34] or None,
             street, postal, city,
-            supplier.code if supplier else None, customer.code if customer else None)
+            supplier.code if supplier else None, customer.code if customer else None,
+            email=email, billing_emails=billing_emails, phones=phones)
     if dedupe:
         dedupe_names(targets, {i: (data.get("entities", i) or {}).get("number") for i in targets})
     return targets
