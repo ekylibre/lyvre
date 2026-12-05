@@ -28,6 +28,9 @@ class Instance(db.Model):
     # sans ouvrir la base de l'instance (menus, session) ; les réglages restent dans cette base.
     integrations = db.Column(db.Text, nullable=True)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
+    # Données de l'instance (lot L4, C-12) : "empty" (créée par billing, rien de saisi), "sample" (jeu
+    # d'exemple) ou "real" (données du client, définitif). Les instances créées hors billing sont réelles.
+    data_mode = db.Column(db.String(10), nullable=False, default="real", server_default="real")
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     def _integrations(self) -> dict:

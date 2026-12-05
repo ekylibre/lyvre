@@ -10,7 +10,16 @@ afterEach(() => {
   vi.restoreAllMocks();
   document.querySelector('meta[name="lyvre-demo"]')?.remove();
   document.querySelector('meta[name="lyvre-environment"]')?.remove();
+  document.querySelector('meta[name="lyvre-sso"]')?.remove();
 });
+
+function ssoMeta(passwordAdminOnly: boolean) {
+  const meta = document.createElement("meta");
+  meta.name = "lyvre-sso";
+  meta.dataset.loginUrl = "/auth/oidc/login";
+  meta.dataset.passwordAdminOnly = passwordAdminOnly ? "1" : "";
+  document.head.append(meta);
+}
 
 describe("LoginPage", () => {
   it("affiche l'erreur de connexion une seule fois", async () => {
@@ -58,5 +67,22 @@ describe("LoginPage", () => {
   it("hors recette : pas d'annonce", () => {
     renderWithProviders(<LoginPage />, { session: ANONYMOUS, route: "/login" });
     expect(screen.queryByText(/Environnement de test/)).not.toBeInTheDocument();
+  });
+
+  it("plateforme : connexion par le compte Ekylibre, mot de passe réservé à l'administration", async () => {
+    ssoMeta(true);
+    renderWithProviders(<LoginPage />, { session: ANONYMOUS, route: "/login?next=%2Fentries" });
+    expect(screen.getByRole("link", { name: "Se connecter avec mon compte Ekylibre" }))
+      .toHaveAttribute("href", "/auth/oidc/login?next=%2Fentries");
+    expect(screen.queryByLabelText(/^Mot de passe/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Administration de Lyvre/ }));
+    expect(screen.getByLabelText(/^Mot de passe/)).toBeInTheDocument();
+  });
+
+  it("plateforme : affiche le refus de la connexion par le compte Ekylibre", () => {
+    ssoMeta(false);
+    renderWithProviders(<LoginPage />, { session: ANONYMOUS, route: "/login?sso_error=Pas%20d'acc%C3%A8s" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Pas d'accès");
+    expect(screen.getByLabelText(/^Mot de passe/)).toBeInTheDocument();
   });
 });

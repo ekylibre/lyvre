@@ -2,6 +2,7 @@ from .user import User
 from .instance import Instance
 from .instance_membership import InstanceMembership
 from .api_key import ApiKey
+from .provisioning import OidcIdentity, ProvisioningAccount, ProvisioningJob
 from .api_call import ApiCall
 from .fiscal_year import FiscalYear
 from .account import Account

@@ -40,7 +40,9 @@ demo_cli = AppGroup("demo", help="Démo unifiée GAEC JOULIN (ekylibre/demo-data
 @click.option("--ref", default=None, help="Étiquette de ekylibre/demo-data (défaut : dernière version publiée).")
 @click.option("--path", default=None, help="Clone local de demo-data (au lieu de GitHub).")
 @click.option("--today", default=None, help="Jour du chargement (AAAA-MM-JJ, tests du décalage des dates).")
-def demo_load_command(ref, path, today):
+@click.option("--instance", "target", default=None,
+              help="Slug d'une instance cliente (vide ou exemple) où charger le jeu d'exemple (lot L4).")
+def demo_load_command(ref, path, today, target):
     """Charge le GAEC JOULIN ; l'ancienne base reste en place en cas d'échec."""
     from app.services import demo_load
 
@@ -50,6 +52,19 @@ def demo_load_command(ref, path, today):
         day = date.fromisoformat(today) if today else None
     except ValueError:
         raise click.BadParameter("date attendue au format AAAA-MM-JJ", param_hint="--today") from None
+    if target:
+        from flask import current_app
+
+        from app.provisioning import sample
+        if path:
+            sample.deps["path"] = path
+        try:
+            summary = sample.load(current_app._get_current_object(), target, ref)
+        except Exception as exc:  # noqa: BLE001
+            click.echo(f"Échec du chargement du jeu d'exemple dans {target} : {exc}", err=True)
+            raise SystemExit(1) from None
+        click.echo(f"Jeu d'exemple {summary['version']} chargé dans {target}.")
+        return
     wanted = path or ref or "latest"
     demo_load.write_state(state="running", ref=wanted, started_at=demo_load.now_iso(), finished_at=None, error=None)
     try:
@@ -83,6 +98,24 @@ def _drop_root_privileges() -> None:
     os.setuid(st.st_uid)
 
 
+provisioning_cli = AppGroup("provisioning", help="Provisioning par billing (lot L4, doc/provisioning.md).")
+
+
+@provisioning_cli.command("export-all")
+def provisioning_export_all():
+    """Export nocturne : chaque instance de billing aux données réelles, dans exports/<farm_id>/."""
+    from flask import current_app
+
+    from app.provisioning import archive
+
+    _drop_root_privileges()
+    done = archive.export_all(current_app._get_current_object())
+    click.echo(f"{len(done)} instance(s) exportée(s).")
+    for item in done:
+        click.echo(f"  {item['farm_id']} {item['slug']} {item['size']} octets")
+
+
 def register_commands(app):
+    app.cli.add_command(provisioning_cli)
     app.cli.add_command(agenda_cli)
     app.cli.add_command(demo_cli)

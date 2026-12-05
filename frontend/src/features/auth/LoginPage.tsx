@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router";
 import { Alert, Anchor, Button, Code, PasswordInput, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { safeNext } from "../../api/client";
-import { demoCredentials, isStagingPage, useLogin, useSession, type Session } from "../../api/session";
+import { demoCredentials, isStagingPage, ssoLogin, useLogin, useSession, type Session } from "../../api/session";
 import { AppLink, useGoTo } from "../../app/navigation";
 import { AuthCard } from "./AuthCard";
 import { DemoAltcha, type DemoAltchaHandle } from "./DemoAltcha";
@@ -29,6 +29,9 @@ export default function LoginPage() {
   const { data: session } = useSession();
   const login = useLogin();
   const demo = demoCredentials();
+  const sso = ssoLogin();
+  const ssoError = params.get("sso_error");
+  const [showPassword, setShowPassword] = useState(!sso?.passwordAdminOnly);
   const altcha = useRef<DemoAltchaHandle>(null);
   const [altchaError, setAltchaError] = useState<string | null>(null);
   const [proving, setProving] = useState(false);
@@ -75,6 +78,17 @@ export default function LoginPage() {
               Environnement de test d'Ekylibre : vos données y restent séparées de la production.
             </Alert>
           )}
+          {ssoError && <Alert color="red" role="alert">{ssoError}</Alert>}
+          {sso && (
+            <Button component="a" href={`${sso.url}?next=${encodeURIComponent(next)}`} size="md">
+              Se connecter avec mon compte Ekylibre
+            </Button>
+          )}
+          {sso && !showPassword && (
+            <Anchor component="button" type="button" size="sm" ta="center" onClick={() => setShowPassword(true)}>
+              Administration de Lyvre : connexion par mot de passe
+            </Anchor>
+          )}
           {demo?.altcha && <DemoAltcha ref={altcha} />}
           {demo && (
             <Alert color="lichen" title="Démonstration">
@@ -88,12 +102,14 @@ export default function LoginPage() {
               </Stack>
             </Alert>
           )}
-          <TextInput label="Email" type="email" autoComplete="username" autoFocus required
-            key={form.key("email")} {...form.getInputProps("email")} />
-          <PasswordInput label="Mot de passe" autoComplete="current-password" required
-            key={form.key("password")} {...form.getInputProps("password")} />
-          <Button type="submit" loading={proving || login.isPending}>Se connecter</Button>
-          {!demo && <Anchor component={AppLink} href="/password/forgot" size="sm" ta="center">Mot de passe oublié ?</Anchor>}
+          {showPassword && <>
+            <TextInput label="Email" type="email" autoComplete="username" autoFocus={!sso} required
+              key={form.key("email")} {...form.getInputProps("email")} />
+            <PasswordInput label="Mot de passe" autoComplete="current-password" required
+              key={form.key("password")} {...form.getInputProps("password")} />
+            <Button type="submit" variant={sso ? "light" : "filled"} loading={proving || login.isPending}>Se connecter</Button>
+            {!demo && <Anchor component={AppLink} href="/password/forgot" size="sm" ta="center">Mot de passe oublié ?</Anchor>}
+          </>}
           <Anchor href="/about" size="sm" ta="center">Découvrir Lyvre et ses fonctionnalités</Anchor>
         </Stack>
       </form>

@@ -49,7 +49,7 @@ def test_login_selects_single_instance_and_returns_session(app):
     body = _login(client, email=" tresorier@example.org ").get_json()
     assert body["user"]["email"] == "Tresorier@Example.org" and body["user"]["is_admin"] is False
     assert body["instance"] == {"id": inst.id, "slug": "test", "label": "Test", "chart": "sci", "bookkeeping": "double",
-                                "has_associates": False, "has_deliveries": False, "integrations": {"enabled": [], "proposed": [],
+                                "has_associates": False, "has_deliveries": False, "data_mode": "real", "integrations": {"enabled": [], "proposed": [],
                                                                   "scopes": {"qonto": ["purchases", "transactions"],
                                                                              "superpdp": ["receive", "send"]}}}
     assert body["instances"] == [{"id": inst.id, "label": "Test"}]
