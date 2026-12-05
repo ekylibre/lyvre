@@ -9,7 +9,12 @@
   <meta name="lyvre-demo" data-email="{{ demo.email }}" data-password="{{ demo.password }}"
         data-altcha="{{ '1' if config.LYVRE_DEMO_ALTCHA else '' }}">
   {%- endif %}
+  {%- if config.APP_ENVIRONMENT == "staging" %}
+  <meta name="lyvre-environment" content="staging">
+  <title>Lyvre — Recette</title>
+  {%- else %}
   <title>Lyvre</title>
+  {%- endif %}
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   {{ vite_assets(spa_entry) }}
 </head>

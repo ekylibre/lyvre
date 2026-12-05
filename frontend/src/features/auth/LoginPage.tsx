@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router";
 import { Alert, Anchor, Button, Code, PasswordInput, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { safeNext } from "../../api/client";
-import { demoCredentials, useLogin, useSession, type Session } from "../../api/session";
+import { demoCredentials, isStagingPage, useLogin, useSession, type Session } from "../../api/session";
 import { AppLink, useGoTo } from "../../app/navigation";
 import { AuthCard } from "./AuthCard";
 import { DemoAltcha, type DemoAltchaHandle } from "./DemoAltcha";
@@ -70,6 +70,11 @@ export default function LoginPage() {
         <Stack>
           {reset && !login.error && <Alert color="lichen" role="status">Mot de passe modifié : connectez-vous avec le nouveau.</Alert>}
           {(altchaError || login.error) && <Alert color="red" role="alert">{altchaError ?? login.error?.message}</Alert>}
+          {isStagingPage() && (
+            <Alert color="brique" title="Recette" role="note">
+              Environnement de test d'Ekylibre : vos données y restent séparées de la production.
+            </Alert>
+          )}
           {demo?.altcha && <DemoAltcha ref={altcha} />}
           {demo && (
             <Alert color="lichen" title="Démonstration">
