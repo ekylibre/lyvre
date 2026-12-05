@@ -6,6 +6,12 @@
 Versions au format calendaire `AAAA.MM.N` (année, mois, numéro dans le mois). Les mêmes
 nouveautés s'affichent dans l'application (menu utilisateur › Nouveautés).
 
+## 2026.12.2 — Restauration Ekylibre plus complète (05/12/2026)
+
+### Améliorations
+
+- Restauration d'une sauvegarde Ekylibre — elle reprend aussi l'e-mail des clients et fournisseurs (les autres adresses passent en copie des envois de factures) et leurs téléphones, la caisse en espèces, les articles vendus comme produits de vente (unité, dernier prix, compte et TVA) et le PDF des factures émises par Ekylibre : la facture ouverte dans Lyvre est celle qui a été envoyée. — *mapping._contacts (email, billing_emails, notes) ; step_bank cash_box → BankAccount kind cash ; step_sales produits par variant_id ; data.documents_by_key et sale_documents (clé = numéro de la pièce), importer._sale_files (sale.pdf_path, plus ancienne impression).*
+
 ## 2026.12.1 — Éditions comptables, emprunts, livraisons et pièces justificatives (05/12/2026)
 
 ### Nouveautés
