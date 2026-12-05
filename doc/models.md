@@ -501,8 +501,9 @@ entry_id SET NULL)` : dotation ou utilisation d'un exercice, avec son écriture
 
 ## BankStatement — Relevé de compte mensuel (PDF)
 
-**Table :** `bank_statements` — un relevé par compte et par mois (contrainte unique), jamais supprimé
-depuis l'interface ; fichier dans `uploads/<instance>/releves/<id du compte>/<AAAA-MM>.pdf`.
+**Table :** `bank_statements` — un relevé **en vigueur** par compte et par mois (index unique partiel
+`uq_bank_statements_active`, `removed_at IS NULL`), jamais supprimé depuis l'interface ; fichier dans
+`uploads/<instance>/releves/<id du compte>/<AAAA-MM>.pdf` (`<AAAA-MM>-2.pdf`… après un retrait).
 
 | Colonne | Type | Description |
 |---------|------|-------------|
@@ -515,6 +516,7 @@ depuis l'interface ; fichier dans `uploads/<instance>/releves/<id du compte>/<AA
 | `file_name` / `file_size` / `sha256` | | Nom d'origine, taille, empreinte (remplacement si elle change) |
 | `fetched_at` / `replaced_at` | DateTime | Récupération ou dépôt / dernier remplacement |
 | `user_id` | Integer nullable | Auteur (nul pour la synchronisation automatique) |
+| `removed_at` / `removed_by_user_id` / `removed_reason` | nullable | Retrait tracé (issue #3) : le relevé sort du mois, le fichier reste |
 
 ## BankTransaction — Transaction bancaire importée
 

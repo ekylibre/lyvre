@@ -1002,9 +1002,11 @@ Résumé : `created`, `updated`, `unchanged`, `reversed`, `reversed_reconciled`,
 `current_fiscal_year`, `months(fy, today)` (mois terminés de l'exercice), `fetch_qonto(ba, client=None)`
 (liste `GET /v2/statements`, téléchargement aussitôt — lien de 30 min renouvelé une fois —, inchangé
 sans téléchargement si même identifiant et même taille, remplacement si l'empreinte change ;
-`{new, replaced, unchanged, errors}`), `save` (PDF vérifié, écriture atomique), `upload_months` /
-`store_upload` (comptes hors Qonto), `path_for` (chemin vérifié dans le dossier de l'instance),
-`overview`, `accountant_archive(fy, fec_file, fec_reason)` (ZIP : FEC, `releves/`, `pieces/` et `pieces/index.csv`,
+`{new, replaced, unchanged, kept, errors}` ; un relevé déposé n'est jamais remplacé, l'écart va dans `kept`),
+`save` (PDF vérifié, écriture atomique), `active(ba_id, period)` (relevé en vigueur), `upload_window` /
+`qonto_start` / `closed_fiscal_year` / `store_upload` (tout mois passé, ajout seul sur exercice clôturé, issue #3),
+`remove(statement, reason, user_id)` (retrait tracé), `path_for` (chemin vérifié dans le dossier de l'instance),
+`overview`, `removed(ba)`, `accountant_archive(fy, fec_file, fec_reason)` (ZIP : FEC, `releves/`, `pieces/` et `pieces/index.csv`,
 `LISEZMOI.txt`).
 
 ## entry_attachments.py — Pièces justificatives des écritures (issue #3)

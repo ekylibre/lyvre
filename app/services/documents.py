@@ -121,7 +121,7 @@ def _donation_receipts():
 
 def _bank_statements():
     from app.models import BankStatement
-    for b in BankStatement.query.filter(BankStatement.replaced_at.is_(None)):
+    for b in BankStatement.query.filter(BankStatement.removed_at.is_(None)):
         account = b.bank_account
         yield Doc("bank_statement", b.file_name or f"releve-{b.period:%Y-%m}.pdf", b.period,
                   f"/bank-statements/{b.id}.pdf", f"Relevé {account.label if account else ''} {b.period:%m/%Y}".strip(),

@@ -255,6 +255,11 @@ def bank_statement_pdf(statement_id):
     statement = db.session.get(BankStatement, statement_id)
     if statement is None:
         abort(404)
+    if statement.removed:  # relevé retiré (issue #3, RB2) : historique réservé à l'administrateur
+        from app.access import current_role
+        from app.models.instance_membership import ROLE_ADMIN
+        if current_role() != ROLE_ADMIN:
+            abort(404)
     try:
         path = bank_statements.path_for(statement)
     except bank_statements.StatementError:
