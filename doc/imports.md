@@ -206,6 +206,20 @@ Rien n'est importé tant qu'une anomalie subsiste (tout-ou-rien).
 
 Contrôle : un FEC produit par Lyvre, réimporté, redonne la même balance et le même fichier.
 
+**Archive « FEC + pièces »** (issue #3) : au lieu du FEC seul, déposer un zip qui contient le FEC (`.txt` ou
+`.csv`) et les pièces (PDF, JPEG, PNG), nommées d'après leur référence de pièce (`PieceRef`) : `F123.pdf`,
+`F123-2.pdf` pour une seconde pièce. L'analyse indique les pièces appariées, celles qui visent plusieurs écritures
+(ambiguës) et celles sans écriture. Après l'import de l'historique complet, les pièces appariées sont jointes aux
+écritures ; les autres se rattachent ensuite depuis **Écritures › Déposer des pièces**.
+
+### Pièces en masse (Écritures › Déposer des pièces)
+
+Sur un exercice existant, repris ou non : déposer des pièces ou des archives zip. Chaque fichier est apparié à
+l'écriture dont la référence de pièce est son nom sans l'extension (casse et espaces ignorés ; un suffixe `-N` est
+retiré au besoin). Un écran de contrôle montre les pièces appariées (cochées), ambiguës (écriture à choisir), sans
+écriture (à rechercher ou à laisser), déjà jointes et refusées. **Rien n'est rattaché avant « Rattacher »**. Les
+pièces jointes ainsi apparaissent sur la fiche de l'écriture (voir [Pièces justificatives](saisie_rapprochement.md#pièces-justificatives)).
+
 ### Écritures d'un tableur (CSV, XLSX)
 
 Une ligne de fichier par ligne d'écriture. Les colonnes (date, journal, pièce, compte, libellé,

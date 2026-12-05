@@ -49,27 +49,52 @@ def _day(name):
         raise invalid("Date invalide.", name) from None
 
 
+def _fec_and_pieces():
+    """FEC seul, ou archive zip « FEC + pièces » (issue #3, PA1) : (nom, contenu du FEC, pièces)."""
+    from app.services import piece_matching
+    filename, content = _file()
+    if not piece_matching.is_archive(filename, content):
+        return filename, content, []
+    try:
+        fec, pieces = piece_matching.split_archive(content)
+    except piece_matching.MatchingError as exc:
+        raise invalid(exc.message, "file") from None
+    return fec.name, fec.body, pieces
+
+
 @bp.route("/imports/fec/analyze", methods=["POST"])
 @instance_admin_required
 def imports_fec_analyze():
-    filename, content = _file()
+    from app.services import piece_matching
+    filename, content, pieces = _fec_and_pieces()
     try:
-        return jsonify(fec_import.analyze(content, filename, _overrides()))
+        result = fec_import.analyze(content, filename, _overrides())
     except LedgerError as exc:
         raise _failure(exc) from None
+    if pieces:
+        entries, _problems = fec_import.parse(content)
+        result["pieces"] = piece_matching.preview(entries, pieces)
+    return jsonify(result)
 
 
 @bp.route("/imports/fec", methods=["POST"])
 @instance_admin_required
 def imports_fec():
     """Multipart : `file`, `mode` (`history` : `start_date`, `end_date` ; `opening` : `fiscal_year_id`), `mappings`."""
-    filename, content = _file()
+    from app.services import piece_matching
+    filename, content, pieces = _fec_and_pieces()
     mode = request.form.get("mode")
     try:
         if mode == "history":
             result = fec_import.import_history(content, filename, _day("start_date"), _day("end_date"), _overrides(),
                                                current_user.id)
             message = f"{result['entries']} écriture(s) importée(s) dans l'exercice {result['fiscal_year']}, validées et verrouillées."
+            if pieces:   # issue #3 : pièces de l'archive rattachées après l'import, par PieceRef
+                fy = db.session.get(FiscalYear, result["fiscal_year_id"])
+                result["pieces"] = piece_matching.attach_to_fiscal_year(fy, pieces, current_user.id)
+                left = result["pieces"]["left_count"]
+                message += (f" {result['pieces']['attached']} pièce(s) rattachée(s)"
+                            + (f", {left} à rattacher depuis la liste des écritures (dépôt groupé)." if left else "."))
         elif mode == "opening":
             fy = get_or_404(FiscalYear, request.form.get("fiscal_year_id", type=int), "Exercice introuvable.")
             result = fec_import.import_opening(content, filename, fy, _overrides(), current_user.id)

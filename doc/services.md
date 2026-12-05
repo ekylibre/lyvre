@@ -1014,6 +1014,13 @@ commit), `remove(row, reason, user_id)` (retrait tracé), `file_path`, `listing(
 `linked(entry)` (pièces de l'achat, du décompte, de la note de frais ou de la vente d'origine), `counts`,
 `without_piece(query)` (filtre « sans pièce », hors `EXEMPT_SOURCES` et journal AN), `for_fiscal_year(fy)`.
 
+## piece_matching.py — Pièces en masse, appariées par PieceRef (issue #3)
+
+`expand(uploads)` (zip dépliés, `__MACOSX` et fichiers cachés ignorés, `MAX_FILES`), `split_archive(body)` (un FEC
+et des pièces), `candidates_for(name, index)` (nom sans extension = référence, puis sans suffixe `-N`),
+`prepare(fy, uploads)` (mise en attente et plan, sans rattacher), `attach(choices, user_id)`,
+`preview(fec_entries, pieces)` (analyse de la reprise), `attach_to_fiscal_year(fy, pieces, user_id)` (après l'import).
+
 ## bank_lights.py — Feu et catégorie d'une transaction (lot TX1)
 
 `light(bt, rule_default_tiers=, has_invoice=)` → (`green` | `orange` | `red`, motifs) : facture liée et

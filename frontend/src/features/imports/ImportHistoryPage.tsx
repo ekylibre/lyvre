@@ -33,6 +33,8 @@ interface FecAnalysis {
   entries: number; lines: number; debit_cents: number; credit_cents: number; first_date: string; last_date: string;
   fiscal_year: { start_date: string; end_date: string }; journals: { code: string; exists: boolean }[]; letterings: number;
   accounts: PlanRow[]; problems: string[]; to_create: number; pcga1986?: boolean; isa?: IsaInfo;
+  /** Issue #3 : archive zip « FEC + pièces », appariement par PieceRef avant import. */
+  pieces?: { files: number; matched: number; ambiguous: string[]; orphans: string[]; ambiguous_count: number; orphans_count: number };
 }
 interface IsaSection { code: string; label: string; unit: string | null; quantity: number | null; workshop: string | null; lexicon_name: string | null; proposed: boolean }
 interface IsaInfo {
@@ -159,7 +161,7 @@ function FecImport({ scope }: { scope: string }) {
   return (
     <Stack>
       <Dropzone onDrop={(files) => { if (files[0]) { setFile(files[0]); setOverrides({}); setAnalysis(null); void analyze(files[0], {}, true); } }} multiple={false} loading={busy}>
-        <Group justify="center" gap="sm" mih={80}><FileUp size={28} /><Text>{file ? file.name : "Déposez le FEC (.txt, tabulation ou barre verticale) ou l'export Isacompta (.ISA)"}</Text></Group>
+        <Group justify="center" gap="sm" mih={80}><FileUp size={28} /><Text>{file ? file.name : "Déposez le FEC (.txt, tabulation ou barre verticale), une archive zip « FEC + pièces » ou l'export Isacompta (.ISA)"}</Text></Group>
       </Dropzone>
       {error != null && <Alert color="brique" role="alert">{error instanceof ApiError ? error.message : "Échec."}</Alert>}
       <Problems items={problemsOf(error)} />
@@ -171,6 +173,12 @@ function FecImport({ scope }: { scope: string }) {
           <Paper p="sm"><Text size="sm" c="dimmed">Lettrages</Text><Text fw={700}>{analysis.letterings}</Text></Paper>
         </SimpleGrid>
         <Problems items={analysis.problems} />
+        {analysis.pieces && <Alert color={analysis.pieces.orphans_count || analysis.pieces.ambiguous_count ? "paille" : "mousse"} title="Pièces de l'archive">
+          {`${analysis.pieces.matched} pièce(s) sur ${analysis.pieces.files} appariée(s) par leur nom (PieceRef) : elles seront jointes aux écritures après l'import.`}
+          {!!analysis.pieces.ambiguous_count && <Text size="sm">{`${analysis.pieces.ambiguous_count} ambiguë(s) (plusieurs écritures) : ${analysis.pieces.ambiguous.slice(0, 10).join(", ")}${analysis.pieces.ambiguous_count > 10 ? "…" : ""}`}</Text>}
+          {!!analysis.pieces.orphans_count && <Text size="sm">{`${analysis.pieces.orphans_count} sans écriture : ${analysis.pieces.orphans.slice(0, 10).join(", ")}${analysis.pieces.orphans_count > 10 ? "…" : ""}`}</Text>}
+          {!!(analysis.pieces.ambiguous_count || analysis.pieces.orphans_count) && <Text size="sm">Elles se rattachent ensuite depuis Écritures › Déposer des pièces.</Text>}
+        </Alert>}
         {analysis.pcga1986 && <Alert color="ardoise" title="Ancien plan comptable agricole (1986)">
           Les comptes sur 8 chiffres sont repris dans le plan agricole actuel. Les sous-comptes (cultures, produits, banques) restent distincts, sous le compte du plan. Vérifiez les correspondances avant l'import.</Alert>}
         <AccountsTable rows={analysis.accounts} overrides={overrides} setOverrides={setOverrides} scope={scope} />
