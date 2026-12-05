@@ -59,6 +59,10 @@ def _ensure_instance_integrations_column() -> None:
     _ensure_column("instances", "integrations", "TEXT")
 
 
+def _ensure_instance_data_mode_column() -> None:
+    _ensure_column("instances", "data_mode", "VARCHAR(10) NOT NULL DEFAULT 'real'")
+
+
 def _ensure_user_preferences_column() -> None:
     _ensure_column("users", "preferences", "TEXT NOT NULL DEFAULT '{}'")
 
@@ -113,6 +117,7 @@ def main() -> int:
         _ensure_instance_has_associates_column()
         _ensure_instance_has_deliveries_column()
         _ensure_instance_integrations_column()
+        _ensure_instance_data_mode_column()
         _ensure_user_preferences_column()
         _ensure_user_must_change_password_column()
 

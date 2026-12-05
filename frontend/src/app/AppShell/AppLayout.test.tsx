@@ -108,4 +108,18 @@ describe("sous-menus de 3e niveau (lot NV1)", () => {
     const { activeUrl } = await import("./AppLayout");
     expect(activeUrl(nav, "/reports/balance")).toBe("/reports/balance");
   });
+
+  it("jeu d'exemple : bandeau et « Repartir à vide » pour l'administrateur de l'instance", () => {
+    const instance = { ...TEST_SESSION.instance!, data_mode: "sample" as const };
+    const permissions = { write: true, instance_admin: true };
+    renderWithProviders(<AppLayout><p /></AppLayout>, { session: { ...SESSION, instance, permissions } });
+    expect(screen.getByText(/Jeu d'exemple/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Repartir à vide pour mes données" })).toBeInTheDocument();
+  });
+
+  it("données réelles : pas de bandeau d'exemple", () => {
+    const instance = { ...TEST_SESSION.instance!, data_mode: "real" as const };
+    renderWithProviders(<AppLayout><p /></AppLayout>, { session: { ...SESSION, instance } });
+    expect(screen.queryByText(/Jeu d'exemple/)).not.toBeInTheDocument();
+  });
 });

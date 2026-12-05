@@ -88,6 +88,14 @@ export function demoCredentials(): DemoCredentials | null {
   return email && password ? { email, password, altcha: meta?.dataset.altcha === "1" } : null;
 }
 
+/** Connexion par le compte Ekylibre (lot L4.1), lue avant la connexion (balise meta `lyvre-sso`) ;
+ * `passwordAdminOnly` : le mot de passe est réservé à l'administration de Lyvre. */
+export function ssoLogin(): { url: string; passwordAdminOnly: boolean } | null {
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="lyvre-sso"]');
+  const url = meta?.dataset.loginUrl;
+  return url ? { url, passwordAdminOnly: meta?.dataset.passwordAdminOnly === "1" } : null;
+}
+
 /** Recette de la plateforme Ekylibre (APP_ENVIRONMENT=staging), lue avant la connexion (balise meta `lyvre-environment`). */
 export function isStagingPage(): boolean {
   return document.querySelector<HTMLMetaElement>('meta[name="lyvre-environment"]')?.content === "staging";
@@ -101,6 +109,8 @@ export interface Session {
     has_associates?: boolean;
     /** Lot L1 : module Livraisons activé. */
     has_deliveries?: boolean;
+    /** Plateforme Ekylibre (lot L4) : vide, jeu d'exemple ou données réelles. */
+    data_mode?: "empty" | "sample" | "real";
     /** Intégrations activées ; `proposed` : recommandées à proposer (administrateur de l'instance). */
     integrations?: { enabled: string[]; proposed: string[]; scopes?: Record<string, string[]> } } | null;
   instances: { id: number; label: string }[];
@@ -217,6 +227,15 @@ export function useLogout() {
       client.clear();
       client.setQueryData(SESSION_KEY, accept(session));
     },
+  });
+}
+
+/** « Repartir à vide pour mes données » (lot L4, C-13) : le jeu d'exemple est effacé, l'instance passe en réel. */
+export function useStartFresh() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<{ data_mode: string }>("/api/v1/instance/start-fresh"),
+    onSuccess: () => client.clear(),
   });
 }
 

@@ -54,8 +54,11 @@ def database_file_for_url(database_url: str) -> Path | None:
     raw = database_url[len("sqlite:///"):]
     path = Path(raw)
     if not path.is_absolute():
-        # Flask-SQLAlchemy resolves relative SQLite paths against the instance folder.
-        path = BASE_DIR / "instance" / path
+        # Flask-SQLAlchemy resolves relative SQLite paths against the instance folder (same rule as
+        # app/tenant.py `_resolve_database_url`).
+        from flask import current_app, has_app_context
+        root = Path(current_app.instance_path) if has_app_context() else BASE_DIR / "instance"
+        path = root / path
     return path
 
 
@@ -112,6 +115,9 @@ def provision_sqlite_database(database_url: str, chart: str = DEFAULT_CHART) -> 
                 f"Le fichier {path} existe déjà — refus de l'écraser."
             )
 
+    # Chemin absolu pour les sous-processus : leur dossier d'instance peut différer de celui de l'appli.
+    if path is not None:
+        database_url = f"sqlite:///{path}"
     _run([sys.executable, "-m", "flask", "db", "upgrade"], database_url)
     _run([sys.executable, "seed_accounts.py", chart], database_url)
     if chart in RULES_CHARTS:

@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 import {
-  ActionIcon, Anchor, AppShell, Badge, Box, Burger, Divider, Group, Image, Indicator, Kbd, Menu, NavLink, ScrollArea, Stack,
+  ActionIcon, Anchor, AppShell, Badge, Box, Burger, Button, Divider, Group, Image, Indicator, Kbd, Menu, NavLink, ScrollArea, Stack,
   Text, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
 } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import symbolInverse from "../../assets/lyvre-symbole-inverse.svg";
 import {
-  activeUrl, useCan, useCurrentSession, useLogout, usePreferences, useSelectInstance, type DemoSession, type NavItem,
+  activeUrl, useCan, useCurrentSession, useLogout, usePreferences, useSelectInstance, useStartFresh, type DemoSession, type NavItem,
   type NavMenu,
 } from "../../api/session";
 import { NavIcon } from "../navIcons";
@@ -234,6 +234,32 @@ export function StagingBanner() {
   );
 }
 
+/** Plateforme Ekylibre (lot L4, C-13) : instance chargée avec le jeu d'exemple ; l'administrateur repart à vide
+ * pour saisir ou importer ses propres données (exemple et réel ne se mélangent jamais). */
+export function SampleBanner({ canReset }: { canReset: boolean }) {
+  const startFresh = useStartFresh();
+  return (
+    <Box className="lv-staging-banner" role="note" px={{ base: "md", md: 48 }} py={6}>
+      <Group justify="center" gap="sm">
+        <Text size="sm" ta="center">
+          <strong>Jeu d'exemple</strong> : ces données (GAEC JOULIN) servent à découvrir Lyvre ; les imports sont
+          fermés tant que l'instance les contient.
+        </Text>
+        {canReset && (
+          <Button size="xs" variant="light" loading={startFresh.isPending}
+            onClick={() => {
+              if (window.confirm("Effacer le jeu d'exemple et repartir d'une instance vide pour vos données ?")) {
+                startFresh.mutate(undefined, { onSuccess: () => window.location.assign("/") });
+              }
+            }}>
+            Repartir à vide pour mes données
+          </Button>
+        )}
+      </Group>
+    </Box>
+  );
+}
+
 function UserMenu() {
   const session = useCurrentSession();
   const logout = useLogout();
@@ -343,6 +369,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </AppShell.Navbar>
       <AppShell.Main bg="var(--lv-paper)">
         {session.environment?.name === "staging" && <StagingBanner />}
+        {session.instance?.data_mode === "sample" && <SampleBanner canReset={!!session.permissions?.instance_admin} />}
         {session.demo && <DemoBanner demo={session.demo} />}
         <Box maw={1200} mx="auto" px={{ base: "md", md: 48 }} py={{ base: "md", md: "lg" }}>{children}</Box>
       </AppShell.Main>

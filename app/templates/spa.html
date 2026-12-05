@@ -9,6 +9,11 @@
   <meta name="lyvre-demo" data-email="{{ demo.email }}" data-password="{{ demo.password }}"
         data-altcha="{{ '1' if config.LYVRE_DEMO_ALTCHA else '' }}">
   {%- endif %}
+  {%- set sso = oidc_session_info() %}
+  {%- if sso %}
+  <meta name="lyvre-sso" data-login-url="{{ sso.login_url }}"
+        data-password-admin-only="{{ '1' if sso.password_admin_only else '' }}">
+  {%- endif %}
   {%- if config.APP_ENVIRONMENT == "staging" %}
   <meta name="lyvre-environment" content="staging">
   <title>Lyvre — Recette</title>

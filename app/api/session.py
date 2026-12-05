@@ -146,12 +146,17 @@ def _vat_prepared(inst) -> bool:
         return False
 
 
+def _sso():
+    from app import oidc
+    return oidc.session_info()
+
+
 def session_payload() -> dict:
     """Utilisateur, instance, menus, préférences et jeton CSRF (vide si non connecté)."""
     if not current_user.is_authenticated:
         return {"user": None, "instance": None, "instances": [], "nav": [], "admin_links": [],
                 "role": None, "permissions": permissions(None), "preferences": {},
-                "app": version.info(), "demo": demo.session_info(), "csrf_token": generate_csrf()}
+                "app": version.info(), "demo": demo.session_info(), "sso": _sso(), "csrf_token": generate_csrf()}
     inst = getattr(g, "current_instance", None) or _current_instance()
     is_admin = bool(current_user.is_admin)
     role = role_for(current_user, inst) if inst else None
@@ -163,7 +168,7 @@ def session_payload() -> dict:
                  "must_change_password": bool(current_user.must_change_password)},
         "instance": ({"id": inst.id, "slug": inst.slug, "label": inst.label, "chart": inst.chart,
                       "bookkeeping": inst.bookkeeping, "has_associates": bool(inst.has_associates),
-                      "has_deliveries": bool(inst.has_deliveries),
+                      "has_deliveries": bool(inst.has_deliveries), "data_mode": inst.data_mode,
                       "integrations": _integrations(inst, role)}
                      if inst else None),
         "instances": [{"id": i.id, "label": i.label} for i in accessible_instances(current_user)],
@@ -181,6 +186,7 @@ def session_payload() -> dict:
         "app": version.info(),  # version de Lyvre (data/changelog.yml) et commit déployé
         "demo": demo.session_info(),  # démonstration publique : identifiants affichés, bandeau
         "environment": environment.session_info(current_app),  # recette : bandeau « Recette »
+        "sso": _sso(),  # connexion par le compte Ekylibre (lot L4.1)
         "csrf_token": generate_csrf(),
     }
 
@@ -240,6 +246,11 @@ def login():
         raise ApiError("validation_error", "Email ou mot de passe incorrect.", status=422)
     if not user.is_active:
         raise ApiError("validation_error", "Compte désactivé. Contactez un administrateur.", status=422)
+    from app import oidc
+    internal = request.environ.get(demo_altcha.INTERNAL_CLIENT) is True   # chargeur du jeu d'exemple, en processus
+    if oidc.password_login_admin_only() and not user.is_admin and not internal:
+        # Plateforme Ekylibre (lot L4.1) : les clients se connectent par leur compte Ekylibre.
+        raise ApiError("sso_required", "Connectez-vous avec votre compte Ekylibre.", status=403)
     login_user(user)
     user.last_login_at = datetime.utcnow()
     db.session.commit()

@@ -95,6 +95,13 @@ def create_app(config_name=None):
     from .api import register_api
     register_api(app)
 
+    # Provisioning par billing (lot L4) : jeton Keycloak de billing, hors session.
+    from .provisioning.routes import register as register_provisioning
+    register_provisioning(app)
+    # Connexion par le compte Ekylibre (lot L4.1).
+    from .oidc import register as register_oidc
+    register_oidc(app)
+
     # Serveur MCP (lot AK2) : POST /mcp, par clé d'API.
     from .mcp_server import register as register_mcp
     register_mcp(app)

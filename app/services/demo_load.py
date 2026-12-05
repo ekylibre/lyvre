@@ -719,11 +719,11 @@ def _service_api_key(db, instance, user) -> bool:
     return True
 
 
-def _drop_staging(db, Instance) -> None:
+def _drop_staging(db, Instance, staging_slug: str = STAGING_SLUG) -> None:
     """Supprime l'instance de chargement et tout ce qui la cite dans la méta-base (adhésions, clés…).
     `query().delete()` ne déclenche pas les `ON DELETE CASCADE` (clés étrangères non appliquées par SQLite
     ici) : sans ce ménage, une adhésion orpheline reprend l'identifiant libéré au chargement suivant."""
-    ids = [i for (i,) in db.session.query(Instance.id).filter_by(slug=STAGING_SLUG)]
+    ids = [i for (i,) in db.session.query(Instance.id).filter_by(slug=staging_slug)]
     if not ids:
         return
     # Par les classes du modèle (et non des tables nues) : la requête part vers la méta-base (bind).
@@ -737,8 +737,13 @@ def _drop_staging(db, Instance) -> None:
     db.session.query(Instance).filter(Instance.id.in_(ids)).delete(synchronize_session=False)
 
 
-def load(ref: str | None = None, path: str | None = None, today: date | None = None, app=None) -> dict:
-    """Charge le GAEC JOULIN ; renvoie le résumé (écrit aussi dans demo-version.json). Lève DemoLoadError."""
+def load(ref: str | None = None, path: str | None = None, today: date | None = None, app=None,
+         target: str | None = None) -> dict:
+    """Charge le GAEC JOULIN ; renvoie le résumé (écrit aussi dans demo-version.json). Lève DemoLoadError.
+
+    `target` (lot L4, jeu d'exemple d'une Instance cliente) : slug d'une Instance existante dont la base est
+    remplacée par le jeu ; elle garde sa ligne, ses membres et ses accès, prend les pièces jointes du jeu et passe
+    en `data_mode = sample`. Ni compte de service, ni clé, ni demo-version.json."""
     from flask import current_app
 
     app = app or current_app._get_current_object()
@@ -749,7 +754,9 @@ def load(ref: str | None = None, path: str | None = None, today: date | None = N
     clock = Clock(today=today, delta=delta_for(today, bundle.reference_year))
     tenants = instance_dir / "tenants"
     tenants.mkdir(parents=True, exist_ok=True)
-    final, part = tenants / f"{SLUG}.db", tenants / f"{SLUG}.db.part"
+    slug = target or SLUG
+    staging_slug = f"{target}-chargement" if target else STAGING_SLUG
+    final, part = tenants / f"{slug}.db", tenants / f"{slug}.db.part"
     part.unlink(missing_ok=True)
     out = Loaded()
 
@@ -762,8 +769,12 @@ def load(ref: str | None = None, path: str | None = None, today: date | None = N
     profile_src = bundle.json("profile.json")
     with app.app_context():
         provision_sqlite_database(f"sqlite:///{part}", chart=profile_src.get("chart") or "agri")
-        _drop_staging(db, Instance)
-        staging = Instance(slug=STAGING_SLUG, label=f"{profile_src['label']} (chargement)", database_url=f"sqlite:///{part}",
+        _drop_staging(db, Instance, staging_slug)
+        if target:
+            from app.services.instance_provisioning import database_file_for_url
+            client = db.session.query(Instance).filter_by(slug=target).one()
+            final = database_file_for_url(client.database_url) or final
+        staging = Instance(slug=staging_slug, label=f"{profile_src['label']} (chargement)", database_url=f"sqlite:///{part}",
                            chart=profile_src.get("chart") or "agri", bookkeeping="double", has_associates=True,
                            has_deliveries=True, is_active=True, integrations='{"enabled": [], "dismissed": []}')
         db.session.add(staging)
@@ -812,16 +823,20 @@ def load(ref: str | None = None, path: str | None = None, today: date | None = N
     except BaseException:
         with app.app_context():
             db.session.rollback()
-            _drop_staging(db, Instance)
+            _drop_staging(db, Instance, staging_slug)
             db.session.commit()
             clear_engine_cache(staging_id)
+            _discard_uploads(app, staging_slug)
         part.unlink(missing_ok=True)
         raise
+
+    if target:
+        return _install_target(app, target, staging_id, staging_slug, part, final, bundle, today, clock, out)
 
     # 3. Remplacement atomique et inscription dans la méta-base.
     with app.app_context():
         clear_engine_cache(staging_id)
-        _drop_staging(db, Instance)
+        _drop_staging(db, Instance, staging_slug)
         db.session.commit()
         part.replace(final)
         instance = db.session.query(Instance).filter_by(slug=SLUG).first()
@@ -855,3 +870,38 @@ def load(ref: str | None = None, path: str | None = None, today: date | None = N
         tmp.write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.replace(version_path())
     return summary
+
+
+def _discard_uploads(app, slug: str) -> None:
+    import shutil
+    from app.services.attachments import uploads_dir_for
+    with app.app_context():
+        shutil.rmtree(uploads_dir_for(slug), ignore_errors=True)
+
+
+def _install_target(app, target, staging_id, staging_slug, part, final, bundle, today, clock, out) -> dict:
+    """Fin d'un chargement dans une Instance cliente : base et pièces jointes remplacées, ligne et membres gardés."""
+    import shutil
+    from app.extensions import db
+    from app.models import Instance
+    from app.services.attachments import uploads_dir_for
+    from app.tenant import clear_engine_cache
+
+    with app.app_context():
+        clear_engine_cache(staging_id)
+        _drop_staging(db, Instance, staging_slug)
+        db.session.commit()
+        instance = db.session.query(Instance).filter_by(slug=target).one()
+        clear_engine_cache(instance.id)
+        for suffix in ("-wal", "-shm", "-journal"):
+            Path(f"{final}{suffix}").unlink(missing_ok=True)
+        part.replace(final)
+        src, dst = uploads_dir_for(staging_slug), uploads_dir_for(target)
+        shutil.rmtree(dst, ignore_errors=True)
+        if src.is_dir():
+            src.replace(dst)
+        instance.data_mode = "sample"
+        db.session.commit()
+        clear_engine_cache(instance.id)
+    return {"version": bundle.version, "ref": bundle.ref, "loaded_at": now_iso(), "today": today.isoformat(),
+            "delta": clock.delta, "instance": target, "counts": out.counts, "skipped": out.skipped}

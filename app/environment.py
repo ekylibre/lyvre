@@ -18,6 +18,9 @@ from email.utils import parseaddr
 
 KNOWN = ("staging", "production")
 STAGING_DOMAIN = "ekylibre-dev.com"
+# Realm Keycloak de chaque environnement (lot L4, C-7) : un jeton ou une connexion de production ne vaut
+# jamais en recette, et l'inverse.
+PLATFORM_REALMS = {"staging": "ekylibre-dev", "production": "ekylibre-farm"}
 
 
 class EnvironmentMismatch(RuntimeError):
@@ -46,11 +49,20 @@ def check(environment: str, sender: str) -> str:
     return env
 
 
+def check_issuer(environment: str, issuer: str) -> None:
+    """``OIDC_ISSUER`` doit viser le realm de l'environnement (``…/realms/ekylibre-dev`` en recette)."""
+    if not issuer or not environment:
+        return
+    realm = PLATFORM_REALMS[environment]
+    if not issuer.rstrip("/").endswith(f"/realms/{realm}"):
+        raise EnvironmentMismatch(f"OIDC_ISSUER doit viser le realm {realm} quand APP_ENVIRONMENT={environment}.")
+
+
 def register(app) -> None:
     """Fixe ``APP_ENVIRONMENT`` dans la configuration, ou empêche le démarrage."""
-    app.config["APP_ENVIRONMENT"] = check(
-        os.environ.get("APP_ENVIRONMENT", ""), app.config.get("MAIL_DEFAULT_SENDER", "")
-    )
+    env = check(os.environ.get("APP_ENVIRONMENT", ""), app.config.get("MAIL_DEFAULT_SENDER", ""))
+    check_issuer(env, os.environ.get("OIDC_ISSUER", "").strip())
+    app.config["APP_ENVIRONMENT"] = env
 
 
 def session_info(app) -> dict | None:
