@@ -88,6 +88,11 @@ export function demoCredentials(): DemoCredentials | null {
   return email && password ? { email, password, altcha: meta?.dataset.altcha === "1" } : null;
 }
 
+/** Recette de la plateforme Ekylibre (APP_ENVIRONMENT=staging), lue avant la connexion (balise meta `lyvre-environment`). */
+export function isStagingPage(): boolean {
+  return document.querySelector<HTMLMetaElement>('meta[name="lyvre-environment"]')?.content === "staging";
+}
+
 export type InstanceRole = "admin" | "treasurer" | "accountant" | "delivery";
 
 export interface Session {
@@ -112,6 +117,8 @@ export interface Session {
   services?: { sirene: boolean };
   /** Démonstration publique (LYVRE_DEMO) : identifiants partagés, bandeau ; absent ou null sinon. */
   demo?: DemoSession | null;
+  /** Recette de la plateforme Ekylibre (APP_ENVIRONMENT=staging) : bandeau « Recette » ; absent ou null sinon. */
+  environment?: { name: "staging" } | null;
   csrf_token: string;
 }
 

@@ -18,6 +18,10 @@ def create_app(config_name=None):
     migrate.init_app(app, db)
     login_manager.init_app(app)
 
+    # Environnement de la plateforme (APP_ENVIRONMENT : recette ou production) : vérifié avant tout.
+    from .environment import register as register_environment
+    register_environment(app)
+
     # Mode démonstration (LYVRE_DEMO) : premier hook, avant l'authentification et le CSRF.
     from .demo import register as register_demo
     register_demo(app)

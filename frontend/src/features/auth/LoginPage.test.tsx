@@ -9,6 +9,7 @@ const ANONYMOUS = { ...TEST_SESSION, user: null, instance: null, instances: [] }
 afterEach(() => {
   vi.restoreAllMocks();
   document.querySelector('meta[name="lyvre-demo"]')?.remove();
+  document.querySelector('meta[name="lyvre-environment"]')?.remove();
 });
 
 describe("LoginPage", () => {
@@ -43,5 +44,19 @@ describe("LoginPage", () => {
     expect(screen.queryByText("Mot de passe oublié ?")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Remplir les identifiants" }));
     expect(screen.getByLabelText(/Email/)).toHaveValue("demo@lyvre.org");
+  });
+
+  it("recette : annonce l'environnement de test", () => {
+    const meta = document.createElement("meta");
+    meta.name = "lyvre-environment";
+    meta.content = "staging";
+    document.head.append(meta);
+    renderWithProviders(<LoginPage />, { session: ANONYMOUS, route: "/login" });
+    expect(screen.getByRole("note")).toHaveTextContent("Environnement de test d'Ekylibre");
+  });
+
+  it("hors recette : pas d'annonce", () => {
+    renderWithProviders(<LoginPage />, { session: ANONYMOUS, route: "/login" });
+    expect(screen.queryByText(/Environnement de test/)).not.toBeInTheDocument();
   });
 });

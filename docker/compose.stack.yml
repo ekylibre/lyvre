@@ -1,0 +1,75 @@
+# Lyvre hébergé par Ekylibre sur Eyona : stack Swarm pour Dokploy (type Compose, mode « Stack »).
+# Sert la recette (projet Dokploy « lyvre », environnement staging, lyvre.ekylibre-dev.com), puis la
+# production avec le même fichier : seules les variables changent (conception du staging, C-2).
+#
+# Différences avec compose.demo.stack.yml :
+#   - données persistantes : volume lyvre-data (méta-base, bases des Instances, pièces jointes,
+#     sauvegardes), sauvegardé chaque nuit par ek-backup (fichiers) ;
+#   - APP_ENVIRONMENT (staging ou production) : vérifié au démarrage avec l'expéditeur
+#     (app/environment.py), bandeau « Recette » en staging ;
+#   - administrateur du serveur imposé (ADMIN_EMAIL, ADMIN_PASSWORD) : jamais admin@local/admin ;
+#   - envoi par le relais d'Eyona (smtp-out05, port 25, sans authentification ni STARTTLS).
+#
+# Image : construite une fois par l'application Dokploy « lyvre-image », étiquetée par version
+# (bin/promote, sur ek-mon01), puis désignée ici par LYVRE_IMAGE (registry.ekylibre.farm/lyvre:<tag>).
+# Secrets : Infisical, environnement staging (ou prod), dossiers /lyvre et /shared-staging ;
+# références ${{vault.infisical-staging.lyvre:SECRET_KEY}} dans l'onglet Environment de Dokploy.
+# Domaine : déclaré dans Dokploy (lyvre.ekylibre-dev.com → service lyvre, port 5000, HTTPS).
+# Nœud : STAGING_NODE (défaut ek-node01) ; la base SQLite exige un seul conteneur sur un seul nœud.
+
+services:
+  lyvre:
+    # Message de ${VAR:?msg} sans tiret ni deux-points (docker stack deploy les lirait comme un défaut).
+    image: ${LYVRE_IMAGE:?requise}
+    environment:
+      FLASK_ENV: production
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:?requis}
+      SECRET_KEY: ${SECRET_KEY:?requise}
+      APP_BASE_URL: ${APP_BASE_URL:?requise}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?requis}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?requis}
+      # Instance interne de l'hébergeur (contrôles, essais) ; les Instances des clients sont créées
+      # par le provisioning de billing (lot L4), chacune dans sa base.
+      DATABASE_URL: sqlite:///ekylibre.db
+      DEFAULT_INSTANCE_URL: sqlite:///ekylibre.db
+      DEFAULT_INSTANCE_SLUG: ekylibre
+      DEFAULT_INSTANCE_LABEL: ${DEFAULT_INSTANCE_LABEL:-Ekylibre (interne)}
+      MAIL_SERVER: ${MAIL_SERVER:-smtp-out05.eyona.com}
+      MAIL_PORT: ${MAIL_PORT:-25}
+      MAIL_USE_TLS: "false"
+      MAIL_USE_SSL: "false"
+      MAIL_DEFAULT_SENDER: ${MAIL_DEFAULT_SENDER:?requis}
+      SIRENE_API_KEY: ${SIRENE_API_KEY:-}
+      LEXICON_API_KEY: ${LEXICON_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - lyvre-data:/app/instance
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5000/login"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    deploy:
+      replicas: 1
+      update_config:
+        # SQLite : jamais deux conteneurs sur les mêmes bases, même pendant une mise à jour.
+        order: stop-first
+      restart_policy:
+        condition: any
+        delay: 10s
+      resources:
+        limits:
+          memory: 1G
+      placement:
+        constraints:
+          - node.hostname == ${STAGING_NODE:-ek-node01}
+    networks:
+      - dokploy-network
+
+volumes:
+  lyvre-data:
+
+networks:
+  dokploy-network:
+    external: true

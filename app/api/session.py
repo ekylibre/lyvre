@@ -16,7 +16,7 @@ from app.access import accessible_instances, permissions, role_for
 from app.extensions import db
 from app.menu_config import build_nav
 from app.models import Instance, SyncJob, User
-from app import demo, demo_altcha, version
+from app import demo, demo_altcha, environment, version
 from app.services import external_config, password_reset, sirene
 from app.services.instance_access import MIN_PASSWORD
 
@@ -180,6 +180,7 @@ def session_payload() -> dict:
         "services": {"sirene": sirene.available()},
         "app": version.info(),  # version de Lyvre (data/changelog.yml) et commit déployé
         "demo": demo.session_info(),  # démonstration publique : identifiants affichés, bandeau
+        "environment": environment.session_info(current_app),  # recette : bandeau « Recette »
         "csrf_token": generate_csrf(),
     }
 
