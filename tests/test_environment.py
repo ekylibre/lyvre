@@ -5,7 +5,7 @@ import pytest
 
 import app.config  # noqa: F401  (charge le module ; `app.config` désigne ensuite le dictionnaire réexporté)
 from app import create_app
-from app.environment import EnvironmentMismatch, check, session_info
+from app.environment import EnvironmentMismatch, check, help_url, session_info
 
 
 @pytest.mark.parametrize("value", ["", "  ", None])
@@ -78,3 +78,34 @@ def test_page_de_recette_marquee(staging_app):
 def test_page_hors_recette_sans_marque(client):
     html = client.get("/login").get_data(as_text=True)
     assert "lyvre-environment" not in html
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("mailto:support-staging@ekylibre.com", "mailto:support-staging@ekylibre.com"),
+    ("https://support.ekylibre.farm/#customer_ticket_new", "https://support.ekylibre.farm/#customer_ticket_new"),
+    ("http://support.ekylibre.farm/", None),
+    ("javascript:alert(1)", None),
+    ("mailto:pas une adresse", None),
+    ("https://", None),
+    ("", None),
+    (None, None),
+])
+def test_lien_d_aide_de_la_recette(value, expected):
+    assert help_url(value) == expected
+
+
+def test_recette_avec_lien_d_aide(monkeypatch):
+    monkeypatch.setenv("APP_ENVIRONMENT", "staging")
+    monkeypatch.setenv("ZAMMAD_HELP_URL", "mailto:support-staging@ekylibre.com")
+    monkeypatch.setattr(sys.modules["app.config"].Config, "MAIL_DEFAULT_SENDER", "noreply@ekylibre-dev.com")
+    application = create_app("development")
+    application.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+    assert session_info(application) == {"name": "staging", "help_url": "mailto:support-staging@ekylibre.com"}
+    with application.test_client() as client:
+        html = client.get("/login").get_data(as_text=True)
+    assert 'data-help-url="mailto:support-staging@ekylibre.com"' in html
+
+
+def test_lien_d_aide_ignore_hors_recette(app, monkeypatch):
+    monkeypatch.setenv("ZAMMAD_HELP_URL", "mailto:support-staging@ekylibre.com")
+    assert session_info(app) is None
