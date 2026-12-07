@@ -109,3 +109,39 @@ def test_recette_avec_lien_d_aide(monkeypatch):
 def test_lien_d_aide_ignore_hors_recette(app, monkeypatch):
     monkeypatch.setenv("ZAMMAD_HELP_URL", "mailto:support-staging@ekylibre.com")
     assert session_info(app) is None
+
+
+def test_formulaire_d_aide_de_la_recette(monkeypatch):
+    monkeypatch.setenv("APP_ENVIRONMENT", "staging")
+    monkeypatch.setenv("ZAMMAD_HELP_URL", "mailto:support-staging@ekylibre.com")
+    monkeypatch.setenv("BILLING_SUPPORT_URL", "http://billing:8000/")
+    monkeypatch.setenv("BILLING_SUPPORT_API_KEY", "cle")
+    monkeypatch.setattr(sys.modules["app.config"].Config, "MAIL_DEFAULT_SENDER", "noreply@ekylibre-dev.com")
+    application = create_app("development")
+    application.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+    assert application.config["BILLING_SUPPORT_URL"] == "http://billing:8000"
+    assert session_info(application) == {"name": "staging", "help_url": "mailto:support-staging@ekylibre.com",
+                                         "support": "form"}
+    with application.test_client() as client:
+        html = client.get("/login").get_data(as_text=True)
+    assert 'data-support="form"' in html
+
+
+@pytest.mark.parametrize("url,key", [("", "cle"), ("http://billing:8000", ""), ("ftp://billing", "cle")])
+def test_formulaire_d_aide_incomplet(monkeypatch, url, key):
+    monkeypatch.setenv("APP_ENVIRONMENT", "staging")
+    monkeypatch.setenv("BILLING_SUPPORT_URL", url)
+    monkeypatch.setenv("BILLING_SUPPORT_API_KEY", key)
+    monkeypatch.setattr(sys.modules["app.config"].Config, "MAIL_DEFAULT_SENDER", "noreply@ekylibre-dev.com")
+    application = create_app("development")
+    assert session_info(application) == {"name": "staging"}
+    with application.test_client() as client:
+        assert "data-support" not in client.get("/login").get_data(as_text=True)
+
+
+def test_formulaire_d_aide_ignore_hors_recette(monkeypatch):
+    monkeypatch.setenv("BILLING_SUPPORT_URL", "http://billing:8000")
+    monkeypatch.setenv("BILLING_SUPPORT_API_KEY", "cle")
+    application = create_app("development")
+    assert application.config["BILLING_SUPPORT_URL"] is None
+    assert application.config["BILLING_SUPPORT_API_KEY"] == ""

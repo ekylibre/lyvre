@@ -13,6 +13,10 @@ comme une production, ni l'inverse.
 En recette, ``ZAMMAD_HELP_URL`` (formulaire Zammad ou ``mailto:`` du support de recette) donne le lien
 d'aide du bandeau et de la page de connexion (S9) ; une autre forme qu'``https:`` ou ``mailto:`` est
 ignorée.
+
+En recette encore, ``BILLING_SUPPORT_URL`` et ``BILLING_SUPPORT_API_KEY`` ouvrent le formulaire d'aide du
+bandeau : la demande devient un ticket Zammad par billing (``app/api/support.py``) ; ``help_url`` reste le
+repli si billing ou Zammad sont indisponibles.
 """
 
 from __future__ import annotations
@@ -39,6 +43,13 @@ def help_url(value: str | None) -> str | None:
         return url
     parsed = urlparse(url)
     return url if parsed.scheme == "https" and parsed.netloc else None
+
+
+def support_url(value: str | None) -> str | None:
+    """Adresse de billing pour les tickets d'aide (``http(s)://hôte``), ou None."""
+    url = (value or "").strip().rstrip("/")
+    parsed = urlparse(url)
+    return url if parsed.scheme in ("http", "https") and parsed.netloc else None
 
 
 class EnvironmentMismatch(RuntimeError):
@@ -81,14 +92,23 @@ def register(app) -> None:
     env = check(os.environ.get("APP_ENVIRONMENT", ""), app.config.get("MAIL_DEFAULT_SENDER", ""))
     check_issuer(env, os.environ.get("OIDC_ISSUER", "").strip())
     app.config["APP_ENVIRONMENT"] = env
-    app.config["STAGING_HELP_URL"] = help_url(os.environ.get("ZAMMAD_HELP_URL")) if env == "staging" else None
+    staging = env == "staging"
+    app.config["STAGING_HELP_URL"] = help_url(os.environ.get("ZAMMAD_HELP_URL")) if staging else None
+    app.config["BILLING_SUPPORT_URL"] = support_url(os.environ.get("BILLING_SUPPORT_URL")) if staging else None
+    app.config["BILLING_SUPPORT_API_KEY"] = (os.environ.get("BILLING_SUPPORT_API_KEY") or "").strip() if staging else ""
+
+
+def support_form(app) -> bool:
+    """Formulaire d'aide de la recette disponible : recette, billing et sa clé configurés."""
+    return (app.config.get("APP_ENVIRONMENT") == "staging" and bool(app.config.get("BILLING_SUPPORT_URL"))
+            and bool(app.config.get("BILLING_SUPPORT_API_KEY")))
 
 
 def session_info(app) -> dict | None:
     """``environment`` de la session : ``{"name": "staging"}`` en recette (avec ``help_url`` s'il est
-    configuré), None sinon."""
+    configuré et ``support: "form"`` si le formulaire d'aide l'est), None sinon."""
     env = app.config.get("APP_ENVIRONMENT", "")
     if env != "staging":
         return None
     help = app.config.get("STAGING_HELP_URL")
-    return {"name": env, **({"help_url": help} if help else {})}
+    return {"name": env, **({"help_url": help} if help else {}), **({"support": "form"} if support_form(app) else {})}

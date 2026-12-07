@@ -26,6 +26,10 @@ services:
       APP_ENVIRONMENT: ${APP_ENVIRONMENT:?requis}
       # Lien d'aide de la recette (Zammad : formulaire ou mailto:), Infisical /shared-staging.
       ZAMMAD_HELP_URL: ${ZAMMAD_HELP_URL:-}
+      # Formulaire d'aide de la recette : tickets Zammad créés par billing (POST /internal/support/…),
+      # clé partagée avec billing ; vides : lien d'aide seul.
+      BILLING_SUPPORT_URL: ${BILLING_SUPPORT_URL:-}
+      BILLING_SUPPORT_API_KEY: ${BILLING_SUPPORT_API_KEY:-}
       SECRET_KEY: ${SECRET_KEY:?requise}
       APP_BASE_URL: ${APP_BASE_URL:?requise}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?requis}

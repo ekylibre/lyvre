@@ -36,7 +36,7 @@ MODULE_DOMAINS: dict[str, str | None] = {
     "projects": "accounting", "purchases": "purchases", "receipts": "sales", "reconciliation": "bank",
     "regulatory": "tax", "reports": "accounting", "rfa": "purchases", "rules": "bank", "sales": "sales",
     "search": None, "session": None, "share_movements": "parties", "simple_categories": "accounting",
-    "simple_operations": "accounting", "simple_reports": "accounting", "sirene": "parties", "stock": "assets",
+    "simple_operations": "accounting", "simple_reports": "accounting", "sirene": "parties", "stock": "assets", "support": None,
     "subscriptions": "sales", "task_types": "accounting", "tax_profiles": "tax", "tax_result": "tax",
     "users": None, "vat_books": "tax", "vat_returns": "tax", "work_times": "accounting",
     "api_keys": None,
