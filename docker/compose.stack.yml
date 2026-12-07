@@ -24,6 +24,8 @@ services:
     environment:
       FLASK_ENV: production
       APP_ENVIRONMENT: ${APP_ENVIRONMENT:?requis}
+      # Lien d'aide de la recette (Zammad : formulaire ou mailto:), Infisical /shared-staging.
+      ZAMMAD_HELP_URL: ${ZAMMAD_HELP_URL:-}
       SECRET_KEY: ${SECRET_KEY:?requise}
       APP_BASE_URL: ${APP_BASE_URL:?requise}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?requis}

@@ -117,6 +117,19 @@ describe("sous-menus de 3e niveau (lot NV1)", () => {
     expect(screen.getByRole("button", { name: "Repartir à vide pour mes données" })).toBeInTheDocument();
   });
 
+  it("recette : bandeau avec le lien d'aide de la recette", () => {
+    const environment = { name: "staging" as const, help_url: "https://support.ekylibre.farm/" };
+    renderWithProviders(<AppLayout><p /></AppLayout>, { session: { ...SESSION, environment } });
+    expect(screen.getByText(/environnement de test d'Ekylibre/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Aide de la recette" })).toHaveAttribute("href", "https://support.ekylibre.farm/");
+  });
+
+  it("recette sans lien d'aide : bandeau seul", () => {
+    renderWithProviders(<AppLayout><p /></AppLayout>, { session: { ...SESSION, environment: { name: "staging" as const } } });
+    expect(screen.getByText(/environnement de test d'Ekylibre/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Aide de la recette" })).not.toBeInTheDocument();
+  });
+
   it("données réelles : pas de bandeau d'exemple", () => {
     const instance = { ...TEST_SESSION.instance!, data_mode: "real" as const };
     renderWithProviders(<AppLayout><p /></AppLayout>, { session: { ...SESSION, instance } });

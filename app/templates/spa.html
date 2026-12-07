@@ -15,7 +15,8 @@
         data-password-admin-only="{{ '1' if sso.password_admin_only else '' }}">
   {%- endif %}
   {%- if config.APP_ENVIRONMENT == "staging" %}
-  <meta name="lyvre-environment" content="staging">
+  <meta name="lyvre-environment" content="staging"
+        {%- if config.STAGING_HELP_URL %} data-help-url="{{ config.STAGING_HELP_URL }}"{% endif %}>
   <title>Lyvre — Recette</title>
   {%- else %}
   <title>Lyvre</title>

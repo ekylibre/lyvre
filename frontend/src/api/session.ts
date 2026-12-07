@@ -101,6 +101,11 @@ export function isStagingPage(): boolean {
   return document.querySelector<HTMLMetaElement>('meta[name="lyvre-environment"]')?.content === "staging";
 }
 
+/** Lien d'aide de la recette (ZAMMAD_HELP_URL), lu avant la connexion sur la même balise. */
+export function stagingHelpUrl(): string | undefined {
+  return document.querySelector<HTMLMetaElement>('meta[name="lyvre-environment"]')?.dataset.helpUrl || undefined;
+}
+
 export type InstanceRole = "admin" | "treasurer" | "accountant" | "delivery";
 
 export interface Session {
@@ -128,7 +133,7 @@ export interface Session {
   /** Démonstration publique (LYVRE_DEMO) : identifiants partagés, bandeau ; absent ou null sinon. */
   demo?: DemoSession | null;
   /** Recette de la plateforme Ekylibre (APP_ENVIRONMENT=staging) : bandeau « Recette » ; absent ou null sinon. */
-  environment?: { name: "staging" } | null;
+  environment?: { name: "staging"; help_url?: string } | null;
   csrf_token: string;
 }
 

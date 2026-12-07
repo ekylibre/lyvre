@@ -9,18 +9,36 @@ Une seule variable, vérifiée au démarrage (conception du staging, C-6) :
 
 Toute autre valeur arrête l'application : une faute de frappe ne doit pas faire tourner une recette
 comme une production, ni l'inverse.
+
+En recette, ``ZAMMAD_HELP_URL`` (formulaire Zammad ou ``mailto:`` du support de recette) donne le lien
+d'aide du bandeau et de la page de connexion (S9) ; une autre forme qu'``https:`` ou ``mailto:`` est
+ignorée.
 """
 
 from __future__ import annotations
 
 import os
+import re
 from email.utils import parseaddr
+from urllib.parse import urlparse
 
 KNOWN = ("staging", "production")
 STAGING_DOMAIN = "ekylibre-dev.com"
 # Realm Keycloak de chaque environnement (lot L4, C-7) : un jeton ou une connexion de production ne vaut
 # jamais en recette, et l'inverse.
 PLATFORM_REALMS = {"staging": "ekylibre-dev", "production": "ekylibre-farm"}
+
+
+MAILTO = re.compile(r"^mailto:[^\s@<>\"]+@[^\s@<>\"]+$", re.IGNORECASE)
+
+
+def help_url(value: str | None) -> str | None:
+    """Lien d'aide de la recette, ou None s'il est absent ou d'une forme refusée."""
+    url = (value or "").strip()
+    if MAILTO.match(url):
+        return url
+    parsed = urlparse(url)
+    return url if parsed.scheme == "https" and parsed.netloc else None
 
 
 class EnvironmentMismatch(RuntimeError):
@@ -63,9 +81,14 @@ def register(app) -> None:
     env = check(os.environ.get("APP_ENVIRONMENT", ""), app.config.get("MAIL_DEFAULT_SENDER", ""))
     check_issuer(env, os.environ.get("OIDC_ISSUER", "").strip())
     app.config["APP_ENVIRONMENT"] = env
+    app.config["STAGING_HELP_URL"] = help_url(os.environ.get("ZAMMAD_HELP_URL")) if env == "staging" else None
 
 
 def session_info(app) -> dict | None:
-    """``environment`` de la session : ``{"name": "staging"}`` en recette, None sinon."""
+    """``environment`` de la session : ``{"name": "staging"}`` en recette (avec ``help_url`` s'il est
+    configuré), None sinon."""
     env = app.config.get("APP_ENVIRONMENT", "")
-    return {"name": env} if env == "staging" else None
+    if env != "staging":
+        return None
+    help = app.config.get("STAGING_HELP_URL")
+    return {"name": env, **({"help_url": help} if help else {})}
