@@ -38,7 +38,9 @@ READ_ONLY_ALLOWED = {"api.login", "api.logout", "api.select_instance", "api.upda
                      # Clés d'API (lot AK1) : chacun révoque les siennes.
                      "api.api_keys_revoke",
                      # Outils d'agent par REST (lot AK4) : l'écriture est refusée outil par outil à une clé d'expert-comptable.
-                     "api.agent_tools_call"}
+                     "api.agent_tools_call",
+                     # Formulaire d'aide de la recette : tout utilisateur peut demander de l'aide.
+                     "api.support_ticket_create"}
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 # Livreur (lot L4, design_livraisons.md § 6) : liste blanche, tout le reste est refusé (lecture comprise).
@@ -54,6 +56,7 @@ DELIVERY_ALLOWED = {
     "api.customer_orders_update", "api.customer_orders_delete", "api.customer_orders_copy", "api.customer_orders_confirm",
     "api.customer_orders_prepare_delivery", "api.customer_orders_due", "api.customer_orders_confirm_batch",
     "api.sales_form_options",
+    "api.support_ticket_create",
 }
 # Routes des ventes permises au livreur pour une commande client seulement (saisie, accusé de commande, envoi).
 DELIVERY_ORDER_ENDPOINTS = {"api.sales_detail", "api.sales_pdf", "api.sales_send_one"}
@@ -248,7 +251,7 @@ from . import (  # noqa: E402,F401
     instances, integrations, journals, leases, loans, lookups, members, notifications, odoo, organization, payouts,
     products, projects, purchases, receipts, reconciliation, regulatory, reports, rules, sales, search, session,
     share_movements, tax_profiles,
-    sirene,
+    sirene, support,
     simple_categories, subscriptions,
     simple_operations, simple_reports,
     task_types, users, agenda, aids, analytic, assistant, checklists, msa, rfa, stock, tax_result, vat_books, vat_returns,

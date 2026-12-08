@@ -16,7 +16,8 @@
   {%- endif %}
   {%- if config.APP_ENVIRONMENT == "staging" %}
   <meta name="lyvre-environment" content="staging"
-        {%- if config.STAGING_HELP_URL %} data-help-url="{{ config.STAGING_HELP_URL }}"{% endif %}>
+        {%- if config.STAGING_HELP_URL %} data-help-url="{{ config.STAGING_HELP_URL }}"{% endif %}
+        {%- if config.BILLING_SUPPORT_URL and config.BILLING_SUPPORT_API_KEY %} data-support="form"{% endif %}>
   <title>Lyvre — Recette</title>
   {%- else %}
   <title>Lyvre</title>

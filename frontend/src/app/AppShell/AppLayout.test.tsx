@@ -121,7 +121,17 @@ describe("sous-menus de 3e niveau (lot NV1)", () => {
     const environment = { name: "staging" as const, help_url: "https://support.ekylibre.farm/" };
     renderWithProviders(<AppLayout><p /></AppLayout>, { session: { ...SESSION, environment } });
     expect(screen.getByText(/environnement de test d'Ekylibre/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Aide de la recette" })).toHaveAttribute("href", "https://support.ekylibre.farm/");
+    const link = screen.getByRole("link", { name: "Aide de la recette" });
+    expect(link).toHaveAttribute("href", "https://support.ekylibre.farm/");
+    expect(link).not.toHaveAttribute("target");                        // même onglet
+  });
+
+  it("recette avec formulaire d'aide : bouton qui ouvre le formulaire", async () => {
+    const environment = { name: "staging" as const, help_url: "mailto:support-staging@ekylibre.com", support: "form" as const };
+    renderWithProviders(<AppLayout><p /></AppLayout>, { session: { ...SESSION, environment } });
+    expect(screen.queryByRole("link", { name: "Aide de la recette" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Aide de la recette" }));
+    expect(await screen.findByRole("dialog", { name: "Aide de la recette" })).toBeInTheDocument();
   });
 
   it("recette sans lien d'aide : bandeau seul", () => {

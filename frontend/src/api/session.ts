@@ -133,7 +133,9 @@ export interface Session {
   /** Démonstration publique (LYVRE_DEMO) : identifiants partagés, bandeau ; absent ou null sinon. */
   demo?: DemoSession | null;
   /** Recette de la plateforme Ekylibre (APP_ENVIRONMENT=staging) : bandeau « Recette » ; absent ou null sinon. */
-  environment?: { name: "staging"; help_url?: string } | null;
+  environment?: { name: "staging"; help_url?: string;
+    /** `form` : formulaire d'aide (ticket Zammad par billing, POST /api/v1/support/tickets) ; `help_url` en repli. */
+    support?: "form" } | null;
   csrf_token: string;
 }
 

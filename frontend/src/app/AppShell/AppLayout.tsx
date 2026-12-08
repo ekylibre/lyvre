@@ -22,6 +22,7 @@ import { AppLink } from "../navigation";
 import { useChangelogUnseen } from "../../features/changelog/useChangelog";
 import { AssistantButton } from "../../features/assistant/AssistantDrawer";
 import { NotificationBell } from "./NotificationBell";
+import { StagingHelp } from "./StagingSupport";
 import { Wordmark } from "./Wordmark";
 
 export { activeUrl } from "../../api/session";
@@ -223,18 +224,16 @@ function DemoBanner({ demo }: { demo: DemoSession }) {
 }
 
 /** Recette de la plateforme Ekylibre (APP_ENVIRONMENT=staging) : rappel en tête de chaque page. */
-export function StagingBanner({ helpUrl }: { helpUrl?: string }) {
+export function StagingBanner({ helpUrl, form }: { helpUrl?: string; form?: boolean }) {
   return (
     <Box className="lv-staging-banner" role="note" px={{ base: "md", md: 48 }} py={6}>
       <Text size="sm" ta="center">
         <strong>Recette</strong> : environnement de test d'Ekylibre. Vos données y restent séparées de la
         production ; les e-mails partent de noreply@ekylibre-dev.com.
-        {helpUrl && (
+        {(form || helpUrl) && (
           <>
             {" "}
-            <Anchor href={helpUrl} target="_blank" rel="noopener noreferrer" inherit>
-              Aide de la recette
-            </Anchor>
+            <StagingHelp helpUrl={helpUrl} form={form} />
           </>
         )}
       </Text>
@@ -376,7 +375,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </AppShell.Section>
       </AppShell.Navbar>
       <AppShell.Main bg="var(--lv-paper)">
-        {session.environment?.name === "staging" && <StagingBanner helpUrl={session.environment.help_url} />}
+        {session.environment?.name === "staging" && <StagingBanner helpUrl={session.environment.help_url}
+          form={session.environment.support === "form"} />}
         {session.instance?.data_mode === "sample" && <SampleBanner canReset={!!session.permissions?.instance_admin} />}
         {session.demo && <DemoBanner demo={session.demo} />}
         <Box maw={1200} mx="auto" px={{ base: "md", md: 48 }} py={{ base: "md", md: "lg" }}>{children}</Box>
