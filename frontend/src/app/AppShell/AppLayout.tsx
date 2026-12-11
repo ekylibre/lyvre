@@ -22,7 +22,7 @@ import { AppLink } from "../navigation";
 import { useChangelogUnseen } from "../../features/changelog/useChangelog";
 import { AssistantButton } from "../../features/assistant/AssistantDrawer";
 import { NotificationBell } from "./NotificationBell";
-import { StagingHelp } from "./StagingSupport";
+import { SupportHelp } from "./SupportHelp";
 import { Wordmark } from "./Wordmark";
 
 export { activeUrl } from "../../api/session";
@@ -233,7 +233,7 @@ export function StagingBanner({ helpUrl, form }: { helpUrl?: string; form?: bool
         {(form || helpUrl) && (
           <>
             {" "}
-            <StagingHelp helpUrl={helpUrl} form={form} />
+            <SupportHelp helpUrl={helpUrl} form={form} label="Aide de la recette" />
           </>
         )}
       </Text>
@@ -288,9 +288,12 @@ function UserMenu() {
         <Menu.Item component={AppLink} href="/select-instance" leftSection={<ArrowLeftRight size={16} />}>
           Changer d'instance
         </Menu.Item>
-        <Menu.Item component={AppLink} href="/password" leftSection={<KeyRound size={16} />}>
-          Changer mon mot de passe
-        </Menu.Item>
+        {/* Plateforme : un client entre par son compte Ekylibre ; son mot de passe Lyvre ne sert à rien. */}
+        {(!session.ekylibre_accounts || session.user?.is_admin) && (
+          <Menu.Item component={AppLink} href="/password" leftSection={<KeyRound size={16} />}>
+            Changer mon mot de passe
+          </Menu.Item>
+        )}
         <Menu.Item component={AppLink} href="/me/api-keys" leftSection={<Bot size={16} />}>
           Mes clés d'API
         </Menu.Item>
@@ -325,6 +328,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const desktop = useMediaQuery("(min-width: 48em)", true);
   const rail = !!preferences.nav_rail && !!desktop;
   const toggleRail = () => updatePreferences({ nav_rail: !rail });
+  // Aide hors recette (production, installation autonome configurée) : dans l'en-tête ; en recette, dans le bandeau.
+  const env = session.environment;
+  const headerHelp = !!env && env.name !== "staging" && (!!env.help_url || env.support === "form");
   return (
     <AppShell header={{ height: 64 }} navbar={{ width: rail ? 72 : 240, breakpoint: "sm", collapsed: { mobile: !opened } }}
       padding={0} layout="alt">
@@ -343,6 +349,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </Tooltip>
             {session.instance && <AssistantButton />}
             {session.instance && <NotificationBell />}
+            {headerHelp && (
+              <Text size="sm" px={6}>
+                <SupportHelp helpUrl={session.environment?.help_url} form={session.environment?.support === "form"}
+                  showAddress={false} />
+              </Text>
+            )}
             <ColorSchemeToggle />
             <UserMenu />
           </Group>

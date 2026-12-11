@@ -1,12 +1,15 @@
-"""Formulaire d'aide de la recette : la demande devient un ticket Zammad, créé par billing.
+"""Formulaire d'aide : la demande devient un ticket Zammad, créé par billing.
 
-``POST /api/v1/support/tickets`` (recette seulement, ``app/environment.py``) : le navigateur ne fournit que
+``POST /api/v1/support/tickets`` (recette ou production, dès que billing est configuré,
+``app/environment.py``) : le navigateur ne fournit que
 l'objet, le message, l'adresse de la page et la clé d'idempotence ``request_id`` ; l'identité Keycloak
 (``issuer``, ``sub``), la ferme (``farm_id``), l'application et l'adresse de l'instance sont ajoutées ici, par
 le serveur, à partir de la session. Billing vérifie que le compte est membre de la ferme.
 
 Billing : ``POST {BILLING_SUPPORT_URL}/internal/support/farms/{farm_id}/tickets``, en-tête
-``X-Billing-Support-Key``. Ni la clé ni le message ne sont journalisés.
+``X-Billing-Support-Key``. Billing choisit son mode (test ou live) au préfixe de cette clé, vérifié contre
+``APP_ENVIRONMENT`` au démarrage : la demande ne porte pas d'autre champ d'environnement. Ni la clé ni le
+message ne sont journalisés.
 """
 from __future__ import annotations
 
@@ -42,11 +45,11 @@ deps: dict = {"post": _post}
 
 def _fallback() -> dict:
     """Lien d'aide de repli (``ZAMMAD_HELP_URL``), joint aux erreurs qui empêchent le formulaire."""
-    help_url = current_app.config.get("STAGING_HELP_URL")
+    help_url = current_app.config.get("HELP_URL")
     return {"help_url": help_url} if help_url else {}
 
 
-def _unavailable(message: str = "Le support de la recette est momentanément indisponible.") -> ApiError:
+def _unavailable(message: str = "Le support est momentanément indisponible.") -> ApiError:
     return ApiError("support_unavailable", message, status=503, extra=_fallback())
 
 
@@ -86,9 +89,9 @@ def _identity() -> OidcIdentity | None:
 
 @bp.route("/support/tickets", methods=["POST"])
 def support_ticket_create():
-    if current_app.config.get("APP_ENVIRONMENT") != "staging":
-        raise ApiError("not_found", "Ressource introuvable.", status=404)
     if not environment.support_form(current_app):
+        if not current_app.config.get("HELP_URL"):   # installation autonome sans aide : rien n'existe
+            raise ApiError("not_found", "Ressource introuvable.", status=404)
         raise _unavailable("Le formulaire d'aide n'est pas configuré.")
     payload = _validated(json_body())
 

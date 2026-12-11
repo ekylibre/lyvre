@@ -3,7 +3,7 @@
 Un administrateur global (`users.is_admin`) a toujours accès ; il apparaît dans la liste sans
 pouvoir y être modifié. Ajouter un membre : compte existant (`user_id` ou email) ou nouveau compte
 (mot de passe initial transmis par l'administrateur, hors application, à changer à la première
-connexion). Les règles sont dans `app/services/instance_access.py` ; les fonctions `add_member`,
+connexion ; sur la plateforme Ekylibre, sans mot de passe : la personne entre par son compte Ekylibre). Les règles sont dans `app/services/instance_access.py` ; les fonctions `add_member`,
 `update_member` et `remove_member` servent aussi à la fiche instance (E2).
 """
 from flask import g, jsonify
@@ -62,7 +62,8 @@ def access_members():
 @bp.route("/access/members", methods=["POST"])
 @instance_admin_required
 def access_add_member():
-    """`{user_id | email, role, full_name?, password?}` : compte existant, ou créé si `password` est fourni."""
+    """`{user_id | email, role, full_name?, password?}` : compte existant, ou créé si `password` est fourni
+    (plateforme Ekylibre : créé sans mot de passe)."""
     return add_member(g.current_instance)
 
 

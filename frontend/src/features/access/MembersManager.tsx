@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Alert, Badge, Button, Group, PasswordInput, SegmentedControl, Select, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { api } from "../../api/client";
+import { useCurrentSession } from "../../api/session";
 import { useAction, useList, type Notice } from "../../api/resources";
 import { applyApiError, FormBody } from "../../components/ApiForm";
 import { confirmAction } from "../../components/ConfirmButton";
@@ -13,17 +14,31 @@ import { FormModal } from "../../components/FormModal";
 import { StatusBadge } from "../../components/StatusBadge";
 import { knownAccount, ROLE_HELP, userChoices, type Member, type MembersMeta, type RoleOption, type UserOption } from "./members";
 
+/** Plateforme Ekylibre : pas de mot de passe Lyvre, la personne entre par son compte Ekylibre de même e-mail. */
+export function EkylibreAccountHelp() {
+  return (
+    <Alert color="ardoise" role="note" title="Connexion par le compte Ekylibre">
+      Aucun mot de passe à transmettre : la personne se connecte à Lyvre avec son compte Ekylibre, sous la même adresse
+      e-mail que celle saisie ici. Ce compte Ekylibre doit avoir accès à Lyvre (accès donné par Ekylibre lors de
+      l'abonnement) ; sans lui, elle ne pourra pas entrer.
+    </Alert>
+  );
+}
+
 /** Ajout d'un membre : compte existant (liste si `users` est fourni, sinon par email) ou nouveau compte. */
 function AddForm({ endpoint, invalidate, roles, users, members, onDone }: {
   endpoint: string; invalidate: unknown[][]; roles: RoleOption[]; users?: UserOption[]; members: Member[]; onDone: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  // Plateforme : le serveur crée le compte sans mot de passe (app/services/instance_access.py).
+  const platform = !!useCurrentSession().ekylibre_accounts;
   const form = useForm({ initialValues: { kind: users ? "existing" : "email", user_id: null as string | null, email: "",
     role: "accountant", full_name: "", password: "" } });
   const add = useAction((values: typeof form.values) => {
     const body = values.kind === "existing"
       ? { user_id: Number(values.user_id), role: values.role }
-      : { email: values.email, role: values.role, full_name: values.full_name, password: values.password };
+      : { email: values.email, role: values.role, full_name: values.full_name,
+          ...(platform ? {} : { password: values.password }) };
     return api.post<{ notices: Notice[] }>(endpoint, body);
   }, { invalidate, silent: true });
   const already = new Set(members.map((m) => String(m.user_id)));
@@ -48,19 +63,30 @@ function AddForm({ endpoint, invalidate, roles, users, members, onDone }: {
                   <Text size="xs" c="dimmed">Un compte existe avec cet email : choisissez « Compte existant ».</Text>
                 )}
                 <TextInput label="Nom" {...form.getInputProps("full_name")} />
-                <PasswordInput label="Mot de passe initial" required autoComplete="new-password"
-                  description="8 caractères au moins, à transmettre à la personne ; elle le changera à sa première connexion."
-                  {...form.getInputProps("password")} />
+                {platform ? <EkylibreAccountHelp /> : (
+                  <PasswordInput label="Mot de passe initial" required autoComplete="new-password"
+                    description="8 caractères au moins, à transmettre à la personne ; elle le changera à sa première connexion."
+                    {...form.getInputProps("password")} />
+                )}
               </>
             )}
           </>
         ) : (
           <>
             <TextInput label="Email" type="email" required data-autofocus {...form.getInputProps("email")} />
-            <Text size="sm" c="dimmed">Si personne n'a encore de compte avec cet email, renseignez un mot de passe initial : le
-              compte est créé, vous transmettez ce mot de passe à la personne, qui le changera à sa première connexion.</Text>
-            <TextInput label="Nom (nouveau compte)" {...form.getInputProps("full_name")} />
-            <PasswordInput label="Mot de passe initial (nouveau compte)" autoComplete="new-password" {...form.getInputProps("password")} />
+            {platform ? (
+              <>
+                <EkylibreAccountHelp />
+                <TextInput label="Nom (nouveau compte)" {...form.getInputProps("full_name")} />
+              </>
+            ) : (
+              <>
+                <Text size="sm" c="dimmed">Si personne n'a encore de compte avec cet email, renseignez un mot de passe initial : le
+                  compte est créé, vous transmettez ce mot de passe à la personne, qui le changera à sa première connexion.</Text>
+                <TextInput label="Nom (nouveau compte)" {...form.getInputProps("full_name")} />
+                <PasswordInput label="Mot de passe initial (nouveau compte)" autoComplete="new-password" {...form.getInputProps("password")} />
+              </>
+            )}
           </>
         )}
         <Select label="Rôle" data={roles} allowDeselect={false} description={ROLE_HELP[form.values.role]} {...form.getInputProps("role")} />

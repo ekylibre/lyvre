@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test/render";
-import { mailtoAddress, StagingHelp } from "./StagingSupport";
+import { mailtoAddress, SupportHelp } from "./SupportHelp";
 
 const HELP = "mailto:support-staging@ekylibre.com";
 
@@ -20,10 +20,10 @@ async function fillAndSend() {
   await userEvent.click(screen.getByRole("button", { name: "Envoyer" }));
 }
 
-describe("StagingHelp", () => {
+describe("SupportHelp", () => {
   it("formulaire : envoie objet, message, page et clé d'idempotence, puis le numéro de la demande", async () => {
     const fetchMock = reply(201, { ticket_number: "31007" });
-    renderWithProviders(<StagingHelp helpUrl={HELP} form />);
+    renderWithProviders(<SupportHelp helpUrl={HELP} form label="Aide de la recette" />);
     await userEvent.click(screen.getByRole("button", { name: "Aide de la recette" }));
     expect(screen.getByRole("button", { name: "Envoyer" })).toBeDisabled();          // champs vides
     await userEvent.type(screen.getByRole("textbox", { name: "Objet" }), "Import FEC");
@@ -41,15 +41,15 @@ describe("StagingHelp", () => {
 
   it("envoi désactivé pendant l'envoi", async () => {
     vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
-    renderWithProviders(<StagingHelp helpUrl={HELP} form />);
+    renderWithProviders(<SupportHelp helpUrl={HELP} form label="Aide de la recette" />);
     await fillAndSend();
     await waitFor(() => expect(screen.getByRole("button", { name: "Envoyer" })).toBeDisabled());
   });
 
   it("support indisponible (503) : message et adresse du support en clair", async () => {
-    reply(503, { error: { code: "support_unavailable", message: "Le support de la recette est momentanément indisponible.",
+    reply(503, { error: { code: "support_unavailable", message: "Le support est momentanément indisponible.",
       help_url: HELP } });
-    renderWithProviders(<StagingHelp helpUrl={HELP} form />);
+    renderWithProviders(<SupportHelp helpUrl={HELP} form label="Aide de la recette" />);
     await fillAndSend();
     expect(await screen.findByRole("alert")).toHaveTextContent("momentanément indisponible");
     expect(screen.getByText("support-staging@ekylibre.com")).toBeInTheDocument();
@@ -58,14 +58,14 @@ describe("StagingHelp", () => {
 
   it("support pas encore prêt (409) : message lisible, sans repli", async () => {
     reply(409, { error: { code: "support_not_ready", message: "Le support de cette ferme n'est pas encore prêt." } });
-    renderWithProviders(<StagingHelp helpUrl={HELP} form />);
+    renderWithProviders(<SupportHelp helpUrl={HELP} form label="Aide de la recette" />);
     await fillAndSend();
     expect(await screen.findByRole("alert")).toHaveTextContent("pas encore prêt");
     expect(screen.queryByText("support-staging@ekylibre.com")).not.toBeInTheDocument();
   });
 
   it("sans formulaire : lien mailto dans le même onglet et adresse en clair", () => {
-    renderWithProviders(<StagingHelp helpUrl={HELP} />);
+    renderWithProviders(<SupportHelp helpUrl={HELP} label="Aide de la recette" />);
     const link = screen.getByRole("link", { name: "Aide de la recette" });
     expect(link).toHaveAttribute("href", HELP);
     expect(link).not.toHaveAttribute("target");
@@ -73,8 +73,21 @@ describe("StagingHelp", () => {
   });
 
   it("ni formulaire ni lien : rien", () => {
-    renderWithProviders(<StagingHelp />);
-    expect(screen.queryByText("Aide de la recette")).not.toBeInTheDocument();
+    renderWithProviders(<SupportHelp />);
+    expect(screen.queryByText("Aide")).not.toBeInTheDocument();
+  });
+
+  it("libellé par défaut « Aide » (production) : formulaire titré « Aide »", async () => {
+    renderWithProviders(<SupportHelp helpUrl={HELP} form />);
+    await userEvent.click(screen.getByRole("button", { name: "Aide" }));
+    expect(await screen.findByRole("dialog", { name: "Aide" })).toBeInTheDocument();
+    expect(screen.queryByText(/recette/i)).not.toBeInTheDocument();
+  });
+
+  it("sans l'adresse en clair (en-tête) : lien seul", () => {
+    renderWithProviders(<SupportHelp helpUrl={HELP} showAddress={false} />);
+    expect(screen.getByRole("link", { name: "Aide" })).toHaveAttribute("href", HELP);
+    expect(screen.queryByText("support-staging@ekylibre.com")).not.toBeInTheDocument();
   });
 
   it("adresse d'un lien mailto", () => {

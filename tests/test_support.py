@@ -1,4 +1,4 @@
-"""Formulaire d'aide de la recette (app/api/support.py) : ticket Zammad créé par billing."""
+"""Formulaire d'aide (app/api/support.py, recette et production) : ticket Zammad créé par billing."""
 import uuid
 
 import pytest
@@ -49,7 +49,7 @@ def calls(monkeypatch):
 @pytest.fixture()
 def staging(app, monkeypatch):
     monkeypatch.setenv("OIDC_ISSUER", ISSUER)
-    app.config.update(APP_ENVIRONMENT="staging", STAGING_HELP_URL="mailto:support-staging@ekylibre.com",
+    app.config.update(APP_ENVIRONMENT="staging", HELP_URL="mailto:support-staging@ekylibre.com",
                       BILLING_SUPPORT_URL="https://billing.test", BILLING_SUPPORT_API_KEY="cle-secrete",
                       APP_BASE_URL="https://lyvre.ekylibre-dev.com")
     return app
@@ -94,8 +94,15 @@ def test_refus_sans_session(staging, calls):
     assert calls == []
 
 
-def test_introuvable_hors_recette(client, calls, staging):
-    staging.config["APP_ENVIRONMENT"] = ""
+def test_ouvert_en_production(client, calls, staging):
+    staging.config["APP_ENVIRONMENT"] = "production"
+    assert client.post(URL, json=body()).status_code == 201
+    assert len(calls) == 1
+
+
+def test_introuvable_sans_aide_configuree(client, calls, staging):
+    """Installation autonome sans réglage : ni formulaire ni lien d'aide, la route n'existe pas."""
+    staging.config.update(APP_ENVIRONMENT="", HELP_URL=None, BILLING_SUPPORT_URL=None, BILLING_SUPPORT_API_KEY="")
     assert client.post(URL, json=body()).status_code == 404
     assert calls == []
 

@@ -75,6 +75,17 @@ describe("LoginPage", () => {
       .toHaveAttribute("href", "mailto:support-staging@ekylibre.com");
   });
 
+  it("production : lien vers le support, sans mention de la recette", () => {
+    const meta = document.createElement("meta");
+    meta.name = "lyvre-environment";
+    meta.content = "production";
+    meta.dataset.helpUrl = "mailto:support@ekylibre.com";
+    document.head.append(meta);
+    renderWithProviders(<LoginPage />, { session: ANONYMOUS, route: "/login" });
+    expect(screen.getByRole("link", { name: "Écrire au support" })).toHaveAttribute("href", "mailto:support@ekylibre.com");
+    expect(screen.queryByText(/recette|Environnement de test/i)).not.toBeInTheDocument();
+  });
+
   it("hors recette : pas d'annonce", () => {
     renderWithProviders(<LoginPage />, { session: ANONYMOUS, route: "/login" });
     expect(screen.queryByText(/Environnement de test/)).not.toBeInTheDocument();

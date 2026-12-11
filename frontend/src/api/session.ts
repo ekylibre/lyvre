@@ -101,8 +101,8 @@ export function isStagingPage(): boolean {
   return document.querySelector<HTMLMetaElement>('meta[name="lyvre-environment"]')?.content === "staging";
 }
 
-/** Lien d'aide de la recette (ZAMMAD_HELP_URL), lu avant la connexion sur la même balise. */
-export function stagingHelpUrl(): string | undefined {
+/** Lien d'aide (ZAMMAD_HELP_URL, recette ou production), lu avant la connexion sur la même balise. */
+export function helpUrl(): string | undefined {
   return document.querySelector<HTMLMetaElement>('meta[name="lyvre-environment"]')?.dataset.helpUrl || undefined;
 }
 
@@ -132,10 +132,14 @@ export interface Session {
   services?: { sirene: boolean };
   /** Démonstration publique (LYVRE_DEMO) : identifiants partagés, bandeau ; absent ou null sinon. */
   demo?: DemoSession | null;
-  /** Recette de la plateforme Ekylibre (APP_ENVIRONMENT=staging) : bandeau « Recette » ; absent ou null sinon. */
-  environment?: { name: "staging"; help_url?: string;
+  /** Environnement de la plateforme Ekylibre (APP_ENVIRONMENT) et aide configurée ; `staging` : bandeau « Recette ».
+   * Absent ou null en installation autonome sans aide. */
+  environment?: { name: "staging" | "production" | null; help_url?: string;
     /** `form` : formulaire d'aide (ticket Zammad par billing, POST /api/v1/support/tickets) ; `help_url` en repli. */
     support?: "form" } | null;
+  /** Plateforme Ekylibre (PASSWORD_LOGIN=admin) : les clients entrent par leur compte Ekylibre ; pas de mot de passe
+   * Lyvre à donner à un nouveau membre ni à changer (hors administrateurs globaux). */
+  ekylibre_accounts?: boolean;
   csrf_token: string;
 }
 

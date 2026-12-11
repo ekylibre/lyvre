@@ -106,9 +106,32 @@ def test_recette_avec_lien_d_aide(monkeypatch):
     assert 'data-help-url="mailto:support-staging@ekylibre.com"' in html
 
 
-def test_lien_d_aide_ignore_hors_recette(app, monkeypatch):
-    monkeypatch.setenv("ZAMMAD_HELP_URL", "mailto:support-staging@ekylibre.com")
-    assert session_info(app) is None
+def test_aide_en_production(monkeypatch):
+    """Production de la plateforme : lien et formulaire d'aide affichés, sans mention de la recette."""
+    monkeypatch.setenv("APP_ENVIRONMENT", "production")
+    monkeypatch.setenv("ZAMMAD_HELP_URL", "mailto:support@ekylibre.com")
+    monkeypatch.setenv("BILLING_SUPPORT_URL", "http://billing:8000")
+    monkeypatch.setenv("BILLING_SUPPORT_API_KEY", "sk_live_cle")
+    application = create_app("development")
+    application.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+    assert session_info(application) == {"name": "production", "help_url": "mailto:support@ekylibre.com",
+                                         "support": "form"}
+    with application.test_client() as client:
+        html = client.get("/login").get_data(as_text=True)
+    assert 'name="lyvre-environment" content="production"' in html
+    assert 'data-help-url="mailto:support@ekylibre.com"' in html and 'data-support="form"' in html
+    assert "Recette" not in html
+
+
+@pytest.mark.parametrize("environment,key", [("staging", "sk_live_cle"), ("production", "sk_test_cle")])
+def test_cle_du_formulaire_de_l_autre_mode_refusee(monkeypatch, environment, key):
+    """Billing choisit son mode au préfixe de la clé : une clé de l'autre mode n'est jamais acceptée."""
+    monkeypatch.setenv("APP_ENVIRONMENT", environment)
+    monkeypatch.setenv("BILLING_SUPPORT_API_KEY", key)
+    if environment == "staging":
+        monkeypatch.setattr(sys.modules["app.config"].Config, "MAIL_DEFAULT_SENDER", "noreply@ekylibre-dev.com")
+    with pytest.raises(EnvironmentMismatch, match="BILLING_SUPPORT_API_KEY"):
+        create_app("development")
 
 
 def test_formulaire_d_aide_de_la_recette(monkeypatch):
@@ -139,9 +162,12 @@ def test_formulaire_d_aide_incomplet(monkeypatch, url, key):
         assert "data-support" not in client.get("/login").get_data(as_text=True)
 
 
-def test_formulaire_d_aide_ignore_hors_recette(monkeypatch):
-    monkeypatch.setenv("BILLING_SUPPORT_URL", "http://billing:8000")
-    monkeypatch.setenv("BILLING_SUPPORT_API_KEY", "cle")
+def test_aide_en_installation_libre_si_configuree(monkeypatch):
+    """Sans APP_ENVIRONMENT, l'aide n'apparaît que si elle est réglée ; pas de bandeau « Recette »."""
+    monkeypatch.setenv("ZAMMAD_HELP_URL", "https://support.exemple.org/")
     application = create_app("development")
-    assert application.config["BILLING_SUPPORT_URL"] is None
-    assert application.config["BILLING_SUPPORT_API_KEY"] == ""
+    application.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+    assert session_info(application) == {"name": None, "help_url": "https://support.exemple.org/"}
+    with application.test_client() as client:
+        html = client.get("/login").get_data(as_text=True)
+    assert 'name="lyvre-environment" content=""' in html and "Lyvre — Recette" not in html

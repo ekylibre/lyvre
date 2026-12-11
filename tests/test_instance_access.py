@@ -178,3 +178,55 @@ def test_seed_meta_adds_the_column(app):
     seed_meta._ensure_user_must_change_password_column()  # idempotent sur une base qui l'a déjà
     columns = {c["name"] for c in inspect(db.engines["meta"]).get_columns("users")}
     assert "must_change_password" in columns
+
+
+# ------------------------------------------------------------------ plateforme Ekylibre (PASSWORD_LOGIN=admin)
+
+
+ISSUER = "https://id.ekylibre.farm/realms/ekylibre-dev"
+
+
+@pytest.fixture()
+def platform(monkeypatch):
+    monkeypatch.setenv("PASSWORD_LOGIN", "admin")
+    monkeypatch.setenv("OIDC_ISSUER", ISSUER)
+    monkeypatch.setenv("OIDC_CLIENT_SECRET", "s" * 32)
+
+
+def test_add_member_without_password_outside_platform_is_refused(app, monkeypatch):
+    monkeypatch.delenv("PASSWORD_LOGIN", raising=False)
+    me = _user("moi@asso.fr", is_admin=True)
+    err = _refused(ia.add_member, _instance(), {"email": "paul@asso.fr", "role": "admin"}, me)
+    assert err.field == "password"
+
+
+def test_platform_invitation_then_first_ekylibre_login(login_as, app, platform, monkeypatch):
+    """Invitation sans mot de passe, puis première connexion par le compte Ekylibre de même e-mail vérifié."""
+    from app import oidc
+
+    admin = login_as(role="admin")
+    assert admin.get("/api/v1/session").get_json()["ekylibre_accounts"] is True
+    res = admin.post("/api/v1/access/members", json={"email": "Paul@Asso.fr", "full_name": "Paul", "role": "accountant",
+                                                      "password": "ignore-moi"})
+    assert res.status_code == 201, res.get_json()
+    paul = User.query.filter_by(email="paul@asso.fr").one()
+    assert not paul.must_change_password and not paul.is_admin
+    assert not paul.check_password("ignore-moi")   # aucun mot de passe connu de quiconque
+
+    claims = {"sub": "kc-paul", "email": "paul@asso.fr", "email_verified": True, "name": "Paul D.",
+              "groups": ["app:lyvre"]}
+    monkeypatch.setitem(oidc.deps, "exchange", lambda: claims)
+    client = app.test_client()
+    callback = client.get("/auth/oidc/callback")
+    assert callback.status_code == 302 and callback.headers["Location"] == "/"
+    session = client.get("/api/v1/session").get_json()
+    assert session["user"]["email"] == "paul@asso.fr" and session["role"] == "accountant"
+    assert session["instance"] is not None and session["ekylibre_accounts"] is True
+    assert User.query.filter_by(email="paul@asso.fr").count() == 1   # relié, pas recréé
+    from app.models.provisioning import OidcIdentity
+    assert OidcIdentity.query.filter_by(user_id=paul.id, issuer=ISSUER, sub="kc-paul").count() == 1
+
+
+def test_session_flag_outside_platform(login_as, monkeypatch):
+    monkeypatch.delenv("PASSWORD_LOGIN", raising=False)
+    assert login_as(role="admin").get("/api/v1/session").get_json()["ekylibre_accounts"] is False
