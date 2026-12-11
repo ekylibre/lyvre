@@ -17,6 +17,7 @@ Application web de comptabilité pour associations loi 1901 (plan comptable des 
 | [Routes](routes.md) | Référence complète de toutes les URLs |
 | [Services](services.md) | Logique métier : comptabilité, imports, rapprochement |
 | [Imports](imports.md) | Guide import OFX (banque) et CSV Odoo, relevés de compte (dépôt de tout mois passé, retrait tracé), reprise d'un FEC avec ses pièces, pièces en masse, restauration d'une sauvegarde Ekylibre |
+| [Documentation utilisateur (support)](support/README.md) | Fiches pour les utilisateurs, une par question (démarrer, banque, saisie, clôture) ; base documentaire de l'agent de support Hermes, qui n'indexe que `doc/support/` et n'utilise que les fiches `publie` |
 | [Base documentaire](base_documentaire/README.md) | Cadrage (sans code) d'une base de connaissances comptables par référentiel (PCG, ANC 2018-06, SCI) et d'un assistant contextuel : besoins, fiches, règles YAML, architecture, plan |
 | [Déclarations de TVA](tva.md) | CA3 mensuelle calculée depuis les écritures codées (codes de TVA, autoliquidation, ventes hors de France), contrôles, liquidation 44551 / 44567, dépôt sur TeleDEC et verrouillage du mois |
 | [Échéancier des exploitations](agenda.md) | Résumé du lundi par e-mail (commande `flask agenda send-weekly`, timer systemd ou cron, relais SMTP Brevo), destinataires et désabonnement |
