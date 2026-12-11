@@ -71,7 +71,7 @@ export default function InstanceDetailPage() {
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} mb="lg">
         <Info label="Base de données"><Text size="sm" className="lv-num" style={{ wordBreak: "break-all" }}>{inst.database}</Text></Info>
         <Info label="Plan comptable">{inst.chart_label}</Info>
-        {inst.chart === "asso" && (
+        {(inst.chart === "asso" || inst.chart === "agri") && (
           <Info label="Tenue de la comptabilité">
             <Group gap="xs" justify="space-between">
               <Text>{inst.bookkeeping === "simple" ? "Simplifiée (recettes et dépenses)" : "Partie double"}</Text>
@@ -80,7 +80,8 @@ export default function InstanceDetailPage() {
                   title: "Passer en partie double ?", confirmLabel: "Passer en partie double", danger: false,
                   message: "Les opérations déjà saisies sont des écritures en partie double : rien n'est ressaisi. Écritures, "
                     + "plan comptable, états complets, assistant de clôture et FEC deviennent disponibles ; la première clôture "
-                    + "reprend les soldes cumulés et les résultats antérieurs en report à nouveau.",
+                    + "reprend les soldes cumulés et les résultats antérieurs en report à nouveau."
+                    + (inst.chart === "agri" ? " Au micro-BA, le régime ne change pas (bénéfice forfaitaire, exercice civil)." : ""),
                   onConfirm: () => switchMode.mutate("double"),
                 } : {
                   title: "Revenir en comptabilité simplifiée ?", confirmLabel: "Revenir au simple",

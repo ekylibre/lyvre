@@ -1,6 +1,7 @@
 // Configuration › Structure : identité de la structure (raison sociale, SIREN, mentions légales, adresse, objet ; RNA et
 // signataire des reçus pour une association, associés pour une société), utilisée par le FEC, les reçus fiscaux et les états ; onglet Facturation (mentions et
-// réglages des factures de vente). Modifiable par l'administrateur de l'instance, lisible par tous.
+// réglages des factures de vente). Modifiable par l'administrateur de l'instance, lisible par tous ; pour lui aussi,
+// passage en partie double et sauvegarde .zip de la structure (StructureAdminPanel).
 import { useEffect, useState } from "react";
 import { Alert, Button, Center, Checkbox, Fieldset, Group, Loader, SimpleGrid, Stack, Tabs, Text, TextInput, Textarea } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
@@ -19,6 +20,7 @@ import { BillingSettings } from "../sales/BillingSettings";
 import { BILLING_KEY } from "../sales/types";
 import { AgriActivities } from "./AgriActivities";
 import { FiscalProfile, TAX_PROFILE_KEY } from "./FiscalProfile";
+import { StructureAdminPanel } from "./StructureAdminPanel";
 
 export interface Organization {
   name: string; siren: string | null; rna: string | null; address_line1: string | null; address_line2: string | null;
@@ -41,6 +43,8 @@ export interface Organization {
   vat_due_day: string;
   /** Lot AG1.a : forme juridique codée (EI, EARL, GAEC…) et date de création (onglet Fiscalité). */
   legal_form_code: string | null; created_on: string | null;
+  /** Sauvegarde .zip en libre-service (instances SQLite). */
+  backup_available?: boolean;
 }
 export const ORGANIZATION_KEY = ["organization"];
 const FIELDS = ["name", "siren", "rna", "address_line1", "address_line2", "postal_code", "city", "country", "purpose",
@@ -194,6 +198,7 @@ export default function OrganizationPage() {
           {!readOnly && <Group><Button type="submit" loading={save.isPending}>Enregistrer</Button></Group>}
         </Stack>
       </form>
+      <Stack maw={760} mt="md"><StructureAdminPanel backupAvailable={!!data.item.backup_available} /></Stack>
       <SireneProposalModal opened={proposalOpen} onClose={() => setProposalOpen(false)} result={sirene.data ?? null}
         current={form.values} onApply={(values) => {
           form.setValues(values as Partial<Values>);

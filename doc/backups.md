@@ -8,6 +8,11 @@ Chaque instance possède sa propre base SQLite. L'interface `/instances/<id>` pe
 - restaurer l'instance à partir d'une archive `.zip` (base + pièces) ou d'un fichier `.db` (base seule),
 - supprimer une vieille sauvegarde.
 
+L'**administrateur de la structure** (rôle `admin` de l'instance) télécharge lui-même la même archive
+pour **sa** structure, depuis **Configuration › Structure** (voir « Sauvegarde en libre-service »
+ci-dessous). La restauration, la création conservée et la suppression restent réservées à
+l'administrateur global.
+
 > Les instances Postgres ne sont pas couvertes par ce mécanisme — un message d'erreur explicite s'affiche, et il faut utiliser `pg_dump` / `pg_restore` côté serveur.
 
 ---
@@ -55,6 +60,29 @@ La sauvegarde apparaît immédiatement dans la liste, avec sa taille et son horo
 Cliquer **Télécharger** envoie l'archive (`application/zip`). Une fois décompressée, `database.db` est un fichier SQLite ordinaire — vous pouvez l'ouvrir avec n'importe quel outil (DB Browser for SQLite, sqlite3 CLI, etc.) ; `uploads/` contient les pièces jointes.
 
 > **Attention sécurité** — Un fichier de sauvegarde contient **tous les credentials** stockés dans la table `external_connections`. Traitez ces fichiers comme des secrets : ne les laissez pas traîner sur des disques partagés ou dans des emails non chiffrés.
+
+---
+
+## Sauvegarde en libre-service (administrateur de la structure)
+
+**Configuration › Structure**, onglet Identité, cadre « Tenue et données » → **Télécharger une
+sauvegarde** (`GET /api/v1/organization/backup`, rôle `admin` de l'instance ; trésorier,
+expert-comptable : 403).
+
+- Même archive que ci-dessus (`database.db` + `uploads/…`, mêmes exclusions), nommée
+  `<slug>-YYYYMMDD-HHMMSS.zip`.
+- **Instance courante seulement** : la route ne prend aucun paramètre (ni id, ni slug, ni nom de
+  fichier) ; l'instance est celle de la session, contrôlée par le hook tenant. Aucune autre instance
+  n'est accessible, aucun chemin n'est manipulable.
+- **Taille** : l'archive est écrite dans un fichier temporaire (`instance/backups/.export-*.zip.partial`,
+  hors de la liste des sauvegardes), ouvert puis supprimé du disque avant l'envoi ; la réponse le lit
+  par morceaux, l'espace est libéré à la fin du téléchargement. Rien n'est conservé sur le serveur.
+- **Journalisation** : chaque téléchargement écrit une ligne dans le log applicatif (slug, nom du
+  fichier, id de l'utilisateur). Il n'y a pas d'autre journal des sauvegardes.
+- Instance non SQLite : 409 ; l'écran affiche « Sauvegarde non disponible sur ce serveur »
+  (`backup_available` de `GET /api/v1/organization`).
+- Restauration : non proposée à l'administrateur de la structure ; il transmet l'archive à
+  l'administrateur global.
 
 ---
 
@@ -125,7 +153,8 @@ Cliquer **Supprimer** sur une ligne de la liste demande confirmation puis suppri
 - **Pas de planification** — il n'y a pas de cron intégré. Pour des sauvegardes automatisées, un cron côté OS peut appeler la base de données directement (à scripter à part).
 - **Pas de chiffrement** — l'archive (base et pièces) est en clair. Si le serveur héberge des données sensibles, chiffrer le système de fichiers en amont (LUKS, eCryptfs, etc.).
 - **Concurrence pendant restauration** — SQLite ne bloque pas les requêtes lectures en cours, mais une lecture commencée juste avant le `os.replace` peut voir un état incohérent. À éviter en heures de pointe ; un mode maintenance sera ajouté plus tard si nécessaire.
-- **Pas d'audit log** — l'horodatage des fichiers est la seule trace.
+- **Pas d'audit log** — l'horodatage des fichiers est la seule trace des sauvegardes conservées ; les
+  téléchargements en libre-service laissent une ligne dans le log applicatif.
 
 ---
 

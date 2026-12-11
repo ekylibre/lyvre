@@ -5,7 +5,7 @@ import { ActionIcon, Button, Center, Group, Loader, Paper, Select, SimpleGrid, S
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { api } from "../../api/client";
 import { useAction, useList, type Notice } from "../../api/resources";
-import { useCan } from "../../api/session";
+import { useCan, useCurrentSession } from "../../api/session";
 import { FormModal } from "../../components/FormModal";
 import { PageHeader } from "../../components/PageHeader";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -20,6 +20,7 @@ export const CATEGORIES_KEY = ["simple-categories"];
 
 export default function CategoriesPage() {
   const can = useCan();
+  const farm = useCurrentSession().instance?.chart === "agri";
   const { data } = useList<Category, Meta>(CATEGORIES_KEY, "/api/v1/simple-categories");
   const [editing, setEditing] = useState<Category | "income" | "expense" | null>(null);
   const move = useAction(({ id, direction }: { id: number; direction: "up" | "down" }) =>
@@ -28,7 +29,8 @@ export default function CategoriesPage() {
   const sections = [{ kind: "income" as const, title: "Recettes" }, { kind: "expense" as const, title: "Dépenses" }];
   return (
     <>
-      <PageHeader title="Catégories" description="Recettes et dépenses de la comptabilité simplifiée ; chaque catégorie correspond à un compte du plan associatif." />
+      <PageHeader title="Catégories" description={"Recettes et dépenses de la comptabilité simplifiée ; chaque catégorie correspond à un compte du plan "
+        + (farm ? "comptable agricole." : "associatif.")} />
       <SimpleGrid cols={{ base: 1, lg: 2 }}>
         {sections.map((s) => {
           const rows = data.items.filter((c) => c.kind === s.kind);

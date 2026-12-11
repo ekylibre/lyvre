@@ -1,10 +1,14 @@
 """Identité de la structure (instance courante) : lecture pour tous, modification par
-l'administrateur de l'instance."""
-from flask import g, jsonify
+l'administrateur de l'instance. Pour lui aussi : passage en partie double et sauvegarde .zip de la
+structure (la restauration reste à l'administrateur global, app/api/instances.py)."""
+from flask import current_app, g, jsonify, send_file
+from flask_login import current_user
 
 from app.access import instance_admin_required
 from app.extensions import db
-from app.services import associates, organization
+from app.services import associates, bookkeeping_mode, instance_backup, organization
+from app.services.bookkeeping_mode import BookkeepingError
+from app.services.instance_backup import BackupError
 from app.services.catalog import format_rate
 from app.tenant import is_association
 
@@ -22,7 +26,14 @@ def organization_payload(org) -> dict:
             "associate_interest_rate": format_rate(org.associate_interest_rate_bp).replace(" %", ""),
             "jei_since": org.jei_since.isoformat() if org.jei_since else None,
             "vat_due_day": str(org.vat_due_day) if org.vat_due_day else "",
-            "legal_form_code": org.legal_form_code, "created_on": org.created_on.isoformat() if org.created_on else None}
+            "legal_form_code": org.legal_form_code, "created_on": org.created_on.isoformat() if org.created_on else None,
+            "backup_available": _backup_available()}
+
+
+def _backup_available() -> bool:
+    """Sauvegarde .zip en libre-service : instances SQLite seulement (Postgres : pg_dump côté serveur)."""
+    instance = g.get("current_instance")
+    return instance is not None and instance_backup.is_sqlite_instance(instance)
 
 
 @bp.route("/organization")
@@ -56,3 +67,43 @@ def organization_update():
             notices.append(notice(f"Module Associés désactivé alors que des comptes courants ne sont pas soldés : "
                                   f"{names}. Les données sont conservées.", "warning"))
     return jsonify(item=organization_payload(org), notices=notices)
+
+
+@bp.route("/organization/double-entry", methods=["POST"])
+@instance_admin_required
+def organization_double_entry():
+    """Passage de la comptabilité simplifiée à la partie double par l'administrateur de la structure
+    (irréversible ici : le retour au simple reste à l'administrateur global, fiche Instance)."""
+    instance = g.current_instance
+    if instance.bookkeeping != "simple":
+        raise ApiError("conflict", "La comptabilité est déjà tenue en partie double.", 409)
+    try:
+        messages = bookkeeping_mode.change(instance, "double")
+    except BookkeepingError as exc:
+        raise ApiError("conflict" if exc.status == 409 else "validation_error", exc.message, exc.status) from None
+    db.session.commit()
+    current_app.logger.info("Instance %s : passage en partie double par l'utilisateur %s.",
+                            instance.slug, current_user.id)
+    return jsonify(bookkeeping=instance.bookkeeping, notices=[
+        notice("Comptabilité tenue en partie double : écritures, plan comptable, états complets et clôture "
+               "sont disponibles."), *(notice(text, level) for text, level in messages)])
+
+
+@bp.route("/organization/backup")
+@instance_admin_required
+def organization_backup():
+    """Sauvegarde complète (.zip : base et pièces jointes) de la structure courante, pour son
+    administrateur. Aucun paramètre : l'instance est celle de la session, jamais une autre. L'archive
+    est écrite dans un fichier temporaire (non conservé) puis envoyée par morceaux."""
+    instance = g.current_instance
+    if not instance_backup.is_sqlite_instance(instance):
+        raise ApiError("conflict", "Sauvegarde disponible uniquement pour les instances SQLite : contactez "
+                       "l'administrateur du serveur.", 409)
+    try:
+        handle, filename = instance_backup.export_archive(instance)
+    except BackupError as exc:
+        raise ApiError("backup_failed", str(exc), status=422) from None
+    current_app.logger.info("Instance %s : sauvegarde %s téléchargée par l'utilisateur %s.",
+                            instance.slug, filename, current_user.id)
+    return send_file(handle, mimetype="application/zip", as_attachment=True, download_name=filename,
+                     max_age=0)

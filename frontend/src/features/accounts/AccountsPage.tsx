@@ -56,7 +56,7 @@ function AccountForm({ account, types, onDone }: {
         <TextInput label="Libellé" required data-autofocus={account ? true : undefined} {...form.getInputProps("label")} />
         <Select label="Type" data={types} allowDeselect={false} {...form.getInputProps("account_type")} />
         {account && !account.is_header && (
-          <Checkbox label="Lettrable" description="Compte de tiers dont les lignes se lettrent (Compta › Lettrage)."
+          <Checkbox label="Lettrable" description="Compte de tiers dont les lignes se lettrent (Compta › Écritures, onglet Lettrage)."
             {...form.getInputProps("lettrable", { type: "checkbox" })} />
         )}
         {!account && (
