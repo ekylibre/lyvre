@@ -36,7 +36,20 @@ connexion de recette ne vaut donc jamais en production, et l'inverse.
   administrateur global** (les comptes locaux d'administration ne s'ouvrent jamais par Keycloak).
 - Avec `PASSWORD_LOGIN=admin`, `POST /api/v1/session/login` refuse (`403 sso_required`) tout compte qui
   n'est pas administrateur global ; la page de connexion propose le bouton « Se connecter avec mon
-  compte Ekylibre » et cache le mot de passe derrière « Administration de Lyvre ».
+  compte Ekylibre » et cache le mot de passe derrière « Administration de Lyvre ». La session expose
+  `ekylibre_accounts: true` : le menu utilisateur n'offre plus « Changer mon mot de passe » aux comptes
+  qui ne sont pas administrateurs globaux (leur mot de passe Lyvre, aléatoire, ne sert jamais).
+- **Inviter un collaborateur** (Configuration › Accès, fiche instance) avec `PASSWORD_LOGIN=admin` : pas
+  de mot de passe initial. Sans compte pour cet e-mail, Lyvre crée le compte avec un mot de passe aléatoire
+  inutilisable et l'accès au rôle choisi (`app/services/instance_access.py`, `add_member`). À sa première
+  connexion par le compte Ekylibre, au même e-mail vérifié, le compte est relié (règle ci-dessus). La
+  personne doit avoir un compte Ekylibre membre de `app:lyvre` (accès donné par billing à l'abonnement) :
+  sinon elle ne peut pas entrer.
+- **Aide** : le lien (`ZAMMAD_HELP_URL`) et le formulaire identifié (`BILLING_SUPPORT_URL`,
+  `BILLING_SUPPORT_API_KEY`, ticket créé par billing) s'affichent dès qu'ils sont réglés, en recette comme
+  en production (`app/environment.py`). Billing choisit son mode au préfixe de la clé (`sk_test_` en
+  recette, `sk_live_` en production), vérifié au démarrage ; la demande ne porte pas d'autre champ
+  d'environnement.
 
 ## Authentification de billing
 

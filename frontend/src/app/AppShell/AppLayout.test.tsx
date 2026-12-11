@@ -134,6 +134,46 @@ describe("sous-menus de 3e niveau (lot NV1)", () => {
     expect(await screen.findByRole("dialog", { name: "Aide de la recette" })).toBeInTheDocument();
   });
 
+  it("production avec formulaire d'aide : « Aide » dans l'en-tête, sans bandeau ni mention de la recette", async () => {
+    const environment = { name: "production" as const, help_url: "mailto:support@ekylibre.com", support: "form" as const };
+    renderWithProviders(<AppLayout><p /></AppLayout>, { session: { ...SESSION, environment } });
+    expect(screen.queryByText(/environnement de test d'Ekylibre/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/recette/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Aide" }));
+    expect(await screen.findByRole("dialog", { name: "Aide" })).toBeInTheDocument();
+  });
+
+  it("production avec lien d'aide seul : lien « Aide » dans l'en-tête", () => {
+    const environment = { name: "production" as const, help_url: "https://support.ekylibre.com/" };
+    renderWithProviders(<AppLayout><p /></AppLayout>, { session: { ...SESSION, environment } });
+    expect(screen.getByRole("link", { name: "Aide" })).toHaveAttribute("href", "https://support.ekylibre.com/");
+  });
+
+  it("sans aide configurée : pas de lien « Aide »", () => {
+    renderWithProviders(<AppLayout><p /></AppLayout>, { session: { ...SESSION, environment: null } });
+    expect(screen.queryByRole("link", { name: "Aide" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Aide" })).not.toBeInTheDocument();
+  });
+
+  it("plateforme : « Changer mon mot de passe » masqué pour un client, gardé pour l'administrateur global", async () => {
+    const client = { ...SESSION, user: { ...SESSION.user, is_admin: false }, ekylibre_accounts: true };
+    const { unmount } = renderWithProviders(<AppLayout><p /></AppLayout>, { session: client });
+    await userEvent.click(screen.getByRole("button", { name: "Menu utilisateur" }));
+    expect(await screen.findByText("Mes clés d'API")).toBeInTheDocument();
+    expect(screen.queryByText("Changer mon mot de passe")).not.toBeInTheDocument();
+    unmount();
+    renderWithProviders(<AppLayout><p /></AppLayout>, { session: { ...SESSION, ekylibre_accounts: true } });
+    await userEvent.click(screen.getByRole("button", { name: "Menu utilisateur" }));
+    expect(await screen.findByText("Changer mon mot de passe")).toBeInTheDocument();
+  });
+
+  it("hors plateforme : « Changer mon mot de passe » pour tous", async () => {
+    const client = { ...SESSION, user: { ...SESSION.user, is_admin: false } };
+    renderWithProviders(<AppLayout><p /></AppLayout>, { session: client });
+    await userEvent.click(screen.getByRole("button", { name: "Menu utilisateur" }));
+    expect(await screen.findByText("Changer mon mot de passe")).toBeInTheDocument();
+  });
+
   it("recette sans lien d'aide : bandeau seul", () => {
     renderWithProviders(<AppLayout><p /></AppLayout>, { session: { ...SESSION, environment: { name: "staging" as const } } });
     expect(screen.getByText(/environnement de test d'Ekylibre/)).toBeInTheDocument();

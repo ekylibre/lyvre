@@ -8,11 +8,15 @@ de l'administrateur global, la création et l'import d'une instance
   ni ne se modifie ici ;
 - une instance garde au moins un administrateur (hors administrateurs globaux) ;
 - un compte créé ici reçoit un mot de passe initial et doit le changer à la première connexion
-  (`must_change_password`).
+  (`must_change_password`) ;
+- sur la plateforme Ekylibre (`PASSWORD_LOGIN=admin`, `app/oidc.py`), `add_member` ne demande pas de mot
+  de passe : le compte est créé avec un mot de passe aléatoire que personne ne connaît, et la personne entre
+  par son compte Ekylibre de même e-mail vérifié (`oidc.user_for` relie alors les deux comptes).
 
 `parse_grants` valide une liste de lignes sans rien écrire, pour qu'une création d'instance soit
 refusée en entier avant le provisioning de sa base.
 """
+import secrets
 from dataclasses import dataclass
 
 from sqlalchemy import func
@@ -133,10 +137,11 @@ def grants_warnings(grants: list[Grant]) -> list[str]:
     return warnings
 
 
-def create_user(email: str, full_name: str | None, password: str) -> User:
-    """Nouveau compte (non administrateur) avec mot de passe initial à changer."""
-    user = User(email=email, full_name=full_name, is_active=True, must_change_password=True)
-    user.set_password(password)
+def create_user(email: str, full_name: str | None, password: str | None) -> User:
+    """Nouveau compte (non administrateur) avec mot de passe initial à changer ; sans mot de passe
+    (plateforme Ekylibre), un mot de passe aléatoire inutilisable et rien à changer."""
+    user = User(email=email, full_name=full_name, is_active=True, must_change_password=password is not None)
+    user.set_password(password if password is not None else secrets.token_urlsafe(32))
     db.session.add(user)
     db.session.flush()
     return user
@@ -206,7 +211,9 @@ def _ensure_an_admin_remains(instance, excluded: InstanceMembership) -> None:
 
 def add_member(instance, data: dict, by_user) -> tuple[User, bool]:
     """`{user_id | email, role, full_name?, password?}` : compte existant, ou créé si `password` est
-    fourni. Renvoie (utilisateur, créé ?) ; commit."""
+    fourni ; sur la plateforme Ekylibre, créé sans mot de passe (ignoré s'il est fourni). Renvoie
+    (utilisateur, créé ?) ; commit."""
+    from app import oidc
     role = _role(data.get("role"))
     if data.get("user_id") not in (None, ""):
         user = _existing_user(data.get("user_id"))
@@ -216,7 +223,9 @@ def add_member(instance, data: dict, by_user) -> tuple[User, bool]:
         if user is not None and user.is_admin:
             raise AccessError("Administrateur global : il a déjà accès à toutes les instances.", status=409)
     created = user is None
-    if created:
+    if created and oidc.password_login_admin_only():
+        user = create_user(email, _full_name(data.get("full_name")), None)
+    elif created:
         if len(str(data.get("password") or "")) < MIN_PASSWORD:
             raise AccessError("Aucun compte avec cet email : saisissez un mot de passe initial "
                               f"({MIN_PASSWORD} caractères au moins) pour le créer.", "password")

@@ -151,6 +151,11 @@ def _sso():
     return oidc.session_info()
 
 
+def _ekylibre_accounts() -> bool:
+    from app import oidc
+    return oidc.password_login_admin_only()
+
+
 def session_payload() -> dict:
     """Utilisateur, instance, menus, préférences et jeton CSRF (vide si non connecté)."""
     if not current_user.is_authenticated:
@@ -187,6 +192,9 @@ def session_payload() -> dict:
         "demo": demo.session_info(),  # démonstration publique : identifiants affichés, bandeau
         "environment": environment.session_info(current_app),  # recette : bandeau « Recette »
         "sso": _sso(),  # connexion par le compte Ekylibre (lot L4.1)
+        # Plateforme Ekylibre (PASSWORD_LOGIN=admin) : les clients entrent par leur compte Ekylibre ; pas de
+        # mot de passe Lyvre à donner ni à changer.
+        "ekylibre_accounts": _ekylibre_accounts(),
         "csrf_token": generate_csrf(),
     }
 

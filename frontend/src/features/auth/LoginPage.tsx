@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router";
 import { Alert, Anchor, Button, Code, PasswordInput, Stack, Text, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { safeNext } from "../../api/client";
-import { demoCredentials, isStagingPage, ssoLogin, stagingHelpUrl, useLogin, useSession, type Session } from "../../api/session";
+import { demoCredentials, helpUrl, isStagingPage, ssoLogin, useLogin, useSession, type Session } from "../../api/session";
 import { AppLink, useGoTo } from "../../app/navigation";
 import { AuthCard } from "./AuthCard";
 import { DemoAltcha, type DemoAltchaHandle } from "./DemoAltcha";
@@ -76,15 +76,21 @@ export default function LoginPage() {
           {isStagingPage() && (
             <Alert color="brique" title="Recette" role="note">
               Environnement de test d'Ekylibre : vos données y restent séparées de la production.
-              {stagingHelpUrl() && (
+              {helpUrl() && (
                 <>
                   {" "}Une question ?{" "}
-                  <Anchor href={stagingHelpUrl()} target="_blank" rel="noopener noreferrer" inherit>
+                  <Anchor href={helpUrl()} target="_blank" rel="noopener noreferrer" inherit>
                     Écrire au support de la recette
                   </Anchor>
                 </>
               )}
             </Alert>
+          )}
+          {!isStagingPage() && helpUrl() && (
+            <Text size="sm" c="dimmed" ta="center">
+              Une question ?{" "}
+              <Anchor href={helpUrl()} target="_blank" rel="noopener noreferrer" inherit>Écrire au support</Anchor>
+            </Text>
           )}
           {ssoError && <Alert color="red" role="alert">{ssoError}</Alert>}
           {sso && (

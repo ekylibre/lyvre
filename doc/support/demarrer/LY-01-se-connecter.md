@@ -19,7 +19,9 @@ Sur la plateforme Ekylibre, on se connecte avec le bouton **Se connecter avec mo
 3. Identifiez-vous sur la page du compte Ekylibre.
 4. Vous revenez dans Lyvre, connecté.
 
-Le mot de passe de votre compte Ekylibre ne se gère pas dans Lyvre.
+Le mot de passe de votre compte Ekylibre ne se gère pas dans Lyvre : le menu utilisateur ne propose donc pas **Changer mon mot de passe** (sauf aux administrateurs du logiciel).
+
+Invité par un collaborateur dans une structure (voir LY-03) ? Connectez-vous avec un compte Ekylibre qui a accès à Lyvre, sous la **même adresse e-mail** que celle de l'invitation : la structure s'ouvre à la première connexion.
 
 Le lien **Administration de Lyvre : connexion par mot de passe** sert aux administrateurs du logiciel. Un client de la plateforme qui l'utilise reçoit le message « Connectez-vous avec votre compte Ekylibre. »
 
@@ -51,7 +53,7 @@ Si vous avez accès à une seule structure, elle s'ouvre directement. Sinon, l'�
 | « Email ou mot de passe incorrect. » | E-mail inconnu ou mot de passe faux. | Vérifiez la saisie, ou utilisez **Mot de passe oublié ?**. |
 | « Compte désactivé. Contactez un administrateur. » | Le compte a été désactivé. | Demandez à l'administrateur de le réactiver. |
 | « Connectez-vous avec votre compte Ekylibre. » | Sur la plateforme, la connexion par mot de passe est réservée aux administrateurs du logiciel. | Utilisez **Se connecter avec mon compte Ekylibre**. |
-| « Votre compte Ekylibre n'a pas d'accès à Lyvre. » | Votre compte Ekylibre n'a pas d'abonnement à Lyvre. | Contactez le support d'Ekylibre. |
+| « Votre compte Ekylibre n'a pas d'accès à Lyvre. » | Votre compte Ekylibre n'a pas d'abonnement à Lyvre. | Contactez le support d'Ekylibre (lien **Écrire au support** de la page de connexion, s'il est affiché). |
 | « Adresse e-mail du compte Ekylibre non vérifiée. » | L'e-mail du compte Ekylibre n'a pas été confirmé. | Confirmez votre adresse e-mail, puis réessayez. |
 | « Connexion par le compte Ekylibre échouée : réessayez. » | L'échange avec le compte Ekylibre a échoué. | Relancez la connexion depuis la page de Lyvre. |
 | « Aucune instance ne vous est accessible… » | Vous êtes connecté mais aucune structure ne vous est ouverte. | Demandez un accès à l'administrateur de la structure (voir LY-03). |

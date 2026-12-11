@@ -10,13 +10,14 @@ Une seule variable, vérifiée au démarrage (conception du staging, C-6) :
 Toute autre valeur arrête l'application : une faute de frappe ne doit pas faire tourner une recette
 comme une production, ni l'inverse.
 
-En recette, ``ZAMMAD_HELP_URL`` (formulaire Zammad ou ``mailto:`` du support de recette) donne le lien
-d'aide du bandeau et de la page de connexion (S9) ; une autre forme qu'``https:`` ou ``mailto:`` est
-ignorée.
+Aide (recette et production, partout où elle est configurée ; rien sans réglage) :
 
-En recette encore, ``BILLING_SUPPORT_URL`` et ``BILLING_SUPPORT_API_KEY`` ouvrent le formulaire d'aide du
-bandeau : la demande devient un ticket Zammad par billing (``app/api/support.py``) ; ``help_url`` reste le
-repli si billing ou Zammad sont indisponibles.
+- ``ZAMMAD_HELP_URL`` (formulaire Zammad ou ``mailto:`` du support) donne le lien d'aide de l'application
+  et de la page de connexion (S9) ; une autre forme qu'``https:`` ou ``mailto:`` est ignorée ;
+- ``BILLING_SUPPORT_URL`` et ``BILLING_SUPPORT_API_KEY`` ouvrent le formulaire d'aide identifié : la demande
+  devient un ticket Zammad par billing (``app/api/support.py``) ; ``help_url`` reste le repli si billing ou
+  Zammad sont indisponibles. Billing choisit son mode (test ou live) au préfixe de la clé (``sk_test_``,
+  ``sk_live_``) : une clé de l'autre mode que l'environnement empêche le démarrage.
 """
 
 from __future__ import annotations
@@ -31,13 +32,15 @@ STAGING_DOMAIN = "ekylibre-dev.com"
 # Realm Keycloak de chaque environnement (lot L4, C-7) : un jeton ou une connexion de production ne vaut
 # jamais en recette, et l'inverse.
 PLATFORM_REALMS = {"staging": "ekylibre-dev", "production": "ekylibre-farm"}
+# Mode de billing de chaque environnement, lu au préfixe de la clé du formulaire d'aide.
+SUPPORT_KEY_PREFIXES = {"staging": "sk_test_", "production": "sk_live_"}
 
 
 MAILTO = re.compile(r"^mailto:[^\s@<>\"]+@[^\s@<>\"]+$", re.IGNORECASE)
 
 
 def help_url(value: str | None) -> str | None:
-    """Lien d'aide de la recette, ou None s'il est absent ou d'une forme refusée."""
+    """Lien d'aide, ou None s'il est absent ou d'une forme refusée."""
     url = (value or "").strip()
     if MAILTO.match(url):
         return url
@@ -87,28 +90,42 @@ def check_issuer(environment: str, issuer: str) -> None:
         raise EnvironmentMismatch(f"OIDC_ISSUER doit viser le realm {realm} quand APP_ENVIRONMENT={environment}.")
 
 
+def check_support_key(environment: str, key: str) -> None:
+    """La clé du formulaire d'aide doit désigner le mode de billing de l'environnement : une clé
+    ``sk_live_`` en recette (ou ``sk_test_`` en production) déposerait les tickets dans l'autre mode."""
+    if not key or not environment:
+        return
+    expected = SUPPORT_KEY_PREFIXES[environment]
+    other = next(p for e, p in SUPPORT_KEY_PREFIXES.items() if e != environment)
+    if key.startswith(other):
+        raise EnvironmentMismatch(f"BILLING_SUPPORT_API_KEY doit commencer par {expected} quand "
+                                  f"APP_ENVIRONMENT={environment}.")
+
+
 def register(app) -> None:
-    """Fixe ``APP_ENVIRONMENT`` dans la configuration, ou empêche le démarrage."""
+    """Fixe ``APP_ENVIRONMENT`` et l'aide dans la configuration, ou empêche le démarrage."""
     env = check(os.environ.get("APP_ENVIRONMENT", ""), app.config.get("MAIL_DEFAULT_SENDER", ""))
     check_issuer(env, os.environ.get("OIDC_ISSUER", "").strip())
+    key = (os.environ.get("BILLING_SUPPORT_API_KEY") or "").strip()
+    check_support_key(env, key)
     app.config["APP_ENVIRONMENT"] = env
-    staging = env == "staging"
-    app.config["STAGING_HELP_URL"] = help_url(os.environ.get("ZAMMAD_HELP_URL")) if staging else None
-    app.config["BILLING_SUPPORT_URL"] = support_url(os.environ.get("BILLING_SUPPORT_URL")) if staging else None
-    app.config["BILLING_SUPPORT_API_KEY"] = (os.environ.get("BILLING_SUPPORT_API_KEY") or "").strip() if staging else ""
+    app.config["HELP_URL"] = help_url(os.environ.get("ZAMMAD_HELP_URL"))
+    app.config["BILLING_SUPPORT_URL"] = support_url(os.environ.get("BILLING_SUPPORT_URL"))
+    app.config["BILLING_SUPPORT_API_KEY"] = key
 
 
 def support_form(app) -> bool:
-    """Formulaire d'aide de la recette disponible : recette, billing et sa clé configurés."""
-    return (app.config.get("APP_ENVIRONMENT") == "staging" and bool(app.config.get("BILLING_SUPPORT_URL"))
-            and bool(app.config.get("BILLING_SUPPORT_API_KEY")))
+    """Formulaire d'aide disponible : billing et sa clé configurés (recette ou production)."""
+    return bool(app.config.get("BILLING_SUPPORT_URL")) and bool(app.config.get("BILLING_SUPPORT_API_KEY"))
 
 
 def session_info(app) -> dict | None:
-    """``environment`` de la session : ``{"name": "staging"}`` en recette (avec ``help_url`` s'il est
-    configuré et ``support: "form"`` si le formulaire d'aide l'est), None sinon."""
-    env = app.config.get("APP_ENVIRONMENT", "")
-    if env != "staging":
+    """``environment`` de la session : ``name`` (``staging`` : bandeau « Recette » ; ``production`` ; None en
+    installation libre), ``help_url`` si le lien d'aide est configuré, ``support: "form"`` si le formulaire
+    d'aide l'est. None quand il n'y a ni environnement de la plateforme ni aide : rien ne s'affiche."""
+    env = app.config.get("APP_ENVIRONMENT", "") or None
+    help = app.config.get("HELP_URL")
+    form = support_form(app)
+    if env is None and not help and not form:
         return None
-    help = app.config.get("STAGING_HELP_URL")
-    return {"name": env, **({"help_url": help} if help else {}), **({"support": "form"} if support_form(app) else {})}
+    return {"name": env, **({"help_url": help} if help else {}), **({"support": "form"} if form else {})}

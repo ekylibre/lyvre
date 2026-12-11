@@ -2,7 +2,7 @@
 id: LY-03
 titre: Donner accès à une structure et choisir le rôle
 produit: lyvre
-mots_cles: [inviter, ajouter un utilisateur, donner un accès, collaborateur, rôle, droits, administrateur, trésorier, expert-comptable, comptable, lecture seule, livreur, retirer un accès]
+mots_cles: [inviter, ajouter un utilisateur, donner un accès, collaborateur, rôle, droits, administrateur, trésorier, expert-comptable, comptable, lecture seule, livreur, retirer un accès, compte Ekylibre, mot de passe initial]
 statut: brouillon
 verifie_le: 2026-12-11
 ecrans: [/configuration/access/]
@@ -28,10 +28,23 @@ Le menu **Configuration** et certains imports (**Reprise d'historique**, **Sauve
 1. Ouvrez **Configuration › Accès**.
 2. Cliquez sur **Donner un accès**.
 3. Saisissez l'**Email** de la personne.
-4. Si elle n'a pas encore de compte Lyvre, remplissez aussi **Nom (nouveau compte)** et **Mot de passe initial (nouveau compte)** (8 caractères au moins).
+4. Si elle n'a pas encore de compte Lyvre, remplissez aussi **Nom (nouveau compte)** et, sur une installation autonome, **Mot de passe initial (nouveau compte)** (8 caractères au moins).
 5. Choisissez le **Rôle**, puis **Donner l'accès**.
 
-Si la personne a déjà un compte Lyvre, l'accès est ajouté à son compte : elle verra la structure dans **Changer d'instance**. Si un compte est créé, transmettez-lui vous-même le mot de passe initial ; elle devra le changer à sa première connexion.
+Si la personne a déjà un compte Lyvre, l'accès est ajouté à son compte : elle verra la structure dans **Changer d'instance**.
+
+### Sur la plateforme Ekylibre
+
+Pas de mot de passe à saisir ni à transmettre : l'écran l'explique sous le champ **Email**. La personne se connecte avec **Se connecter avec mon compte Ekylibre** (voir LY-01), à deux conditions :
+
+- son compte Ekylibre a accès à Lyvre (accès donné par Ekylibre lors de l'abonnement) ;
+- elle se connecte avec la **même adresse e-mail** que celle saisie dans **Donner un accès**.
+
+À sa première connexion, Lyvre relie son compte Ekylibre à l'accès préparé, avec le rôle choisi. Avec une autre adresse, elle n'aura pas accès à la structure : retirez l'accès et donnez-le à la bonne adresse.
+
+### Sur une installation autonome
+
+Si un compte est créé, transmettez-lui vous-même le mot de passe initial ; elle devra le changer à sa première connexion.
 
 ## Changer un rôle ou retirer un accès
 
@@ -49,7 +62,8 @@ Si la personne a déjà un compte Lyvre, l'accès est ajouté à son compte : el
 
 | Message | Que faire |
 |---|---|
-| « Aucun compte avec cet email : saisissez un mot de passe initial (8 caractères au moins) pour le créer. » | La personne n'a pas de compte : ajoutez un mot de passe initial. |
+| « Aucun compte avec cet email : saisissez un mot de passe initial (8 caractères au moins) pour le créer. » | Installation autonome : la personne n'a pas de compte, ajoutez un mot de passe initial. |
+| La personne invitée ne voit pas la structure (plateforme Ekylibre) | Vérifiez qu'elle se connecte par son compte Ekylibre avec l'adresse e-mail de l'invitation, et que ce compte a accès à Lyvre. |
 | « … a déjà accès à cette instance. » | Changez plutôt son rôle dans la liste. |
 | « Administrateur global : il a déjà accès à toutes les instances. » | Rien à faire : cette personne a déjà accès. |
 | « Compte désactivé » à la connexion de la personne | Son compte Lyvre est désactivé : seul un administrateur du logiciel peut le réactiver. |
