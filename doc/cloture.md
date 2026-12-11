@@ -1,7 +1,7 @@
 # Clôturer un exercice
 
 L'assistant de clôture guide le trésorier de la fin d'un exercice (N) jusqu'à l'ouverture du
-suivant (N+1). On l'ouvre depuis **Compta › Exercices**, bouton **Clôturer…** (ou **Assistant**
+suivant (N+1). On l'ouvre depuis **Compta › Paramètres comptables › Exercices**, bouton **Clôturer…** (ou **Assistant**
 pour un exercice déjà clôturé). L'assistant se reprend là où on l'a laissé ; chaque action est
 inscrite dans son **historique**.
 

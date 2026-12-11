@@ -476,7 +476,7 @@ Page de la SPA (menu « Recettes et dépenses », mode simple) : opérations de 
 ## États de la comptabilité simplifiée (`/simple/reports`)
 
 Page de la SPA (menu « États », mode simple) : compte de résultat par catégorie (N / N-1) et
-situation de trésorerie ; impression. Dans Compta › Exercices, en mode simple, « Verrouiller » /
+situation de trésorerie ; impression. Dans Compta › Paramètres comptables › Exercices, en mode simple, « Verrouiller » /
 « Déverrouiller » remplacent l'assistant de clôture et le FEC. API :
 
 | Méthode | URL | Description |

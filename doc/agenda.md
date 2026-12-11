@@ -1,7 +1,7 @@
 # Échéancier des exploitations : résumé du lundi
 
 Lots AG9a.c et AG9a.d (conception : `claudedocs/design_echeancier_agricole.md` § 6 et § 7). Pour les instances au
-plan « Exploitation agricole », **Compta › Échéancier** liste les déclarations, paiements et démarches. Chaque
+plan « Exploitation agricole », **Gestion › Échéancier** liste les déclarations, paiements et démarches. Chaque
 lundi, un résumé part par e-mail aux utilisateurs abonnés.
 
 ## Ce que contient le résumé
@@ -29,7 +29,7 @@ dans l'application. Le tableau de bord d'une exploitation montre le même résum
 | Expert-comptable (lecture seule) | non |
 | Administrateur global sans rôle sur l'instance | seulement s'il s'abonne depuis l'échéancier |
 
-L'abonnement se règle dans **Compta › Échéancier** (« Résumé du lundi par e-mail »), instance par instance. Chaque
+L'abonnement se règle dans **Gestion › Échéancier** (« Résumé du lundi par e-mail »), instance par instance. Chaque
 e-mail porte aussi un lien de désabonnement signé, qui demande une confirmation : un aperçu automatique du lien par
 la messagerie ne désabonne pas.
 
@@ -130,7 +130,7 @@ envoi. La colonne `ical_token` porte le jeton de l'adresse iCal.
 
 ## Calendrier iCal
 
-Chaque utilisateur peut créer une adresse secrète depuis **Compta › Échéancier › Agenda (iCal)** :
+Chaque utilisateur peut créer une adresse secrète depuis **Gestion › Échéancier › Agenda (iCal)** :
 `<APP_BASE_URL>/agenda/ical/<instance>/<jeton>.ics`. On la colle dans un logiciel d'agenda comme abonnement. Elle
 donne les échéances des 30 derniers jours et des 400 suivants, sans connexion.
 

@@ -13,7 +13,7 @@ Qonto, l'écran ne montre que les factures saisies, sans élément Qonto (voir [
 
 ## Mise en place
 
-1. **Exercice et TVA** — Compta › Exercices : cochez **Soumis à la TVA** si l'organisation récupère la
+1. **Exercice et TVA** — Compta › Paramètres comptables › Exercices : cochez **Soumis à la TVA** si l'organisation récupère la
    TVA sur l'exercice. Soumis : HT en charge, TVA en `44566` (à défaut `4456`). Non soumis (défaut) :
    charge TTC. Le changement ne vaut que pour les comptabilisations suivantes.
 2. **Catalogue** — Compta › Catalogue : un produit ou service porte son compte de charge (6…), de
@@ -183,7 +183,7 @@ passé par une règle peut être choisi : ses écritures de règle sont remplac�
 affichés, un total supérieur au restant est refusé). Chaque débit reçoit son propre règlement 401 /
 banque, rapproché ; la fiche affiche « Déjà réglé » et le **restant à régler**, et le lettrage du
 fournisseur se complète au dernier règlement. Une ligne arrivée plus tard (hors de la fenêtre de
-recherche) se rattache depuis **Banque › Transactions → Rattacher à une facture**. Le lien automatique
+recherche) se rattache depuis la liste des transactions du compte (**Banque › Comptes et caisses**) → **Rattacher à une facture**. Le lien automatique
 ne retient toujours qu'un débit **égal au restant**.
 
 ### Transactions déjà passées par une règle
@@ -238,7 +238,7 @@ catalogue.
   fournisseur vient alors de la mention légale, du bloc d'adresse ou du site web cité) ; un SIRET mal
   lu par l'OCR est écarté ; sur un scan, les petits caractères (mentions légales) sont souvent
   illisibles et une ligne encadrée peut échapper à l'OCR : les montants restent alors à vérifier.
-- **Règlement hors Qonto** : un seul paiement du montant total (pas de paiement partiel ou en
-  plusieurs fois) ; factures en euros seulement.
+- **Règlement hors Qonto** : en un ou plusieurs débits rapprochés (voir « Règlement en plusieurs
+  fois ») ; factures en euros seulement.
 - **Pièces** : 10 Mo, PDF / JPEG / PNG ; incluses dans les sauvegardes `.zip` de l'instance
   ([sauvegardes](backups.md)) ; les pièces des factures reçues dans Qonto ne sont pas téléchargées.
