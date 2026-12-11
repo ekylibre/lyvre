@@ -1,0 +1,55 @@
+---
+id: LY-03
+titre: Donner accès à une structure et choisir le rôle
+produit: lyvre
+mots_cles: [inviter, ajouter un utilisateur, donner un accès, collaborateur, rôle, droits, administrateur, trésorier, expert-comptable, comptable, lecture seule, livreur, retirer un accès]
+statut: brouillon
+verifie_le: 2026-12-11
+ecrans: [/configuration/access/]
+---
+
+## Résumé
+
+L'administrateur de la structure donne un accès dans **Configuration › Accès**, bouton **Donner un accès**. Il saisit l'e-mail de la personne et choisit son rôle : **Administrateur**, **Trésorier**, **Expert-comptable** (lecture seule) ou **Livreur** (si le module Livraisons est activé). Lyvre n'envoie pas d'invitation par e-mail : c'est à vous de prévenir la personne.
+
+## Les rôles
+
+| Rôle | Ce qu'il permet |
+|---|---|
+| **Administrateur** | Tout, dont les accès, les intégrations et la clôture définitive. |
+| **Trésorier** | Saisie, rapprochement, imports, clôture provisoire. |
+| **Expert-comptable** | Consulte toute la comptabilité et exporte le FEC, sans rien modifier. Un badge **Lecture seule** s'affiche en haut de l'écran. |
+| **Livreur** | Commandes et bons de livraison seulement : ni facturation, ni comptabilité. Proposé uniquement si le module Livraisons est activé. |
+
+Le menu **Configuration** et certains imports (**Reprise d'historique**, **Sauvegarde Ekylibre**) sont réservés à l'administrateur.
+
+## Donner un accès
+
+1. Ouvrez **Configuration › Accès**.
+2. Cliquez sur **Donner un accès**.
+3. Saisissez l'**Email** de la personne.
+4. Si elle n'a pas encore de compte Lyvre, remplissez aussi **Nom (nouveau compte)** et **Mot de passe initial (nouveau compte)** (8 caractères au moins).
+5. Choisissez le **Rôle**, puis **Donner l'accès**.
+
+Si la personne a déjà un compte Lyvre, l'accès est ajouté à son compte : elle verra la structure dans **Changer d'instance**. Si un compte est créé, transmettez-lui vous-même le mot de passe initial ; elle devra le changer à sa première connexion.
+
+## Changer un rôle ou retirer un accès
+
+- **Changer le rôle** : choisissez un autre rôle dans la colonne **Rôle** de la liste ; le changement est immédiat.
+- **Retirer l'accès** : bouton **Retirer** sur la ligne, puis confirmez. Le compte de la personne est conservé ; elle n'accède plus à cette structure.
+
+## À savoir
+
+- La page **Accès** est réservée à l'administrateur de la structure.
+- Une structure garde toujours au moins un administrateur : Lyvre refuse de retirer ou de rétrograder le dernier (« L'instance doit garder au moins un administrateur. »).
+- Les administrateurs du logiciel Lyvre apparaissent dans la liste avec la mention « toutes les instances » ; ils ne se modifient pas ici.
+- Le rôle vaut pour une seule structure. Une même personne peut être trésorier dans une structure et expert-comptable dans une autre.
+
+## Problèmes fréquents
+
+| Message | Que faire |
+|---|---|
+| « Aucun compte avec cet email : saisissez un mot de passe initial (8 caractères au moins) pour le créer. » | La personne n'a pas de compte : ajoutez un mot de passe initial. |
+| « … a déjà accès à cette instance. » | Changez plutôt son rôle dans la liste. |
+| « Administrateur global : il a déjà accès à toutes les instances. » | Rien à faire : cette personne a déjà accès. |
+| « Compte désactivé » à la connexion de la personne | Son compte Lyvre est désactivé : seul un administrateur du logiciel peut le réactiver. |
