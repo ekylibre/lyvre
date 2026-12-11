@@ -5,7 +5,7 @@ produit: lyvre
 mots_cles: [règle, règles de catégorisation, catégoriser, catégorie, automatique, libellé contient, appliquer les règles, proposer depuis un mois, tiers par défaut, fournisseurs divers, clients divers]
 statut: brouillon
 verifie_le: 2026-12-11
-ecrans: [/rules/, /reconciliation/]
+ecrans: [/rules/, /reconciliation/, /imports/ofx]
 ---
 
 ## Résumé
@@ -43,8 +43,7 @@ Les règles créées ne sont pas appliquées tout de suite.
 
 - **Tiers › Règles de catégorisation**, bouton **Appliquer les règles** : traite les transactions sans catégorie ou sans tiers. Cochez **Réappliquer aux transactions déjà catégorisées** pour repasser sur toutes.
 - **Banque › Rapprochement** : bouton **Appliquer les règles** ou touche `R`, sur la sélection ou la transaction active. Annulable 10 secondes avec `Ctrl+Z`.
-- **Qonto** : les règles s'appliquent seules aux nouvelles transactions après chaque synchronisation.
-- **OFX** : elles ne s'appliquent pas seules après l'import ; lancez-les vous-même.
+- **Qonto** et **OFX** : les règles s'appliquent seules aux nouvelles transactions, après chaque synchronisation Qonto et après chaque import de fichier OFX (voir LY-11).
 
 ## Ce que la règle enregistre (partie double)
 
@@ -63,5 +62,6 @@ En comptabilité simplifiée, la règle passe une seule écriture banque / charg
 
 ## Voir aussi
 
+- LY-11 Importer un relevé OFX
 - LY-13 Rapprocher les opérations bancaires
 - LY-12 Connecter Qonto

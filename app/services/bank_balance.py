@@ -1,4 +1,4 @@
-"""Solde bancaire d'un compte bancaire (colonne « Solde bancaire » de Banque › Comptes bancaires).
+"""Solde bancaire d'un compte bancaire (colonne « Solde bancaire » de Banque › Comptes et caisses).
 
 - **Solde bancaire** = solde d'ouverture saisi + transactions importées (OFX, Qonto) depuis sa date,
   hors transactions annulées par la banque, jusqu'à la fin de l'exercice affiché (au plus aujourd'hui).
@@ -62,11 +62,16 @@ def _sum(ba_id: int, start: date | None, end: date | None) -> int:
     return int(query.scalar() or 0)
 
 
+def balance_date(fy: FiscalYear | None, today: date | None = None) -> date:
+    """Date des soldes affichés (bancaire et comptable) : fin de l'exercice, au plus aujourd'hui."""
+    today = today or date.today()
+    return min(fy.end_date, today) if fy else today
+
+
 def bank_balance(ba: BankAccount, fy: FiscalYear | None, today: date | None = None) -> dict:
     """{balance_cents, at, opening_missing, fiscal_year} — `at` : date du solde (fin de l'exercice,
     au plus aujourd'hui)."""
-    today = today or date.today()
-    start, end = (fy.start_date, min(fy.end_date, today)) if fy else (None, today)
+    start, end = (fy.start_date if fy else None), balance_date(fy, today)
     opening = ba.opening_balance_cents is not None and ba.opening_balance_date is not None \
         and ba.opening_balance_date <= end
     if opening:

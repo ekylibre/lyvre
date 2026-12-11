@@ -369,11 +369,13 @@ exclues du rapprochement, de l'import OFX et du rattachement Qonto. API :
 
 | Méthode | URL | Description |
 |---------|-----|-------------|
-| GET | `/api/v1/bank-accounts/<id>/cash` | `?start=&end=` : lignes du compte de caisse (hors à-nouveaux), solde d'ouverture et courant, comptes bancaires de dépôt |
+| GET | `/api/v1/bank-accounts/<id>/cash` | `?start=&end=` : lignes du compte de caisse (à-nouveaux du premier exercice seulement), solde d'ouverture et courant, comptes bancaires de dépôt |
 | POST | `/api/v1/bank-accounts/<id>/cash` | `{date, label, direction (in\|out), amount_cents, account_id, project_id?}` : écriture au journal CA (53x contre le compte choisi) ; refus si la caisse deviendrait négative ou si la contrepartie est un compte de trésorerie |
 | POST | `/api/v1/bank-accounts/<id>/cash/deposit` | `{date, amount_cents, bank_account_id, label?}` : dépôt d'espèces en deux écritures par le compte 581 (CA : 581 / 53x ; BQ : 512 / 581) |
 
-Les listes de comptes portent `kind` et `balance_cents` (solde comptable cumulé hors à-nouveaux) ;
+Les listes de comptes portent `kind`, `balance_cents` (solde comptable cumulé, à-nouveaux du premier
+exercice compris) et `balance_at` (sa date : celle du solde bancaire, fin de l'exercice affiché au plus
+aujourd'hui) ;
 `meta.cash_accounts` propose les comptes 53x.
 ---
 
@@ -564,8 +566,10 @@ Fichiers servis par Flask : `GET /purchases/<id>/attachment` (`inline` ; `?downl
 Page de la SPA `/imports/ofx` (`?bank_account_id=` présélectionne le compte, dépôt glisser-déposer).
 `POST /api/v1/imports/ofx` (multipart : `bank_account_id`, `ofx_file` `.ofx` / `.qfx`) insère les
 transactions non dupliquées puis règle les factures d'achat saisies en attente dont le débit est
-unique (`purchase_settlement.auto_match`) ; réponse `result` (`imported`, `duplicates`, `errors`,
-`matched`, `settled`) et `notices`. Fichier illisible : 422.
+unique (`purchase_settlement.auto_match`), encaisse les factures de vente (`sale_settlement.auto_match`),
+puis applique les règles de catégorisation aux nouvelles transactions (`rules_engine.apply_rules`, comme
+la synchro Qonto) ; réponse `result` (`imported`, `duplicates`, `errors`, `matched`, `settled`,
+`rules_matched`, `rules_posted`) et `notices`. Fichier illisible, ou caisse : 422.
 
 ### Import Odoo
 
@@ -907,7 +911,7 @@ Codes : `bad_request` / `csrf_error` (400), `unauthenticated` (401, jamais de re
 | GET | `/api/v1/bank-accounts/<id>/transactions` | `?status=unreconciled\|reconciled\|all&month=&sort=` → transactions + `counters` |
 | GET | `/api/v1/bank-transactions/<id>/suggestions` | Lignes candidates avec `score` (2 = même date, 1 = ±3 jours) |
 | POST | `/api/v1/reconciliations` | `{"items": [{bank_transaction_id, journal_line_id}]}` : rapproche, contrôle par élément |
-| POST | `/api/v1/reconciliations/delete` | `{"bank_transaction_ids": [...]}` : défait des rapprochements |
+| POST | `/api/v1/reconciliations/delete` | `{"bank_transaction_ids": [...]}` : défait des rapprochements (écritures conservées) ; `results`, `counters`, `undo`, `notices` |
 | POST | `/api/v1/reconciliations/auto` | `{bank_account_id, bank_transaction_ids?, dry_run?}` : paires sans ambiguïté (même date, même montant) |
 | POST | `/api/v1/bank-transactions/apply-rules` | `{"ids": [...]}` : applique les règles à la sélection |
 | GET | `/api/v1/bank-transactions/<id>/open-invoices` | `{kind: purchase\|sale, amount_cents, items}` : factures existantes que la transaction peut régler (débit : achats saisis comptabilisés) ou encaisser (crédit : ventes, à défaut avoirs fournisseurs), restant ≥ montant ; liste des transactions : `can_link_invoice` |

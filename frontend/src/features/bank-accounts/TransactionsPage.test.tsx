@@ -14,10 +14,12 @@ const row = (id: number, label: string, extra: Record<string, unknown> = {}) => 
 
 type Call = { method: string; url: string; body: any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 let calls: Call[];
+let reversedReconciled: unknown[];
 const json = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 
 beforeEach(() => {
   calls = [];
+  reversedReconciled = [];
   vi.spyOn(notifications, "show").mockReturnValue("id");
   vi.spyOn(globalThis, "fetch").mockImplementation(((input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
@@ -25,7 +27,7 @@ beforeEach(() => {
     calls.push({ method, url, body: init.body ? JSON.parse(init.body as string) : undefined });
     if (url === "/api/v1/bank-accounts/1") {
       return json(200, { item: { id: 1, label: "Crédit Agricole", kind: "bank", iban: null, qonto: null,
-        account: { id: 5, code: "512", label: "Banque" } }, qonto_job: null, proposal_count: 0, reversed_reconciled: [],
+        account: { id: 5, code: "512", label: "Banque" } }, qonto_job: null, proposal_count: 0, reversed_reconciled: reversedReconciled,
         meta: { months: [], qonto: { available: false, message: null } } });
     }
     if (url.startsWith("/api/v1/bank-accounts/1/transactions")) {
@@ -52,6 +54,10 @@ beforeEach(() => {
     if (url === "/api/v1/bank-transactions/1/entity") {
       return json(200, { item: row(1, "PRLV EDF", { rule_tiers: true, entity: "EDF", entity_id: 7 }),
         notices: [{ level: "success", message: "Transaction attribuée à EDF." }] });
+    }
+    if (url === "/api/v1/reconciliations/delete") {
+      return json(200, { results: [{ bank_transaction_id: 2, status: "ok", journal_line_id: 40 }], counters: {}, undo: null,
+        notices: [{ level: "success", message: "1 rapprochement(s) défait(s)." }] });
     }
     if (url === "/api/v1/sales/match") {
       return json(200, { items: [], notices: [{ level: "success", message: "Encaissement rapproché (1 facture(s))." }] });
@@ -149,5 +155,37 @@ describe("TransactionsPage — rattacher une ligne à une facture existante", ()
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.url === "/api/v1/purchases/12/payments")?.body)
       .toEqual({ bank_transaction_ids: [4] }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+});
+
+describe("TransactionsPage — défaire un rapprochement", () => {
+  const render = () => renderWithProviders(<Routes><Route path="/bank-accounts/:ba_id/transactions" element={<TransactionsPage />} /></Routes>,
+    { route: "/bank-accounts/1/transactions" });
+
+  it("propose l'action sur les transactions rapprochées et la confirme avant l'envoi", async () => {
+    render();
+    // CB DIVERS : rapprochée, sans autre action → action principale.
+    await userEvent.click(await screen.findByRole("button", { name: "Défaire le rapprochement" }));
+    const dialog = await screen.findByRole("dialog", { name: "Défaire le rapprochement ?" });
+    expect(within(dialog).getByText(/L'écriture est conservée/)).toBeInTheDocument();
+    expect(calls.some((c) => c.url === "/api/v1/reconciliations/delete")).toBe(false);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Défaire" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.url === "/api/v1/reconciliations/delete")?.body)
+      .toEqual({ bank_transaction_ids: [2] }));
+    // PRLV EDF (rapprochée, passée par une règle) : dans le menu « … ».
+    await userEvent.click(screen.getByRole("button", { name: "Autres actions — PRLV EDF" }));
+    expect(await screen.findByRole("menuitem", { name: "Défaire le rapprochement" })).toBeInTheDocument();
+  });
+
+  it("depuis le bandeau des transactions annulées par la banque encore rapprochées", async () => {
+    reversedReconciled = [{ id: 2, date: "2026-03-10", label: "CB ANNULÉE", amount_cents: -5000,
+      entry: { reference: "BQ-12", url: "/entries/12" } }];
+    render();
+    const alert = await screen.findByRole("alert");
+    await userEvent.click(within(alert).getByRole("button", { name: "Défaire le rapprochement" }));
+    const dialog = await screen.findByRole("dialog", { name: "Défaire le rapprochement ?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Défaire" }));
+    await waitFor(() => expect(calls.find((c) => c.url === "/api/v1/reconciliations/delete")?.body)
+      .toEqual({ bank_transaction_ids: [2] }));
   });
 });

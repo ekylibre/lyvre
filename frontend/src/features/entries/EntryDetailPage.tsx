@@ -1,6 +1,6 @@
 // Fiche d'une écriture : lignes, totaux, origine ; modification et suppression (brouillard) ;
 // validation, contrepassation et historique (lot F1) ; projet des lignes (affectation, ventilation
-// avant validation), y compris sur une écriture rapprochée.
+// avant validation), y compris sur une écriture rapprochée ; « Défaire le rapprochement ».
 import { useState } from "react";
 import { useParams } from "react-router";
 import { Alert, Button, Center, Group, Loader, Paper, Table, Text } from "@mantine/core";
@@ -14,11 +14,13 @@ import { OriginBadge, type AgentOrigin } from "../../components/OriginBadge";
 import { PageHeader } from "../../components/PageHeader";
 import { Can } from "../../components/Can";
 import { StatusBadge } from "../../components/StatusBadge";
+import { UNRECONCILE_LABEL, confirmUnreconcile, useUnreconcile } from "../../components/bank/unreconcile";
 import { formatDate } from "../../lib/format";
 import { AppLink, useGoTo } from "../../app/navigation";
 import { FormModal } from "../../components/FormModal";
 import { LineProjectModal, type ProjectLine } from "../projects/LineProjectModal";
 import { ENTRIES_KEY } from "./EntriesPage";
+import { BANK_ACCOUNTS_KEY } from "../bank-accounts/types";
 import { EntryHistory, ReverseForm, VALIDATION_KEY } from "./validation";
 import { EntryAttachments } from "./EntryAttachments";
 
@@ -29,6 +31,8 @@ interface EntryDetail {
   description: string; source: string; source_ref: string | null; is_balanced: boolean;
   origin?: AgentOrigin | null;
   total_debit_cents: number; total_credit_cents: number; reconciled: boolean; editable: boolean; managed?: boolean;
+  /** Transactions bancaires rapprochées d'une ligne de l'écriture. */
+  bank_transaction_ids?: number[];
   validated: boolean; validation_number: number | null; validated_at: string | null; fiscal_year_id: number;
   fiscal_year_closed: boolean; locked_until: string | null; reversal: EntryLink | null; reverses: EntryLink | null; reversible: boolean;
   lines: (ProjectLine & { account_label: string; project: string | null;
@@ -48,6 +52,7 @@ export default function EntryDetailPage() {
   // Seule la liste est rechargée : la fiche supprimée n'existe plus (pas de 404 affiché).
   const remove = useAction(() => api.delete<{ notices: Notice[] }>(`/api/v1/entries/${id}`),
     { invalidate: [[...ENTRIES_KEY, "list"], ["dashboard"]] });
+  const unreconcile = useUnreconcile([ENTRIES_KEY, BANK_ACCOUNTS_KEY, ["dashboard"]]);
   if (isPending || !data) return <Center h={300}><Loader /></Center>;
   // Projet : aussi sur une écriture validée (colonne libre), sans ventilation.
   const projectsEditable = can.write && !data.fiscal_year_closed && !data.managed && (data.editable || data.validated);
@@ -64,6 +69,11 @@ export default function EntryDetailPage() {
         actions={<>
           <Button variant="default" component={AppLink} href="/entries/">Retour à la liste</Button>
           <Can>
+            {data.reconciled && (data.bank_transaction_ids?.length ?? 0) > 0 &&
+              <Button variant="default" loading={unreconcile.isPending}
+                onClick={() => confirmUnreconcile(data.bank_transaction_ids ?? [], (ids) => unreconcile.mutate(ids),
+                  (data.bank_transaction_ids?.length ?? 0) > 1 ? "chaque transaction bancaire liée" : "la transaction bancaire liée")}>
+                {UNRECONCILE_LABEL}</Button>}
             {data.validated && data.reversible && <Button variant="default" onClick={() => setReversing(true)}>Contrepasser</Button>}
             {!data.validated && !data.fiscal_year_closed && data.is_balanced &&
               <Button variant="default" loading={validate.isPending} onClick={() => validate.mutate(undefined)}>Valider</Button>}
@@ -74,7 +84,7 @@ export default function EntryDetailPage() {
                 message: data.reconciled ? "Le rapprochement bancaire sera défait." : undefined,
                 onConfirm: () => remove.mutate(undefined, { onSuccess: () => goTo("/entries/") }) })}>Supprimer</Button>
             <Button component={AppLink} href={`/entries/${data.id}/edit`} disabled={data.reconciled}
-              title={data.reconciled ? "Annulez le rapprochement avant de modifier l'écriture." : undefined}>Modifier</Button>
+              title={data.reconciled ? `${UNRECONCILE_LABEL} avant de modifier l'écriture.` : undefined}>Modifier</Button>
           </>}</Can>
         </>} />
       {data.description && <Text mb="sm">{data.description}</Text>}

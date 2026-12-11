@@ -15,7 +15,9 @@ Dans **Banque › Comptes et caisses**, deux colonnes peuvent différer : le **S
 ## Ce que montre chaque colonne
 
 - **Solde bancaire** : solde d'ouverture saisi, plus les transactions importées (OFX ou Qonto) depuis sa date, hors transactions annulées par la banque. L'infobulle indique la date du solde.
-- **Solde comptable** : somme des écritures passées sur le compte comptable du compte bancaire, jusqu'à aujourd'hui, hors écritures d'à-nouveaux.
+- **Solde comptable** : somme des écritures passées sur le compte comptable du compte bancaire, à la même date. Les à-nouveaux de reprise (ceux du premier exercice tenu dans Lyvre) sont compris ; ceux des exercices suivants, qui reprennent un solde déjà compté, ne le sont pas. L'infobulle indique la date du solde.
+
+Les deux soldes portent sur la **même date** : la fin de l'exercice affiché, au plus aujourd'hui.
 
 ## Étapes de contrôle
 
@@ -44,12 +46,12 @@ Si tout est rapproché et que l'écart reste, des écritures sur le compte 512 n
 
 ### 5. Les transactions annulées par la banque
 
-Sur la page du compte, un bandeau rouge signale les transactions annulées par la banque mais encore rapprochées. Elles ne comptent plus dans le solde bancaire, mais leur écriture reste dans le solde comptable. Revoyez l'écriture liée (voir LY-13, « Défaire un rapprochement »).
+Sur la page du compte, un bandeau rouge signale les transactions annulées par la banque mais encore rapprochées. Elles ne comptent plus dans le solde bancaire, mais leur écriture reste dans le solde comptable. Pour chacune, cliquez sur **Défaire le rapprochement** dans le bandeau, puis corrigez, supprimez ou contrepassez l'écriture liée (voir LY-13, « Défaire un rapprochement »).
 
 ## À savoir
 
-- Comparez toujours les deux soldes **à la même date**. Le solde bancaire s'arrête à la fin de l'exercice affiché (au plus aujourd'hui) ; le solde comptable est calculé à aujourd'hui.
-- Le solde comptable de cette colonne exclut les écritures d'à-nouveaux. Si le solde de départ du compte 512 a été repris par des à-nouveaux (reprise de soldes d'ouverture), cette colonne ne le compte pas : l'écart égale alors ce solde de départ.
+- Les deux colonnes sont arrêtées à la même date : la fin de l'exercice affiché, au plus aujourd'hui. Comparez-les avec votre relevé à cette date (infobulle).
+- Le solde de départ du compte 512 peut venir des à-nouveaux de reprise (soldes d'ouverture saisis au premier exercice) ou de l'écriture d'apport initial (voir LY-10). Les deux ne coexistent pas : l'écriture d'apport n'est pas proposée quand des à-nouveaux existent.
 - Une caisse n'a pas de solde bancaire : seul son solde comptable s'affiche.
 
 ## Voir aussi

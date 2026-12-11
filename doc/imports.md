@@ -40,6 +40,14 @@ entre la date de facture − 5 jours et l'échéance + 60 jours règle la factur
 rapprochée) ; le message de l'import indique le nombre de factures réglées. Plusieurs débits
 possibles : choix sur la fiche de la facture. Voir [Factures d'achat](achats.md#factures-payées-hors-qonto-relevé-ofx).
 
+### Règles de catégorisation après l'import
+
+Comme après une synchronisation Qonto, les **règles de catégorisation** actives s'appliquent ensuite
+aux transactions nouvellement importées (`rules_engine.apply_rules`), après le règlement des factures
+d'achat et l'encaissement des factures de vente (une transaction qui paie une facture n'est pas prise
+par une règle) : tiers, catégorie et, si la règle porte un compte, écritures passées et rapprochées.
+Le résultat (`rules_matched`, `rules_posted`) et ses erreurs s'affichent avec ceux de l'import.
+
 ### Déduplication
 
 Le champ `FITID` (Financial Transaction ID) est unique par transaction dans un fichier OFX. L'application utilise la contrainte `UNIQUE(bank_account_id, fitid)` pour garantir qu'un même relevé peut être réimporté plusieurs fois sans créer de doublons.
@@ -59,7 +67,7 @@ Pour chaque transaction OFX :
 
 ### Important
 
-**L'import OFX ne crée pas d'écritures comptables.** Les transactions atterrissent dans la table `bank_transactions` en attente de rapprochement. C'est le workflow correct : les relevés bancaires *confirment* les écritures, ils ne les *génèrent* pas.
+**L'import OFX ne crée d'écritures que par les automatismes communs à Qonto** : règlement des factures d'achat et de vente qu'il paie, écritures des règles de catégorisation qui portent un compte. Les autres transactions atterrissent dans la table `bank_transactions` en attente de rapprochement. Une caisse (compte 53) n'accepte pas d'OFX : ses mouvements se saisissent dans Banque › Comptes et caisses, bouton Mouvements.
 
 ---
 

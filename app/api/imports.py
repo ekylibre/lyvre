@@ -1,8 +1,10 @@
-"""Import d'un relevé OFX ; les factures d'achat saisies qu'il paie sont réglées."""
+"""Import d'un relevé OFX : les factures d'achat saisies qu'il paie sont réglées, les factures de vente
+qu'il encaisse soldées, puis les règles de catégorisation s'appliquent aux nouvelles transactions,
+comme après une synchronisation Qonto (`qonto_sync.sync_bank_account`)."""
 from flask import jsonify, request
 
 from app.models import BankAccount
-from app.services import purchase_settlement
+from app.services import purchase_settlement, rules_engine
 from app.services.ofx_importer import import_ofx
 
 from . import bp, get_or_404, invalid, notice
@@ -16,7 +18,8 @@ def imports_ofx():
         raise invalid("Choisissez un compte bancaire.", "bank_account_id")
     ba = get_or_404(BankAccount, bank_account_id, "Compte bancaire introuvable.")
     if ba.kind != "bank":
-        raise invalid("Une caisse n'a pas de relevé : saisissez ses mouvements dans Banque › Caisse.", "bank_account_id")
+        raise invalid("Une caisse n'a pas de relevé : saisissez ses mouvements dans Banque › Comptes et caisses, "
+                      "bouton Mouvements.", "bank_account_id")
     file = request.files.get("ofx_file")
     if not file or not file.filename:
         raise invalid("Choisissez un fichier OFX.", "ofx_file")
@@ -40,6 +43,16 @@ def imports_ofx():
         if sales["matched"]:
             notices.append(notice(f"{sales['matched']} facture(s) de vente encaissée(s)."))
         notices += [notice(e, "danger") for e in sales["errors"]]
+        # Règles de catégorisation, après les règlements (apply_rules ignore les transactions qui paient
+        # ou encaissent une facture) : tiers, catégorie et écritures rapprochées.
+        rules = rules_engine.apply_rules(result["created"])
+        if rules["matched"]:
+            notices.append(notice(f"{rules['matched']} transaction(s) catégorisée(s) par les règles, "
+                                  f"{rules['posted']} écriture(s) passée(s) et rapprochée(s)."))
+        result["errors"] += rules["errors"]
+    else:
+        rules = {"matched": 0, "posted": 0}
     return jsonify(result={"imported": result["imported"], "duplicates": result["duplicates"],
                            "errors": result["errors"], "matched": matching["matched"],
-                           "settled": matching["settled"]}, notices=notices)
+                           "settled": matching["settled"], "rules_matched": rules["matched"],
+                           "rules_posted": rules["posted"]}, notices=notices)

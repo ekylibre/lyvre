@@ -95,6 +95,8 @@ def serialize_entry(entry):
         "total_debit_cents": entry.total_debit,
         "total_credit_cents": entry.total_credit,
         "reconciled": entry_is_reconciled(entry),
+        # Transactions bancaires rapprochées d'une ligne (« Défaire le rapprochement »).
+        "bank_transaction_ids": [l.bank_transaction.id for l in entry.lines if l.bank_transaction is not None],
         "editable": not entry.fiscal_year.closed and not entry.is_validated and not _locked(entry)
         and entry.source not in (*MANAGED_SOURCES, SOURCE_SALE),
         "locked_until": _locked(entry),
