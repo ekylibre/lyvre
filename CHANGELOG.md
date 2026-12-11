@@ -6,6 +6,30 @@
 Versions au format calendaire `AAAA.MM.N` (année, mois, numéro dans le mois). Les mêmes
 nouveautés s'affichent dans l'application (menu utilisateur › Nouveautés).
 
+## 2026.12.3 — Libre-service et plateforme Ekylibre (11/12/2026)
+
+### ⚠️ Action requise
+
+- Hébergeur — ZAMMAD_HELP_URL s'affiche maintenant dans tous les environnements, plus seulement en recette. La clé BILLING_SUPPORT_API_KEY doit correspondre à l'environnement (sk_test_ en recette, sk_live_ en production), sinon Lyvre refuse de démarrer ; en production, ne réglez pas BILLING_SUPPORT_* tant que billing ne sert le formulaire d'aide qu'en mode test.
+
+### Nouveautés
+
+- Connexion par le compte Ekylibre — sur la plateforme Ekylibre, on entre dans Lyvre avec son compte Ekylibre ; un collaborateur s'invite depuis Configuration › Accès avec son adresse e-mail, sans mot de passe, et retrouve son accès à sa première connexion. « Changer mon mot de passe » n'est plus proposé dans ce cas. — *app/oidc.py (Authlib, lien par issuer et sub, groupe app:lyvre) ; provisioning par billing (doc/provisioning.md) ; instance_access.add_member sans mot de passe quand password_login_admin_only ; session ekylibre_accounts.*
+- Aide — un lien « Aide » et un formulaire d'aide identifié (le message arrive au support avec votre structure) s'affichent quand l'hébergement les propose, en recette comme en production. — *SupportHelp (ex-StagingSupport) ; POST /api/v1/support/tickets relayé vers billing ; HELP_URL (ex-STAGING_HELP_URL).*
+- Passer en partie double — l'administrateur de la structure passe lui-même de la comptabilité simplifiée à la partie double, depuis Configuration › Structure (associations et exploitations agricoles) ; le passage est irréversible. — *POST /api/v1/organization/double-entry (admin d'instance) ; app/services/bookkeeping_mode.py partagé avec la fiche Instance, désormais ouverte à agri.*
+- Télécharger une sauvegarde — l'administrateur de la structure télécharge depuis Configuration › Structure une sauvegarde .zip de sa structure (comptabilité et pièces jointes) ; rien n'est conservé sur le serveur. — *GET /api/v1/organization/backup ; instance_backup.export_archive (fichier temporaire, envoi par morceaux) ; restauration toujours réservée à l'administrateur global.*
+- Défaire un rapprochement — depuis la fiche d'une écriture rapprochée, la liste des transactions d'un compte ou le bandeau des opérations annulées par la banque, avec confirmation. — *components/bank/unreconcile.ts → POST /api/v1/reconciliations/delete ; l'API de l'écriture renvoie bank_transaction_ids.*
+
+### Améliorations
+
+- Import OFX — les règles de catégorisation s'appliquent aux opérations importées, comme pour Qonto ; le résultat de l'import indique combien d'opérations elles ont traitées. — *app/api/imports.py → rules_engine.apply_rules après le règlement des factures ; rules_matched, rules_posted.*
+- Documentation utilisateur — une fiche par question (démarrer, banque, saisie, clôture), base de l'aide en ligne du support Ekylibre. — *doc/support/ (LY-xx, en-tête YAML, statut brouillon ou publie) ; tests/test_doc_support.py.*
+
+### Corrections
+
+- Comptes et caisses — le solde comptable compte la reprise des soldes du premier exercice et s'arrête à la même date que le solde bancaire : l'écart affiché entre les deux est maintenant juste. — *cash._counted (à-nouveaux du premier exercice seulement, comme dep._balance) ; bank_balance.balance_date ; champ balance_at.*
+- Textes — la page Catégories cite le plan agricole pour une exploitation, le lettrage est indiqué dans Compta › Écritures (onglet Lettrage) et le message d'import d'une caisse renvoie vers Banque › Comptes et caisses.
+
 ## 2026.12.2 — Restauration Ekylibre plus complète (05/12/2026)
 
 ### Améliorations
