@@ -26,6 +26,7 @@ import { formatDate } from "../../lib/format";
 import type { BankTransaction, Light } from "../../lib/types";
 import { LightLegend } from "../../components/bank/LightLegend";
 import { RowActions, type RowAction } from "../../components/bank/RowActions";
+import { UNRECONCILE_LABEL, confirmUnreconcile, useUnreconcile } from "../../components/bank/unreconcile";
 import { AttachmentIcon, TransactionLight, TransactionTypeIcon } from "../../components/bank/TransactionIcons";
 import { AppLink } from "../../app/navigation";
 import { SALES_KEY } from "../sales/types";
@@ -152,6 +153,7 @@ export default function TransactionsPage() {
   const cash = useAction((v: { txn: Transaction; saleId: number }) => api.post<{ notices: Notice[] }>("/api/v1/sales/match",
     { bank_transaction_id: v.txn.id, allocations: [{ sale_id: v.saleId, amount_cents: v.txn.amount_cents }] }),
   { invalidate: [BANK_ACCOUNTS_KEY, SALES_KEY] });
+  const unreconcile = useUnreconcile([BANK_ACCOUNTS_KEY]);
   const { data: detail } = useQuery({ queryKey: [...BANK_ACCOUNTS_KEY, baId],
     queryFn: () => api.get<Detail>(`/api/v1/bank-accounts/${baId}`) });
   const query = new URLSearchParams({
@@ -195,6 +197,14 @@ export default function TransactionsPage() {
     if (!t.reconciled && !t.is_reversed) {
       if (t.new_entry_url) out.push({ key: "entry", label: "Nouvelle écriture", href: t.new_entry_url });
       out.push({ key: "reconcile", label: "Rapprocher", href: `/reconciliation/?bank_account_id=${ba.id}` });
+    }
+    if (t.reconciled) {
+      const undo: RowAction = { key: "unreconcile", label: UNRECONCILE_LABEL,
+        loading: unreconcile.isPending && unreconcile.variables?.includes(t.id),
+        title: "Délie la transaction de son écriture : l'écriture est conservée, la transaction redevient à rapprocher",
+        onClick: () => confirmUnreconcile([t.id], (ids) => unreconcile.mutate(ids)) };
+      // Annulée par la banque mais encore rapprochée : c'est l'action attendue.
+      if (t.is_reversed) out.unshift(undo); else out.push(undo);
     }
     return out;
   };
@@ -258,7 +268,9 @@ export default function TransactionsPage() {
           L'écriture liée est à revoir : défaire le rapprochement, puis corriger ou supprimer l'écriture.
           <List size="sm" mt={4}>{detail.reversed_reconciled.map((t) => (
             <List.Item key={t.id}>{formatDate(t.date)} — {t.label} — <MoneyText cents={t.amount_cents} />
-              {t.entry && <> — <Anchor component={AppLink} href={t.entry.url}>{t.entry.reference}</Anchor></>}</List.Item>))}</List>
+              {t.entry && <> — <Anchor component={AppLink} href={t.entry.url}>{t.entry.reference}</Anchor></>}
+              {can.write && <> — <Anchor component="button" size="sm" c="var(--lv-brique-ink)"
+                onClick={() => confirmUnreconcile([t.id], (ids) => unreconcile.mutate(ids))}>{UNRECONCILE_LABEL}</Anchor></>}</List.Item>))}</List>
         </Alert>
       )}
       {detail.proposal_count > 0 && (

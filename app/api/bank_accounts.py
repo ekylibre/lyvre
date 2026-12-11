@@ -31,9 +31,12 @@ def bank_account_payload(ba: BankAccount, stats=True, fy=False) -> dict:
     if stats:
         payload["transactions"] = ba.transactions.count()
         payload["unreconciled"] = ba.transactions.filter_by(reconciled=False).count()
-        payload["balance_cents"] = cash.ledger_balance(ba.account_id, date.today())
+        # Solde comptable et solde bancaire à la même date : fin de l'exercice affiché, au plus aujourd'hui.
+        fy = bank_balance.display_fiscal_year() if fy is False else fy
+        at = bank_balance.balance_date(fy)
+        payload["balance_cents"] = cash.ledger_balance(ba.account_id, at)
+        payload["balance_at"] = at.isoformat()
         if ba.kind == "bank":
-            fy = bank_balance.display_fiscal_year() if fy is False else fy
             payload["bank_balance"] = bank_balance.bank_balance(ba, fy)
     return payload
 

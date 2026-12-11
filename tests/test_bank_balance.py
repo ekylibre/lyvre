@@ -148,3 +148,43 @@ def test_api_list_and_opening(setup, login_as):
 
     bad = client.put(f"/api/v1/bank-accounts/{setup['ba'].id}/opening", json={"amount_cents": 1, "date": "x"})
     assert bad.status_code == 422 and "date" in bad.get_json()["error"]["fields"]
+
+
+def _post(fy, journal, day, amount, bank, other, source="MANUAL"):
+    debit, credit = (amount, 0) if amount > 0 else (0, -amount)
+    post_entry(fy.id, journal.id, day, "Mouvement", [
+        {"account_id": bank.id, "debit_cents": debit, "credit_cents": credit},
+        {"account_id": other.id, "debit_cents": credit, "credit_cents": debit},
+    ], source=source)
+
+
+def test_ledger_balance_counts_opening_of_first_fiscal_year(setup):
+    """Reprise de soldes : les à-nouveaux du premier exercice font le solde de départ du 512 ; ceux des
+    exercices suivants reprennent un solde déjà compté et restent exclus (pas de double comptage)."""
+    from app.api.bank_accounts import bank_account_payload
+    from app.services import cash
+
+    bank, fonds, fy25, fy26 = setup["bank"], setup["fonds"], setup["fy25"], setup["fy26"]
+    an = Journal(code="AN", label="À-nouveaux")
+    od = Journal(code="OD", label="Opérations diverses")
+    db.session.add_all([an, od])
+    db.session.flush()
+    _post(fy25, an, date(2025, 1, 1), 80000, bank, fonds, SOURCE_OPENING)   # reprise
+    _post(fy25, od, date(2025, 6, 1), 1000, bank, fonds)
+    _post(fy26, an, date(2026, 1, 1), 81000, bank, fonds, SOURCE_OPENING)   # issus de la clôture 2025
+    _post(fy26, od, date(2026, 2, 1), -500, bank, fonds)
+
+    assert cash.ledger_balance(bank.id, date(2024, 12, 31)) == 0
+    assert cash.ledger_balance(bank.id, date(2025, 12, 31)) == 81000
+    assert cash.ledger_balance(bank.id, date(2026, 12, 31)) == 80500
+
+    # Colonne « Solde comptable » : même date que le solde bancaire (fin de l'exercice affiché).
+    payload = bank_account_payload(setup["ba"], fy=fy25)
+    assert payload["balance_at"] == payload["bank_balance"]["at"] == "2025-12-31"
+    assert payload["balance_cents"] == 81000
+
+
+def test_balance_date_is_end_of_fiscal_year_at_most_today(setup):
+    assert bank_balance.balance_date(setup["fy25"], TODAY) == date(2025, 12, 31)
+    assert bank_balance.balance_date(setup["fy26"], TODAY) == TODAY
+    assert bank_balance.balance_date(None, TODAY) == TODAY

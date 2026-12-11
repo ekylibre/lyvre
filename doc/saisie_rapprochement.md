@@ -49,7 +49,15 @@ du même montant et du même sens, rien n'est enregistré.
 ### Modification
 
 Impossible si l'exercice est clôturé, si l'écriture est **validée** ou dans une **période verrouillée**, ou si une ligne est rapprochée
-(annuler d'abord le rapprochement). La référence d'origine est conservée.
+(défaire d'abord le rapprochement, voir ci-dessous). La référence d'origine est conservée.
+
+### Défaire un rapprochement
+
+Bouton **Défaire le rapprochement**, après confirmation, sur la fiche d'une écriture rapprochée
+(`bank_transaction_ids` de `GET /api/v1/entries/<id>`), dans la colonne Actions de chaque
+transaction rapprochée de la liste d'un compte, et dans le bandeau des transactions annulées par la
+banque encore rapprochées. Il appelle `POST /api/v1/reconciliations/delete` : l'écriture est
+conservée, la transaction redevient à rapprocher (message renvoyé dans `notices`).
 
 ### Validation et contrepassation
 
@@ -205,7 +213,7 @@ rejoue l'opération inverse renvoyée par le serveur :
 | Appliquer les règles | Supprime les écritures générées (et leurs rapprochements) ; la **catégorie et le tiers** affectés aux transactions sont conservés |
 
 Rien n'est mémorisé côté serveur : recharger la page fait perdre la possibilité d'annuler (l'action
-reste réversible à la main).
+reste réversible à la main : « Défaire le rapprochement », voir plus haut).
 
 ---
 

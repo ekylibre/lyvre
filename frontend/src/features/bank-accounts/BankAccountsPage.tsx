@@ -79,7 +79,13 @@ export default function BankAccountsPage() {
     { accessor: "iban", title: "IBAN", render: (b) => <Text size="sm" className="lv-num" c="dimmed">{b.iban ?? "—"}</Text> },
     { accessor: "account", title: "Compte", render: (b) => <Text size="sm"><span className="lv-num">{b.account.code}</span> {b.account.label}</Text> },
     { accessor: "balance_cents", title: "Solde comptable", textAlign: "right",
-      render: (b) => <MoneyText cents={b.balance_cents ?? 0} anomaly={(b.balance_cents ?? 0) < 0} size="sm" /> },
+      render: (b) => {
+        const amount = <MoneyText cents={b.balance_cents ?? 0} anomaly={(b.balance_cents ?? 0) < 0} size="sm" />;
+        return b.balance_at
+          ? <Tooltip label={`Au ${formatDate(b.balance_at)} : écritures du compte ${b.account.code}, à-nouveaux de reprise compris`} withArrow openDelay={150}>
+            <span>{amount}</span></Tooltip>
+          : amount;
+      } },
     { accessor: "bank_balance", title: "Solde bancaire", textAlign: "right",
       render: (b) => {
         const bal = b.bank_balance;

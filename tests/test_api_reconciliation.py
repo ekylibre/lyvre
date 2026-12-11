@@ -105,6 +105,31 @@ def test_reconcile_batch_and_undo(client, base):
     assert db.session.get(BankTransaction, bt0.id).journal_line_id == l100.id
 
 
+def test_unreconcile_from_entry_detail(client, base):
+    """« Défaire le rapprochement » hors de l'espace de rapprochement : la fiche d'écriture donne les
+    transactions liées ; la suppression du lien garde l'écriture et rend la transaction à rapprocher."""
+    line = line_for(base, -100)
+    bt = base["bts"][0]
+    client.post("/api/v1/reconciliations", json={"items": [
+        {"bank_transaction_id": bt.id, "journal_line_id": line.id}]})
+    entry = client.get(f"/api/v1/entries/{line.entry_id}").get_json()
+    assert entry["reconciled"] is True and entry["bank_transaction_ids"] == [bt.id]
+
+    body = client.post("/api/v1/reconciliations/delete",
+                       json={"bank_transaction_ids": entry["bank_transaction_ids"]}).get_json()
+    assert [r["status"] for r in body["results"]] == ["ok"]
+    assert body["notices"][0]["level"] == "success" and "redevient à rapprocher" in body["notices"][0]["message"]
+    assert db.session.get(JournalEntry, line.entry_id) is not None
+    assert db.session.get(BankTransaction, bt.id).reconciled is False
+    entry = client.get(f"/api/v1/entries/{line.entry_id}").get_json()
+    assert entry["reconciled"] is False and entry["bank_transaction_ids"] == []
+
+    # Déjà défait : erreur signalée.
+    again = client.post("/api/v1/reconciliations/delete", json={"bank_transaction_ids": [bt.id]}).get_json()
+    assert again["undo"] is None
+    assert again["notices"] == [{"level": "danger", "message": "Transaction non rapprochée."}]
+
+
 def test_nothing_to_undo_when_all_fail(client, base):
     data = client.post("/api/v1/reconciliations", json={"items": [
         {"bank_transaction_id": base["bts"][0].id, "journal_line_id": 999}]}).get_json()

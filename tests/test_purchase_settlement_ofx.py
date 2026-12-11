@@ -7,7 +7,7 @@ import pytest
 from app.extensions import db
 from app.models import (
     Account, BankAccount, BankTransaction, Entity, FiscalYear, Journal, Purchase, PurchaseLine,
-    PurchasePayment,
+    PurchasePayment, Rule,
 )
 from app.services import purchase_posting, purchase_settlement as ps
 from app.services.ledger import LedgerError, post_entry
@@ -302,6 +302,43 @@ def test_ofx_import_settles_pending_invoice(books, login_as):
     assert body["result"]["settled"] == 1
     db.session.expire_all()
     assert Purchase.query.get(p.id).payments[0].journal_entry is not None
+
+
+def _import(client, books, bank=None):
+    return client.post("/api/v1/imports/ofx", data={"bank_account_id": str((bank or books["bank"]).id),
+                                                     "ofx_file": (io.BytesIO(OFX.encode()), "releve.ofx")},
+                       content_type="multipart/form-data")
+
+
+def test_ofx_import_applies_rules(books, login_as):
+    """Comme après une synchro Qonto, les règles s'appliquent aux transactions importées."""
+    db.session.add(Rule(position=1, name="Free", label_contains="FREE", account_code="6061",
+                        category="Télécom", is_active=True))
+    db.session.commit()
+    body = _import(login_as(), books).get_json()
+    assert body["result"]["rules_matched"] == 1 and body["result"]["rules_posted"] == 1
+    assert "1 transaction(s) catégorisée(s) par les règles, 1 écriture(s) passée(s) et rapprochée(s)." in \
+        [n["message"] for n in body["notices"]]
+    bt = BankTransaction.query.filter_by(fitid="FREE0904").one()
+    assert bt.category == "Télécom" and bt.reconciled is True
+
+
+def test_ofx_import_rules_leave_invoice_payment_alone(books, login_as):
+    """La transaction qui paie une facture saisie est réglée par la facture, pas par la règle."""
+    invoice(books)
+    db.session.add(Rule(position=1, name="Free", label_contains="FREE", account_code="6061", is_active=True))
+    db.session.commit()
+    body = _import(login_as(), books).get_json()
+    assert body["result"]["settled"] == 1 and body["result"]["rules_posted"] == 0
+
+
+def test_ofx_import_refuses_cash_account(books, login_as):
+    cash = BankAccount(label="Caisse", account_id=books["6061"].id, kind="cash")
+    db.session.add(cash)
+    db.session.commit()
+    resp = _import(login_as(), books, bank=cash)
+    assert resp.status_code == 422
+    assert "Banque › Comptes et caisses" in resp.get_json()["error"]["message"]
 
 
 def _api(path=""):

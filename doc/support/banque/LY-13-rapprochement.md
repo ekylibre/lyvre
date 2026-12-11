@@ -53,12 +53,20 @@ Après chaque action, un bandeau **Annuler (Ctrl+Z)** reste visible **10 seconde
 
 ## Défaire un rapprochement plus tard
 
-Ouvrez l'écriture (badge **Rapprochée**) :
+Passé les 10 secondes du bandeau **Annuler**, le bouton **Défaire le rapprochement** délie la transaction de son écriture. Il se trouve :
 
-- en brouillard : **Supprimer** l'écriture défait le rapprochement ; la transaction redevient à rapprocher ;
+- sur la fiche de l'écriture (badge **Rapprochée**), en haut à droite ;
+- dans la liste des transactions du compte (**Banque › Comptes et caisses**, clic sur le compte), colonne **Actions** de chaque transaction rapprochée (dans le menu **…** quand une autre action passe devant) ;
+- dans le bandeau rouge des transactions annulées par la banque encore rapprochées.
+
+Une confirmation est demandée. L'écriture est **conservée** ; la transaction redevient à rapprocher. Vous pouvez ensuite modifier l'écriture (en brouillard), la supprimer, ou la contrepasser (validée).
+
+Autres façons de défaire le rapprochement, depuis la fiche de l'écriture :
+
+- en brouillard : **Supprimer** l'écriture ; la transaction redevient à rapprocher ;
 - validée : **Contrepasser** ; le rapprochement est défait.
 
-Une écriture rapprochée ne peut pas être modifiée directement.
+Une écriture rapprochée ne peut pas être modifiée directement : défaites d'abord le rapprochement.
 
 ## Lettrage avec une facture
 
@@ -78,7 +86,7 @@ L'écriture de règlement est passée, rapprochée, et lettrée avec la facture.
 ## À savoir
 
 - Ce menu n'existe qu'en comptabilité en partie double. Il n'apparaît pas en comptabilité simplifiée (recettes et dépenses).
-- Le profil expert-comptable (lecture seule) ne peut pas rapprocher.
+- Le profil expert-comptable (lecture seule) ne peut ni rapprocher ni défaire un rapprochement.
 
 ## Voir aussi
 

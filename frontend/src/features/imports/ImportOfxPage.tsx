@@ -14,7 +14,11 @@ import { AppLink } from "../../app/navigation";
 import { BANK_ACCOUNTS_KEY, type BankAccount } from "../bank-accounts/types";
 import { writeOnly } from "../../components/ReadOnlyPage";
 
-interface Result { imported: number; duplicates: number; errors: string[]; matched: number; settled: number }
+interface Result {
+  imported: number; duplicates: number; errors: string[]; matched: number; settled: number;
+  /** Règles de catégorisation appliquées aux nouvelles transactions (comme après une synchro Qonto). */
+  rules_matched?: number; rules_posted?: number;
+}
 
 function ImportOfxPage() {
   const [search] = useSearchParams();
@@ -67,6 +71,7 @@ function ImportOfxPage() {
           <Paper p="md">
             <Text fw={600}>{result.imported} transaction(s) importée(s), {result.duplicates} doublon(s) ignoré(s).</Text>
             {result.matched > 0 && <Text size="sm">{result.matched} facture(s) d'achat rattachée(s) à leur paiement, {result.settled} règlement(s) passé(s).</Text>}
+            {(result.rules_matched ?? 0) > 0 && <Text size="sm">{result.rules_matched} transaction(s) catégorisée(s) par les règles, {result.rules_posted ?? 0} écriture(s) passée(s) et rapprochée(s).</Text>}
             {result.errors.length > 0 && <List size="sm" c="var(--lv-brique)" mt={4}>{result.errors.map((e) => <List.Item key={e}>{e}</List.Item>)}</List>}
             {chosen && <Group mt="sm"><Anchor component={AppLink} href={`/reconciliation/?bank_account_id=${chosen.id}`}>Rapprocher les transactions</Anchor>
               <Anchor component={AppLink} href={`/bank-accounts/${chosen.id}/transactions`}>Voir le compte</Anchor></Group>}

@@ -6,11 +6,14 @@
   caisse → 581 le jour du dépôt (journal CA), 581 → banque (journal BQ) — sans effet sur les
   recettes ni les dépenses. La ligne 512 de la seconde écriture se rapproche ensuite du relevé
   bancaire ; le contrôle de clôture signale un 58x non soldé.
-- Solde : cumulé depuis l'origine, hors à-nouveaux (qui ne font que reprendre les soldes).
+- Solde : cumulé depuis l'origine. Les à-nouveaux d'un exercice ne font que reprendre le solde de
+  clôture du précédent, déjà compté : ils sont exclus, sauf ceux du **premier exercice** de la base,
+  qui reprennent le solde de départ (reprise d'une autre comptabilité) et n'ont pas d'équivalent
+  (même règle que `dep._balance`).
 """
 from datetime import date
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from app.extensions import db
 from app.models import Account, BankAccount, FiscalYear, Journal, JournalEntry, JournalLine
@@ -30,11 +33,19 @@ class CashError(Exception):
         self.message, self.field, self.status = message, field, status
 
 
+def _counted(account_id: int):
+    """Lignes du compte qui font son solde : hors à-nouveaux, sauf ceux du premier exercice."""
+    first = db.session.query(FiscalYear.id).order_by(FiscalYear.start_date).limit(1).scalar_subquery()
+    return (JournalLine.account_id == account_id,
+            or_(JournalEntry.source != SOURCE_OPENING, JournalEntry.fiscal_year_id == first))
+
+
 def ledger_balance(account_id: int, until: date | None = None) -> int:
-    """Solde (débit − crédit) cumulé d'un compte, hors à-nouveaux, jusqu'à `until` inclus."""
+    """Solde (débit − crédit) cumulé d'un compte jusqu'à `until` inclus, à-nouveaux de reprise compris
+    (ceux du premier exercice ; les suivants doubleraient les mouvements déjà comptés)."""
     query = (db.session.query(func.sum(JournalLine.debit_cents - JournalLine.credit_cents))
              .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
-             .filter(JournalLine.account_id == account_id, JournalEntry.source != SOURCE_OPENING))
+             .filter(*_counted(account_id)))
     if until is not None:
         query = query.filter(JournalEntry.entry_date <= until)
     return int(query.scalar() or 0)
@@ -82,7 +93,7 @@ def cash_account(ba_id: int) -> BankAccount:
 def movements(ba: BankAccount, start: date | None = None, end: date | None = None) -> dict:
     """Lignes du compte de caisse (période facultative), avec solde courant."""
     query = (JournalLine.query.join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
-             .filter(JournalLine.account_id == ba.account_id, JournalEntry.source != SOURCE_OPENING))
+             .filter(*_counted(ba.account_id)))
     opening = 0
     if start is not None:
         opening = ledger_balance(ba.account_id, date.fromordinal(start.toordinal() - 1))

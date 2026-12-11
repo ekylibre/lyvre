@@ -6,7 +6,7 @@ from app.models import BankTransaction
 def import_ofx(file_obj, bank_account_id):
     """
     Parse an OFX file and insert new transactions into bank_transactions.
-    Returns dict: {imported: int, duplicates: int, errors: list}
+    Returns dict: {imported: int, duplicates: int, errors: list, created: list[BankTransaction]}
     """
     from ofxtools import OFXTree
 
@@ -17,6 +17,7 @@ def import_ofx(file_obj, bank_account_id):
     imported = 0
     duplicates = 0
     errors = []
+    created = []
 
     for stmt in ofx.statements:
         for txn in stmt.transactions:
@@ -40,9 +41,10 @@ def import_ofx(file_obj, bank_account_id):
                     raw_type=txn.trntype,
                 )
                 db.session.add(bt)
+                created.append(bt)
                 imported += 1
             except Exception as e:
                 errors.append(f"FITID {fitid}: {e}")
 
     db.session.commit()
-    return {"imported": imported, "duplicates": duplicates, "errors": errors}
+    return {"imported": imported, "duplicates": duplicates, "errors": errors, "created": created}

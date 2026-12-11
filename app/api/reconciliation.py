@@ -300,8 +300,14 @@ def reconciliations_delete():
     results = unreconcile_many(ids)
     relink = [{"bank_transaction_id": r["bank_transaction_id"], "journal_line_id": r["journal_line_id"]}
               for r in results if r["status"] == "ok"]
+    # Messages pour les écrans hors rapprochement (fiche d'écriture, transactions du compte) ; l'écriture
+    # reste en place, la transaction redevient à rapprocher.
+    notices = [notice(f"{len(relink)} rapprochement(s) défait(s) : l'écriture est conservée, la transaction "
+                      "redevient à rapprocher.")] if relink else []
+    notices += [notice(r["message"], "danger") for r in results if r["status"] != "ok"]
     return jsonify(
         results=results,
+        notices=notices,
         counters=_counters_for(ids),
         undo={"method": "POST", "url": url_for("api.reconciliations_create"),
               "body": {"items": relink}} if relink else None,

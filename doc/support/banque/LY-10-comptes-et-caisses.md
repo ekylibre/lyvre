@@ -40,6 +40,8 @@ Dans la liste, la colonne **Solde bancaire** affiche **Solde d'ouverture à sais
 
 Le solde bancaire affiché = solde d'ouverture + transactions importées (OFX ou Qonto) depuis cette date.
 
+La colonne **Solde comptable**, à côté, donne le solde des écritures du compte 512…, à-nouveaux de reprise compris, à la même date que le solde bancaire : fin de l'exercice affiché, au plus aujourd'hui (voir LY-16).
+
 ## À savoir
 
 - La case d'écriture d'apport n'est proposée que si rien n'est encore passé sur le compte 512 avant cette date (ni écriture, ni à-nouveaux). Sinon, le solde est déjà repris en comptabilité : Lyvre n'enregistre que le solde bancaire, sans écriture.
