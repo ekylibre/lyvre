@@ -3,7 +3,7 @@ id: LY-37
 titre: Suivre les aides PAC et les subventions
 produit: lyvre
 mots_cles: [aides, PAC, subvention, aides PAC, DPB, écorégime, ASP, FranceAgriMer, Région, Telepac, campagne, dossier d'aide, montant notifié, versement, reste à percevoir, virement, rapprochement, subvention d'investissement]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/aids/]
 structures: [agri]

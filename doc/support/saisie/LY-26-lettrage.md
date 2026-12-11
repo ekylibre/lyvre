@@ -3,7 +3,7 @@ id: LY-26
 titre: Lettrer un compte client, fournisseur ou associé
 produit: lyvre
 mots_cles: [lettrage, lettrer, délettrer, compte de tiers, compte client, compte fournisseur, 411, 401, 455, facture et règlement, solde non lettré, ce que doit un client, impayé, lettrage partiel, écart de lettrage, propositions, lettrage automatique, lettrable]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/lettering/]
 ---

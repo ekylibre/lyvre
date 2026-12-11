@@ -3,7 +3,7 @@ id: LY-10
 titre: Ajouter un compte bancaire ou une caisse
 produit: lyvre
 mots_cles: [compte bancaire, ajouter un compte, créer un compte, caisse, espèces, 512, 53, IBAN, solde d'ouverture, solde initial, apport initial, banque]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/bank-accounts/]
 ---

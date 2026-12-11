@@ -3,7 +3,7 @@ id: LY-25
 titre: Tenir une comptabilité simplifiée (recettes et dépenses)
 produit: lyvre
 mots_cles: [comptabilité simplifiée, recettes et dépenses, comptabilité de trésorerie, nouvelle recette, nouvelle dépense, catégorie, catégories, relevé à catégoriser, catégoriser, micro-BA, états, compte de résultat simplifié, verrouiller l'exercice, passer en partie double, comptabilité d'engagement, sans débit ni crédit]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/simple/, /simple/reports, /configuration/categories, /configuration/organization]
 structures: [asso, agri]

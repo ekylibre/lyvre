@@ -3,7 +3,7 @@ id: LY-34
 titre: Suivre ses emprunts
 produit: lyvre
 mots_cles: [emprunt, prêt, crédit, prêt bancaire, tableau d'amortissement, échéance, échéancier, capital restant dû, intérêts, assurance emprunteur, différé, rapprochement, banque]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/loans/]
 ---

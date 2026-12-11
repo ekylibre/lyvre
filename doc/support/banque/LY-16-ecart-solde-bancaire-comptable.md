@@ -3,7 +3,7 @@ id: LY-16
 titre: Trouver un écart entre solde bancaire et solde comptable
 produit: lyvre
 mots_cles: [écart, solde, solde bancaire, solde comptable, différence, ne correspond pas, faux, 512, solde d'ouverture, rapprochement, transactions manquantes, doublon, contrôle banque]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/bank-accounts/, /reconciliation/]
 ---

@@ -3,7 +3,7 @@ id: LY-14
 titre: Catégoriser automatiquement les transactions avec des règles
 produit: lyvre
 mots_cles: [règle, règles de catégorisation, catégoriser, catégorie, automatique, libellé contient, appliquer les règles, proposer depuis un mois, tiers par défaut, fournisseurs divers, clients divers]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/rules/, /reconciliation/, /imports/ofx]
 ---

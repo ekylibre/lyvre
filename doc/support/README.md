@@ -3,7 +3,7 @@ id: LY-00
 titre: Documentation utilisateur de Lyvre (support)
 produit: lyvre
 mots_cles: [aide, support, sommaire, documentation]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ---
 

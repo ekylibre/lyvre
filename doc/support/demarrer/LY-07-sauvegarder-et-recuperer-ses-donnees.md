@@ -3,7 +3,7 @@ id: LY-07
 titre: Sauvegarder et récupérer ses données
 produit: lyvre
 mots_cles: [sauvegarde, télécharger une sauvegarde, administrateur de la structure, sauvegarder, backup, exporter, export, récupérer mes données, télécharger, restaurer, zip, pièces jointes, FEC, archive, expert-comptable, quitter Lyvre, portabilité]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/fiscal-years/, /configuration/organization, /instances/]
 ---

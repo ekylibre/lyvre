@@ -3,7 +3,7 @@ id: LY-24
 titre: Bons de livraison et commandes clients
 produit: lyvre
 mots_cles: [bon de livraison, BL, livraison, livrer, à facturer, facturer les livraisons, facture récapitulative, facture du mois, commande client, accusé de commande, à livrer, reste à livrer, commande permanente, commande récurrente, livraison hebdomadaire, livreur, rôle livreur, activer les livraisons]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/delivery-notes/, /customer-orders/, /customer-orders/recurring]
 ---

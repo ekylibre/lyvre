@@ -3,7 +3,7 @@ id: LY-33
 titre: Immobilisations et amortissements
 produit: lyvre
 mots_cles: [immobilisation, amortissement, dotation, tableau d'amortissement, linéaire, dégressif, matériel, tracteur, bâtiment, composants, cession, vente d'un matériel, mise au rebut, immobilisation en cours, registre]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/assets/]
 ---

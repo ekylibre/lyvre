@@ -3,7 +3,7 @@ id: LY-13
 titre: Rapprocher les opérations bancaires
 produit: lyvre
 mots_cles: [rapprochement, rapprocher, rapprochement bancaire, suggestion, étoile, raccourcis clavier, rapprochement automatique, annuler, défaire, lettrage, facture, encaisser, régler, transaction à rapprocher]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/reconciliation/, /bank-accounts/]
 ---

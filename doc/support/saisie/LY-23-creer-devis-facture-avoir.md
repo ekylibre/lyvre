@@ -3,7 +3,7 @@ id: LY-23
 titre: Créer un devis, une facture ou un avoir de vente
 produit: lyvre
 mots_cles: [facture de vente, facturer, facture client, devis, avoir, émettre une facture, numéro de facture, numérotation, brouillon, PDF, Factur-X, envoyer une facture, e-mail, relancer, relance, encaisser, encaissement, paiement client, payée, facture récurrente, abonnement, à émettre, annuler une facture, transformer un devis]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/sales/, /sales/due, /sales/recurring]
 ---

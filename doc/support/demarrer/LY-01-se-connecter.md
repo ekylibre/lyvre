@@ -3,7 +3,7 @@ id: LY-01
 titre: Se connecter à Lyvre
 produit: lyvre
 mots_cles: [connexion, se connecter, identifiant, mot de passe, mot de passe oublié, compte Ekylibre, login, accès refusé, compte désactivé, réinitialiser]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/login, /password/forgot, /password, /select-instance]
 ---

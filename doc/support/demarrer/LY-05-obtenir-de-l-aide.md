@@ -3,7 +3,7 @@ id: LY-05
 titre: Obtenir de l'aide dans Lyvre
 produit: lyvre
 mots_cles: [aide, support, contacter, question, ticket, demande, formulaire, écrire au support, aide de la recette, assistant, IA, Ctrl+K, rechercher, nouveautés]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ---
 

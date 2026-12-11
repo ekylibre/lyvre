@@ -3,7 +3,7 @@ id: LY-32
 titre: Préparer les déclarations de TVA (CA3, CA12A)
 produit: lyvre
 mots_cles: [TVA, déclaration de TVA, CA3, CA12A, CA12, mensuelle, trimestrielle, annuelle, acomptes, 3525 bis, crédit de TVA, remboursement, TeleDEC, livres de TVA, régime simplifié agricole]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/vat-returns/, /vat-returns/books, /fiscal-years/]
 ---

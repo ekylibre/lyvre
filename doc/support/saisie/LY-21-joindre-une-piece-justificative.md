@@ -3,7 +3,7 @@ id: LY-21
 titre: Joindre une pièce justificative à une écriture
 produit: lyvre
 mots_cles: [pièce justificative, justificatif, joindre, pièce jointe, facture scannée, PDF, photo, trombone, déposer des pièces, dépôt groupé, archive zip, référence de pièce, PieceRef, sans pièce, écriture sans justificatif, retirer une pièce, supprimer une pièce, exercice clôturé, écriture validée]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/entries/, /documents/]
 ---

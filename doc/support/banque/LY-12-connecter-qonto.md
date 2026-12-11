@@ -3,7 +3,7 @@ id: LY-12
 titre: Connecter Qonto (transactions et factures d'achat)
 produit: lyvre
 mots_cles: [Qonto, connecter, synchroniser, synchronisation, clé API, identifiant, intégration, néobanque, transactions Qonto, factures Qonto, justificatif, relevés Qonto]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/configuration/integrations/, /bank-accounts/qonto, /bank-accounts/]
 ---
