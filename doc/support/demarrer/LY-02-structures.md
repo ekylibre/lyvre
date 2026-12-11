@@ -3,7 +3,7 @@ id: LY-02
 titre: Structures (instances) — changer de structure, en créer une, plan comptable et tenue
 produit: lyvre
 mots_cles: [structure, instance, dossier, changer de structure, changer d'instance, plusieurs structures, créer une structure, plan comptable, association, SCI, exploitation agricole, société, partie double, comptabilité simplifiée, recettes et dépenses, passer en partie double, micro-BA]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/select-instance, /instances/, /configuration/organization]
 ---

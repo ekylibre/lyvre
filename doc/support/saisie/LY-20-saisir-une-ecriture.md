@@ -3,7 +3,7 @@ id: LY-20
 titre: Saisir une écriture, la valider, la corriger après validation
 produit: lyvre
 mots_cles: [saisir une écriture, écriture comptable, nouvelle écriture, brouillard, valider, validation, numéro définitif, modifier une écriture, supprimer une écriture, corriger, contrepasser, contrepassation, extourne, annuler une écriture, écart, déséquilibrée, verrouiller, période verrouillée, verrouillage, déverrouiller]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/entries/, /entries/new, /fiscal-years/]
 ---

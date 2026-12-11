@@ -3,7 +3,7 @@ id: LY-36
 titre: Inventaire de clôture d'une exploitation (stocks, cultures en terre, animaux)
 produit: lyvre
 mots_cles: [inventaire, stock, stocks, inventaire de clôture, variation de stock, avances aux cultures, cultures en terre, végétaux en terre, animaux, cheptel, lots d'animaux, approvisionnements, en-cours, produits, comptage, décote, dépréciation, barème]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/inventory/]
 structures: [agri]

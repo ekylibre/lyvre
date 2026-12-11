@@ -3,7 +3,7 @@ id: LY-03
 titre: Donner accès à une structure et choisir le rôle
 produit: lyvre
 mots_cles: [inviter, ajouter un utilisateur, donner un accès, collaborateur, rôle, droits, administrateur, trésorier, expert-comptable, comptable, lecture seule, livreur, retirer un accès, compte Ekylibre, mot de passe initial]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/configuration/access/]
 ---

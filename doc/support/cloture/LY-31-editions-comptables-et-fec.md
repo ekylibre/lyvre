@@ -3,7 +3,7 @@ id: LY-31
 titre: Éditions comptables et FEC
 produit: lyvre
 mots_cles: [éditions, balance, grand livre, journaux, bilan, compte de résultat, SIG, plaquette, annexe, comptes annuels, FEC, fichier des écritures comptables, export, PDF, Excel, tableur, expert-comptable, archive]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/reports/, /reports/fec, /reports/plaquette, /reports/annexe, /fiscal-years/]
 ---

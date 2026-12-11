@@ -3,7 +3,7 @@ id: LY-22
 titre: Enregistrer une facture d'achat
 produit: lyvre
 mots_cles: [facture d'achat, facture fournisseur, achat, saisir une facture, déposer une facture, scanner, photo, OCR, Factur-X, facture électronique, fournisseur, compte de charge, produit par défaut, à compléter, à vérifier, doublon, règlement, payer une facture, régler, paiement en plusieurs fois, avoir fournisseur, supprimer une facture]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/purchases/, /purchases/new]
 ---

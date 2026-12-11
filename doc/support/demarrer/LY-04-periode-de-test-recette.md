@@ -3,7 +3,7 @@ id: LY-04
 titre: Période de test sur la recette Ekylibre et jeu d'exemple
 produit: lyvre
 mots_cles: [recette, test, essai, période d'essai, environnement de test, jeu d'exemple, données d'exemple, GAEC JOULIN, repartir à vide, effacer l'exemple, import impossible, mode exemple, production, transfert]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 structures: [agri]
 ---

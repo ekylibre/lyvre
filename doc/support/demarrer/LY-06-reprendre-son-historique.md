@@ -3,7 +3,7 @@ id: LY-06
 titre: Reprendre son historique (FEC, tableur, sauvegarde Ekylibre)
 produit: lyvre
 mots_cles: [reprise, historique, importer, FEC, fichier des écritures comptables, ancien logiciel, tableur, Excel, CSV, XLSX, Isacompta, soldes d'ouverture, à-nouveaux, sauvegarde Ekylibre, migrer, changer de logiciel]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ---
 

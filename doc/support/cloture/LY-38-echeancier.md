@@ -3,7 +3,7 @@ id: LY-38
 titre: L'échéancier de l'exploitation (déclarations, paiements, agenda)
 produit: lyvre
 mots_cles: [échéancier, échéances, calendrier, rappel, date limite, déclaration, paiement, MSA, TVA, impôts, PAC, retard, pénalités, agenda, iCal, Google Agenda, Outlook, résumé du lundi, e-mail]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/agenda/]
 structures: [agri]

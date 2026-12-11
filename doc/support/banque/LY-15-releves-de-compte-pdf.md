@@ -3,7 +3,7 @@ id: LY-15
 titre: Conserver les relevés de compte PDF (déposer, remplacer, retirer)
 produit: lyvre
 mots_cles: [relevé de compte, relevé bancaire, PDF, déposer un relevé, relevé manquant, exercice clôturé, retirer un relevé, remplacer un relevé, archive, expert-comptable, récupérer les relevés]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/bank-accounts/]
 ---

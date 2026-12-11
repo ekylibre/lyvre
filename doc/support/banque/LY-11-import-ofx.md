@@ -3,7 +3,7 @@ id: LY-11
 titre: Importer un relevé bancaire OFX
 produit: lyvre
 mots_cles: [OFX, QFX, relevé, import, importer, fichier bancaire, transactions, doublons, fichier illisible, export banque, télécharger opérations]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/imports/ofx]
 ---

@@ -3,7 +3,7 @@ id: LY-30
 titre: Clôturer un exercice
 produit: lyvre
 mots_cles: [clôture, clôturer, fin d'exercice, assistant de clôture, clôture provisoire, clôture définitive, rouvrir, réouverture, à-nouveaux, report à nouveau, affectation du résultat, écritures d'inventaire, anomalies]
-statut: brouillon
+statut: publie
 verifie_le: 2026-12-11
 ecrans: [/fiscal-years/, /fiscal-years/<id>/closing]
 ---
