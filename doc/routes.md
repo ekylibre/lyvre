@@ -84,6 +84,8 @@ Page de la SPA `/configuration/organization` (modifiable par l'administrateur de
 |---------|-----|-------------|
 | GET | `/api/v1/organization` | Identité de la structure (créée au besoin avec le nom de l'instance) ; `fec_ready` = SIREN renseigné |
 | PUT | `/api/v1/organization` | `name`, `siren` (9 chiffres, clé de Luhn), `rna` (`W` + 9 chiffres), adresse, `purpose`, signataire ; `has_associates` (option de l'instance, base méta) et `associate_interest_rate` (0 à 20 %) ; désactiver le module avec des comptes courants non soldés renvoie un avertissement ; 422 `fields` ; administrateur de l'instance |
+| POST | `/api/v1/organization/double-entry` | Passage de la comptabilité simplifiée à la partie double (plans `asso` et `agri`, service `bookkeeping_mode`) → `{bookkeeping, notices}` ; 409 si déjà en partie double ; pas de retour au simple ici ; administrateur de l'instance (403 sinon) ; refusé en démonstration |
+| GET | `/api/v1/organization/backup` | Sauvegarde `.zip` (base + pièces jointes) de l'instance **courante** seulement (aucun paramètre), écrite dans un fichier temporaire non conservé puis envoyée en `application/zip` (`<slug>-AAAAMMJJ-HHMMSS.zip`) ; 409 hors SQLite ; journalisée (log applicatif) ; administrateur de l'instance (403 sinon). `GET /api/v1/organization` porte `backup_available` |
 
 ## Associés (`/associates/`)
 
@@ -159,7 +161,7 @@ Pages de la SPA (méta-base seule, sans instance choisie) : `/instances/` (`/new
 | GET | `/api/v1/instances` | Instances (slug, libellé, base masquée, plan comptable, statut, SQLite ou non) ; `meta.charts` |
 | POST | `/api/v1/instances` | Création (paramètres ci-dessous) → 201 ; 422 `fields` (slug invalide ou pris, libellé, URL en mode manuel, `members.<i>.<champ>`) ; `notices` : « … créée ; 1 compte créé, 2 accès donnés », avertissements (`warning`) |
 | GET | `/api/v1/instances/<id>` | Instance et sauvegardes (`filename`, taille, date, pré-restauration, `database_only` pour les anciens `.db`, `download_url`) |
-| PATCH | `/api/v1/instances/<id>` | `label`, `is_active`, `bookkeeping` (lot D.5 : simple → double sans reprise ; double → simple refusé, 409, dès qu'une écriture a une ligne hors classes 5, 6, 7) ; vide le cache d'engine de l'instance |
+| PATCH | `/api/v1/instances/<id>` | `label`, `is_active`, `bookkeeping` (lot D.5 : simple → double sans reprise, plans `asso` et `agri` ; double → simple refusé, 409, dès qu'une écriture a une ligne hors classes 5, 6, 7) ; vide le cache d'engine de l'instance |
 | POST | `/api/v1/instances/<id>/backups` | Sauvegarde `.zip` (base + pièces jointes) → 201 ; 409 hors SQLite |
 | DELETE | `/api/v1/instances/<id>/backups/<filename>` | Supprime une sauvegarde (404 si nom invalide ou absent) |
 | POST | `/api/v1/instances/<id>/restore` | Multipart `backup_file` + **`confirm` = slug de l'instance** (sinon 422) ; sauvegarde de sécurité `pre-restore-…` créée avant |
@@ -447,10 +449,12 @@ déclaration et activation. Lecture pour tous, modification par l'administrateur
 ## Comptabilité simplifiée — catégories (`/configuration/categories`)
 
 Mode de tenue de l'instance (`instances.bookkeeping`, `double` / `simple`, choisi à la création ;
-simple réservé au plan associatif) : en mode simple, les menus de partie double (écritures,
+simple réservé aux plans associatif et agricole, `asso` et `agri` — micro-BA ; passage en partie
+double par l'administrateur de la structure, `POST /api/v1/organization/double-entry`) : en mode simple, les menus de partie double (écritures,
 journaux, plan comptable, balance, grand livre, bilan, compte de résultat, rapprochement, catalogue,
 factures d'achat) sont masqués (`menu_config`, clé `bookkeeping`). La session porte
-`instance.bookkeeping`. Page Configuration › Catégories (mode simple). API :
+`instance.bookkeeping`. Page Configuration › Catégories (mode simple ; chaque catégorie correspond à un
+compte du plan associatif ou agricole). API :
 
 | Méthode | URL | Description |
 |---------|-----|-------------|

@@ -33,6 +33,7 @@ NETWORK_MESSAGE = "Démonstration : les services externes sont désactivés."
 # Écritures refusées (toute méthode autre que GET, HEAD, OPTIONS).
 BLOCKED = [re.compile(p) for p in (
     r"^/api/v1/instances(/|$)",
+    r"^/api/v1/organization/double-entry$",
     r"^/api/v1/users(/|$)",
     r"^/api/v1/me/password$",
     r"^/api/v1/session/password-",

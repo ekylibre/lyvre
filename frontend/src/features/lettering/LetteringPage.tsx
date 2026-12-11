@@ -1,4 +1,4 @@
-// Compta › Lettrage (lot F3) : comptes de tiers lettrables, lignes d'un compte (non lettrées,
+// Compta › Écritures, onglet Lettrage (lot F3) : comptes de tiers lettrables, lignes d'un compte (non lettrées,
 // lettrées, toutes), sélection au clavier (Espace coche, Entrée lettre), total en direct, lettrage
 // avec écart sous le seuil, propositions à accepter, délettrage.
 import { useMemo, useState, type KeyboardEvent } from "react";

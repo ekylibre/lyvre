@@ -7,7 +7,6 @@ import shutil
 
 from flask import current_app, jsonify, request, url_for
 from flask_login import current_user
-from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
@@ -15,15 +14,16 @@ from app.association_only import SIMPLE_CHARTS
 from app.decorators import admin_required
 from app.extensions import db
 from app.models import Instance
-from app.services import agri_setup, external_config, instance_access, instance_backup
+from app.services import agri_setup, bookkeeping_mode, external_config, instance_access, instance_backup
 from app.services.attachments import uploads_dir_for
+from app.services.bookkeeping_mode import BookkeepingError
 from app.services.instance_access import AccessError
 from app.services.instance_backup import BackupError
 from app.services.instance_provisioning import (
     CHARTS, DEFAULT_CHART, ProvisioningError, build_sqlite_url, database_file_for_url, discard_sqlite_database,
     provision_sqlite_database, validate_slug,
 )
-from app.tenant import clear_engine_cache, get_tenant_engine
+from app.tenant import clear_engine_cache
 
 from . import ApiError, bp, get_or_404, invalid, json_body, notice
 from .access import access_error, add_member, members_response, remove_member, update_member
@@ -202,55 +202,21 @@ def instances_update(instance_id):
     if "is_active" in data:
         inst.is_active = bool(data["is_active"])
     notices = [notice(f"Instance « {label} » mise à jour.")]
-    if "bookkeeping" in data and data["bookkeeping"] != inst.bookkeeping:
-        _change_bookkeeping(inst, data["bookkeeping"])
-        if inst.chart == "agri" and inst.bookkeeping == "double":
-            if _ba_regime(inst) == "micro":  # issue #2 : partie double au micro-BA, le régime ne change pas
-                notices.append(notice("Partie double activée : le régime reste le micro-BA (bénéfice forfaitaire, "
-                                      "exercice civil). La reprise d'historique (FEC, Ekylibre) est disponible."))
-            else:  # lot AG1.d : sortie du micro-BA
-                notices.append(notice("Sortie du micro-BA : ouvrez une période « réel » dans Structure › Fiscalité. "
-                                      "Les créances du bilan d'ouverture sont à réintégrer au résultat "
-                                      "(CGI art. 72 E bis).", "warning"))
+    if "bookkeeping" in data:
+        notices += [notice(text, level) for text, level in _change_bookkeeping(inst, data["bookkeeping"])]
     db.session.commit()
     clear_engine_cache(inst.id)
     return jsonify(item=_instance(inst), notices=notices)
 
 
-def _ba_regime(inst) -> str | None:
-    """Régime BA en cours de l'instance, lu par son propre moteur (route sans instance) ; base illisible : None."""
-    from datetime import date
-
-    from sqlalchemy.exc import SQLAlchemyError
-    try:
-        with get_tenant_engine(inst).connect() as conn:
-            return conn.execute(text(
-                "SELECT value FROM tax_profiles WHERE kind = 'ba_regime' AND start_date <= :on "
-                "AND (end_date IS NULL OR end_date >= :on) ORDER BY start_date DESC LIMIT 1"),
-                {"on": date.today()}).scalar()
-    except SQLAlchemyError:
-        current_app.logger.warning("Instance %s : régime BA illisible.", inst.slug, exc_info=True)
-        return None
-
-
 def _change_bookkeeping(inst, mode):
-    """Passage simple → partie double toujours possible, sans reprise (les opérations simples sont
-    déjà des écritures en partie double). L'inverse est refusé dès qu'une écriture ne se lit pas en
-    recettes / dépenses : une ligne hors classes 5 (trésorerie), 6 et 7."""
-    if mode not in ("double", "simple"):
-        raise invalid("Mode de tenue inconnu.", "bookkeeping")
-    if mode == "simple":
-        if inst.chart not in SIMPLE_CHARTS:
-            raise invalid("La comptabilité simplifiée est réservée aux associations et aux exploitations agricoles.",
-                          "bookkeeping")
-        with get_tenant_engine(inst).connect() as conn:
-            count = conn.execute(text(
-                "SELECT COUNT(DISTINCT l.entry_id) FROM journal_lines l JOIN accounts a ON a.id = l.account_id "
-                "WHERE substr(a.code, 1, 1) NOT IN ('5', '6', '7')")).scalar()
-        if count:
-            raise ApiError("conflict", f"Retour en comptabilité simplifiée impossible : {count} écriture(s) de partie "
-                           "double (tiers, immobilisations, capitaux…) ne se lisent pas en recettes et dépenses.", 409)
-    inst.bookkeeping = mode
+    """Mode de tenue (service `bookkeeping_mode`, partagé avec Configuration › Structure)."""
+    try:
+        return bookkeeping_mode.change(inst, mode)
+    except BookkeepingError as exc:
+        if exc.status == 409:
+            raise ApiError("conflict", exc.message, 409) from None
+        raise invalid(exc.message, "bookkeeping") from None
 
 
 def _sqlite(inst):

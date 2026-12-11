@@ -5,7 +5,7 @@ produit: lyvre
 mots_cles: [comptabilité simplifiée, recettes et dépenses, comptabilité de trésorerie, nouvelle recette, nouvelle dépense, catégorie, catégories, relevé à catégoriser, catégoriser, micro-BA, états, compte de résultat simplifié, verrouiller l'exercice, passer en partie double, comptabilité d'engagement, sans débit ni crédit]
 statut: brouillon
 verifie_le: 2026-12-11
-ecrans: [/simple/, /simple/reports, /configuration/categories]
+ecrans: [/simple/, /simple/reports, /configuration/categories, /configuration/organization]
 structures: [asso, agri]
 ---
 
@@ -40,7 +40,7 @@ L'administrateur gère les catégories dans **Configuration › Catégories** : 
 - **Modifier** : libellé, compte, ordre (flèches).
 - Décochez **Proposée à la saisie** pour masquer une catégorie sans perdre les opérations passées.
 
-Les catégories sont créées automatiquement au premier accès, d'après le plan comptable de la structure.
+Les catégories sont créées automatiquement au premier accès, d'après le plan comptable de la structure : plan associatif pour une association, plan agricole pour une exploitation.
 
 ## États et fin d'exercice
 
@@ -52,9 +52,15 @@ Les catégories sont créées automatiquement au premier accès, d'après le pla
 
 Chaque opération simple est déjà enregistrée comme une écriture en partie double (banque ou caisse contre le compte de la catégorie). Le passage en partie double ne demande donc aucune reprise : écritures, plan comptable, états complets, assistant de clôture et FEC deviennent disponibles.
 
-Ce changement se fait dans l'administration de Lyvre, pas dans les écrans de la structure : demandez-le au support ou à l'administrateur de Lyvre.
+L'administrateur de la structure fait ce changement lui-même :
 
-Le retour en comptabilité simplifiée est refusé dès qu'une écriture ne se lit pas en recettes et dépenses (comptes de tiers, immobilisations, capitaux…).
+1. Ouvrez **Configuration › Structure**, onglet **Identité**.
+2. Dans le cadre **Tenue et données**, cliquez sur **Passer en partie double**.
+3. Lisez la fenêtre de confirmation, puis confirmez.
+
+Le changement est **irréversible** depuis cet écran. Les menus **Recettes et dépenses**, **États** et **Configuration › Catégories** sont remplacés par ceux de la partie double. Pour une exploitation au micro-BA, le régime ne change pas (bénéfice forfaitaire, exercice civil), et la reprise d'historique (FEC, Ekylibre) devient possible.
+
+Seul un administrateur du logiciel Lyvre peut revenir en comptabilité simplifiée, depuis la fiche de l'instance ; ce retour est refusé dès qu'une écriture ne se lit pas en recettes et dépenses (comptes de tiers, immobilisations, capitaux…).
 
 ## À savoir
 

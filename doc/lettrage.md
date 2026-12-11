@@ -2,12 +2,12 @@
 
 Le lettrage relie, sur un compte de tiers (client 411…, fournisseur 401…, associé 455…), les lignes
 qui se soldent : une facture et son règlement, un avoir, des acomptes. Il dit, depuis la
-comptabilité elle-même, ce que chaque tiers doit encore. Écran : **Compta › Lettrage**.
+comptabilité elle-même, ce que chaque tiers doit encore. Écran : onglet **Lettrage** de **Compta › Écritures**.
 
 ## Comptes lettrables
 
 Par défaut, les comptes de tiers : `40`, `41`, `42`, `43`, `441`, `45`, `467`, `468` (les comptes de
-TVA `445` ne le sont pas). Un compte se rend lettrable ou non dans **Compta › Plan comptable**
+TVA `445` ne le sont pas). Un compte se rend lettrable ou non dans **Compta › Paramètres comptables › Plan comptable**
 (fiche du compte, case « Lettrable »). Les comptes 401NNN / 411NNN créés par Lyvre le sont d'office.
 
 ## Lettrage automatique

@@ -9,6 +9,10 @@ replaces the database and the attachment folder; a `.db` leaves attachments as
 they are. Archive member names are checked (no absolute path, no `..`, no link,
 only `database.db` and `uploads/…`) and sizes are bounded.
 
+`export_archive` builds the same archive in a temporary file (not kept, not
+listed) for the self-service download of the instance administrator
+(Configuration › Structure, `GET /api/v1/organization/backup`).
+
 Postgres instances are out of scope: any call on a non-SQLite database_url
 raises BackupError.
 """
@@ -22,10 +26,12 @@ import secrets
 import shutil
 import sqlite3
 import stat
+import tempfile
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
+from typing import BinaryIO
 
 from flask import current_app
 
@@ -120,16 +126,12 @@ def list_backups(instance) -> list[BackupFile]:
     return out
 
 
-def create_backup(instance, prefix: str = "") -> Path:
-    """Archive the instance: atomic copy of its SQLite database + its attachment folder."""
+def _write_archive(instance, partial: Path) -> None:
+    """Write the instance archive (database + attachments) to `partial`; the caller renames or removes it."""
     src_path = _resolve_sqlite_path(instance.database_url)
     if not src_path.exists():
         raise BackupError(f"Base introuvable : {src_path}")
-
-    timestamp = datetime.utcnow().strftime("%Y%m%d-%H%M%S")
-    target = _backups_dir() / f"{prefix}{instance.slug}-{timestamp}.zip"
-    db_copy = target.with_suffix(".db.partial")
-    partial = target.with_suffix(".zip.partial")
+    db_copy = partial.with_name(partial.name + ".db")
 
     src = sqlite3.connect(str(src_path))
     try:
@@ -152,11 +154,40 @@ def create_backup(instance, prefix: str = "") -> Path:
                     relative = path.relative_to(uploads)
                     if path.is_file() and not path.is_symlink() and relative.parts[0] != STAGING_DIR:
                         archive.write(path, ARCHIVE_UPLOADS + relative.as_posix())
-        os.replace(partial, target)
     finally:
         db_copy.unlink(missing_ok=True)
+
+
+def archive_name(instance, prefix: str = "") -> str:
+    return f"{prefix}{instance.slug}-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}.zip"
+
+
+def create_backup(instance, prefix: str = "") -> Path:
+    """Archive the instance: atomic copy of its SQLite database + its attachment folder."""
+    target = _backups_dir() / archive_name(instance, prefix)
+    partial = target.with_suffix(".zip.partial")
+    try:
+        _write_archive(instance, partial)
+        os.replace(partial, target)
+    finally:
         partial.unlink(missing_ok=True)
     return target
+
+
+def export_archive(instance) -> tuple[BinaryIO, str]:
+    """Self-service download (instance administrator): the same archive, written to a temporary file
+    that is not kept nor listed among the backups. Returns (open file, download name); the file is
+    already unlinked, the caller streams it and closes it."""
+    _resolve_sqlite_path(instance.database_url)
+    fd, raw = tempfile.mkstemp(prefix=".export-", suffix=".zip.partial", dir=_backups_dir())
+    os.close(fd)
+    partial = Path(raw)
+    try:
+        _write_archive(instance, partial)
+        handle = open(partial, "rb")  # noqa: SIM115 — fermé par la réponse
+    finally:
+        partial.unlink(missing_ok=True)
+    return handle, archive_name(instance)
 
 
 def delete_backup(instance, filename: str) -> None:
