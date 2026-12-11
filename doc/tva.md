@@ -1,13 +1,14 @@
-# Déclarations de TVA (CA3 mensuelle)
+# Déclarations de TVA
 
-Lyvre prépare la déclaration de TVA du régime réel normal (formulaire **3310-CA3-SD**) à partir des
-écritures. Vous la recopiez ensuite sur **TeleDEC** (ou impots.gouv), puis vous la marquez déposée.
+Lyvre prépare la déclaration de TVA à partir des écritures : **CA3** (formulaire **3310-CA3-SD**)
+mensuelle ou trimestrielle, et pour les exploitations agricoles au régime simplifié, **CA12A** annuelle
+(3517-AGR-SD) avec ses acomptes (bulletin 3525 bis). Vous la recopiez ensuite sur **TeleDEC** (ou impots.gouv), puis vous la marquez déposée.
 Conception : `claudedocs/design_societe_tva.md` (lots T2 et T3).
 
 ## Mise en place
 
-1. **Compta › Exercices** : « Déclarer soumis » à la TVA, choisir l'exigibilité des prestations
-   (à l'encaissement par défaut, ou option sur les débits), puis **« Déclaration mensuelle (CA3) »**.
+1. **Compta › Paramètres comptables › Exercices** : « Déclarer soumis » à la TVA, choisir l'exigibilité des prestations
+   (à l'encaissement par défaut, ou option sur les débits), puis le rythme : **« Déclaration mensuelle (CA3) »**, **« Trimestrielle (CA3) »** ou, pour une exploitation agricole, **« Annuelle (CA12A) »**.
    Le menu **Compta › Déclarations de TVA** apparaît.
 2. **Configuration › Structure** : n° de TVA intracommunautaire et **échéance** (jour du mois suivant
    fixé par votre SIE, de 15 à 24 ; vide : le 24).
@@ -78,6 +79,7 @@ régularisation, reprise par la déclaration suivante. Le prélèvement de la DG
 
 ## Limites
 
-Pas de télédéclaration (EDI-TVA), pas de CA12 ni de déclaration trimestrielle, pas de demande de
-remboursement de crédit (3519, ligne 26 à zéro), pas de taxes assimilées (ligne 29), taux DOM et
-Corse non gérés. Les pénalités de retard se calculent hors de Lyvre.
+Pas de télédéclaration (EDI-TVA), pas de CA12 des entreprises non agricoles (régime simplifié
+d'imposition hors agriculture), pas de taxes assimilées (ligne 29), taux DOM et Corse non gérés. Le
+remboursement d'un crédit se demande depuis la déclaration (montant reporté sur le formulaire 3519, à
+déposer soi-même). Les pénalités de retard se calculent hors de Lyvre.
