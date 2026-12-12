@@ -120,10 +120,10 @@ def test_members_and_guards_on_any_instance(app):
     inst = _instance()
     inst.is_active = False  # une instance désactivée se prépare aussi
     db.session.commit()
-    paul, created = ia.add_member(inst, {"email": "paul@asso.fr", "password": "motdepasse", "role": "admin"}, me)
+    paul, created, _ = ia.add_member(inst, {"email": "paul@asso.fr", "password": "motdepasse", "role": "admin"}, me)
     assert created and paul.must_change_password
     marie = _user("marie@asso.fr")
-    user, created = ia.add_member(inst, {"user_id": marie.id, "role": "accountant"}, me)
+    user, created, _ = ia.add_member(inst, {"user_id": marie.id, "role": "accountant"}, me)
     assert user == marie and not created
     err = _refused(ia.add_member, inst, {"user_id": marie.id, "role": "accountant"}, me)
     assert err.field == "user_id" and "déjà accès" in err.message

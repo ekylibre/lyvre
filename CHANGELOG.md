@@ -6,6 +6,16 @@
 Versions au format calendaire `AAAA.MM.N` (année, mois, numéro dans le mois). Les mêmes
 nouveautés s'affichent dans l'application (menu utilisateur › Nouveautés).
 
+## 2026.12.4 — Invitations par Ekylibre (12/12/2026)
+
+### ⚠️ Action requise
+
+- Hébergeur — sur la plateforme Ekylibre, réglez BILLING_ACCESS_API_KEY (ak_test_ en recette, ak_live_ en production, sinon Lyvre refuse de démarrer) pour que « Donner un accès » passe par billing.
+
+### Nouveautés
+
+- Inviter sur la plateforme Ekylibre — « Donner un accès » crée au besoin le compte Ekylibre de la personne et lui envoie l'invitation (vérifier l'adresse, choisir son mot de passe) ; elle n'a plus besoin qu'Ekylibre lui ouvre Lyvre à part. Retirer l'accès le coupe aussi côté Ekylibre. — *app/services/billing_access.py → POST/DELETE billing /internal/access/farms/{farm_id}/grants avant le membre local (BILLING_ACCESS_API_KEY, ak_test_/ak_live_) ; route de provisioning GET /accounts/{farm_id}/members (rapprochement de billing).*
+
 ## 2026.12.3 — Libre-service et plateforme Ekylibre (11/12/2026)
 
 ### ⚠️ Action requise

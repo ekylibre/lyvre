@@ -18,9 +18,9 @@ import { knownAccount, ROLE_HELP, userChoices, type Member, type MembersMeta, ty
 export function EkylibreAccountHelp() {
   return (
     <Alert color="ardoise" role="note" title="Connexion par le compte Ekylibre">
-      Aucun mot de passe à transmettre : la personne se connecte à Lyvre avec son compte Ekylibre, sous la même adresse
-      e-mail que celle saisie ici. Ce compte Ekylibre doit avoir accès à Lyvre (accès donné par Ekylibre lors de
-      l'abonnement) ; sans lui, elle ne pourra pas entrer.
+      Aucun mot de passe à transmettre : la personne reçoit un e-mail d'Ekylibre. Si elle n'a pas encore de compte
+      Ekylibre, il est créé à cette adresse et elle choisit son mot de passe ; elle entre ensuite dans Lyvre avec ce
+      compte, sous la même adresse e-mail que celle saisie ici.
     </Alert>
   );
 }

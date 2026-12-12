@@ -37,7 +37,7 @@ describe("MembersManager : donner un accès", () => {
     const note = await screen.findByRole("note");
     expect(note).toHaveTextContent("compte Ekylibre");
     expect(note).toHaveTextContent("même adresse e-mail");
-    expect(note).toHaveTextContent("accès donné par Ekylibre lors de l'abonnement");
+    expect(note).toHaveTextContent("la personne reçoit un e-mail d'Ekylibre");
     expect(screen.queryByLabelText(/Mot de passe/)).not.toBeInTheDocument();
     await userEvent.type(screen.getByRole("textbox", { name: /Email/ }), "paul@asso.fr");
     await userEvent.click(screen.getByRole("button", { name: "Donner l'accès" }));

@@ -185,6 +185,13 @@ def accounts_usage(farm_id):
     return jsonify(accounts.account_usage(_account(farm_id)))
 
 
+@bp.get("/accounts/<farm_id>/members")
+@billing_only
+def accounts_members(farm_id):
+    """Membres de l'instance (rapprochement des accès par billing, C-4) : e-mail, rôle, identités Ekylibre."""
+    return jsonify(items=accounts.account_members(_account(farm_id)))
+
+
 @bp.post("/accounts/<farm_id>/sample")
 @billing_only
 def accounts_sample(farm_id):

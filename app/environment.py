@@ -18,6 +18,10 @@ Aide (recette et production, partout où elle est configurée ; rien sans régla
   devient un ticket Zammad par billing (``app/api/support.py``) ; ``help_url`` reste le repli si billing ou
   Zammad sont indisponibles. Billing choisit son mode (test ou live) au préfixe de la clé (``sk_test_``,
   ``sk_live_``) : une clé de l'autre mode que l'environnement empêche le démarrage.
+
+Accès des collaborateurs (plateforme Ekylibre) : ``BILLING_ACCESS_API_KEY`` (``ak_test_`` en recette,
+``ak_live_`` en production, même contrôle) fait passer « Donner un accès » par billing
+(``app/services/billing_access.py``), à la même adresse ``BILLING_SUPPORT_URL``.
 """
 
 from __future__ import annotations
@@ -34,6 +38,8 @@ STAGING_DOMAIN = "ekylibre-dev.com"
 PLATFORM_REALMS = {"staging": "ekylibre-dev", "production": "ekylibre-farm"}
 # Mode de billing de chaque environnement, lu au préfixe de la clé du formulaire d'aide.
 SUPPORT_KEY_PREFIXES = {"staging": "sk_test_", "production": "sk_live_"}
+# Idem pour la clé des accès des collaborateurs.
+ACCESS_KEY_PREFIXES = {"staging": "ak_test_", "production": "ak_live_"}
 
 
 MAILTO = re.compile(r"^mailto:[^\s@<>\"]+@[^\s@<>\"]+$", re.IGNORECASE)
@@ -90,15 +96,17 @@ def check_issuer(environment: str, issuer: str) -> None:
         raise EnvironmentMismatch(f"OIDC_ISSUER doit viser le realm {realm} quand APP_ENVIRONMENT={environment}.")
 
 
-def check_support_key(environment: str, key: str) -> None:
-    """La clé du formulaire d'aide doit désigner le mode de billing de l'environnement : une clé
-    ``sk_live_`` en recette (ou ``sk_test_`` en production) déposerait les tickets dans l'autre mode."""
+def check_support_key(environment: str, key: str, *, prefixes: dict | None = None,
+                      name: str = "BILLING_SUPPORT_API_KEY") -> None:
+    """La clé doit désigner le mode de billing de l'environnement : une clé ``sk_live_`` en recette (ou
+    ``sk_test_`` en production) déposerait les tickets dans l'autre mode ; de même pour ``ak_``."""
     if not key or not environment:
         return
-    expected = SUPPORT_KEY_PREFIXES[environment]
-    other = next(p for e, p in SUPPORT_KEY_PREFIXES.items() if e != environment)
+    prefixes = prefixes or SUPPORT_KEY_PREFIXES
+    expected = prefixes[environment]
+    other = next(p for e, p in prefixes.items() if e != environment)
     if key.startswith(other):
-        raise EnvironmentMismatch(f"BILLING_SUPPORT_API_KEY doit commencer par {expected} quand "
+        raise EnvironmentMismatch(f"{name} doit commencer par {expected} quand "
                                   f"APP_ENVIRONMENT={environment}.")
 
 
@@ -112,6 +120,9 @@ def register(app) -> None:
     app.config["HELP_URL"] = help_url(os.environ.get("ZAMMAD_HELP_URL"))
     app.config["BILLING_SUPPORT_URL"] = support_url(os.environ.get("BILLING_SUPPORT_URL"))
     app.config["BILLING_SUPPORT_API_KEY"] = key
+    access_key = (os.environ.get("BILLING_ACCESS_API_KEY") or "").strip()
+    check_support_key(env, access_key, prefixes=ACCESS_KEY_PREFIXES, name="BILLING_ACCESS_API_KEY")
+    app.config["BILLING_ACCESS_API_KEY"] = access_key
 
 
 def support_form(app) -> bool:

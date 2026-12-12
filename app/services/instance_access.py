@@ -11,7 +11,11 @@ de l'administrateur global, la création et l'import d'une instance
   (`must_change_password`) ;
 - sur la plateforme Ekylibre (`PASSWORD_LOGIN=admin`, `app/oidc.py`), `add_member` ne demande pas de mot
   de passe : le compte est créé avec un mot de passe aléatoire que personne ne connaît, et la personne entre
-  par son compte Ekylibre de même e-mail vérifié (`oidc.user_for` relie alors les deux comptes).
+  par son compte Ekylibre de même e-mail vérifié (`oidc.user_for` relie alors les deux comptes) ;
+- sur une instance créée par billing, quand billing est configuré pour les accès
+  (`app/services/billing_access.py`), `add_member` fait d'abord donner l'accès par billing (compte
+  Ekylibre retrouvé, ou créé et invité, ouvert à Lyvre) et ne crée le membre qu'après son accord ;
+  `remove_member` retire le membre ici puis prévient billing, au mieux.
 
 `parse_grants` valide une liste de lignes sans rien écrire, pour qu'une création d'instance soit
 refusée en entier avant le provisioning de sa base.
@@ -34,7 +38,8 @@ class AccessError(Exception):
     def __init__(self, message, field=None, status=422, code=None):
         super().__init__(message)
         self.message, self.field, self.status = message, field, status
-        self.code = code or {404: "not_found", 409: "conflict"}.get(status, "validation_error")
+        self.code = code or {403: "forbidden", 404: "not_found", 409: "conflict",
+                             429: "too_many_requests"}.get(status, "validation_error")
 
 
 @dataclass
@@ -209,34 +214,85 @@ def _ensure_an_admin_remains(instance, excluded: InstanceMembership) -> None:
         raise AccessError("L'instance doit garder au moins un administrateur.", status=409)
 
 
-def add_member(instance, data: dict, by_user) -> tuple[User, bool]:
+def platform_account(instance):
+    """Compte billing de l'instance quand « Donner un accès » passe par billing, sinon None."""
+    from app.services import billing_access
+    account = getattr(instance, "provisioning", None)
+    return account if account is not None and billing_access.enabled() else None
+
+
+# Refus de billing → message pour l'administrateur (rien n'a été créé).
+_BILLING_REFUSALS = {
+    (403, "inviter_not_member"): (403, "Votre compte Ekylibre n'est pas rattaché à cette structure : vous ne "
+                                      "pouvez pas donner d'accès."),
+    (403, "wrong_realm"): (403, "Votre compte Ekylibre n'est pas celui de cet environnement."),
+    (409, "app_not_entitled"): (409, "Lyvre n'est pas ouvert pour cette structure dans l'abonnement Ekylibre."),
+    (409, "farm_suspended"): (409, "L'espace Ekylibre de cette structure est suspendu : aucun accès ne peut "
+                                   "être donné."),
+    (404, "unknown_farm"): (409, "Cette structure n'est plus connue d'Ekylibre : aucun accès ne peut être donné."),
+    (429, "too_many_grants"): (429, "Trop d'accès donnés en une heure : réessayez plus tard."),
+}
+_UNAVAILABLE = "Ekylibre ne répond pas : l'accès n'a pas été donné, réessayez dans quelques minutes."
+
+
+def _grant_by_billing(account, inviter, email: str, full_name: str | None):
+    """Accès donné par billing avant toute écriture locale ; AccessError si billing refuse ou ne répond pas."""
+    from app import oidc
+    from app.models.provisioning import OidcIdentity
+    from app.services import billing_access
+    issuer = oidc.issuer()
+    identity = (db.session.query(OidcIdentity).filter_by(user_id=inviter.id, issuer=issuer).first()
+                if inviter is not None and issuer else None)
+    if identity is None:
+        raise AccessError("Pour donner un accès, connectez-vous avec votre compte Ekylibre.", status=403,
+                          code="ekylibre_account_required")
+    try:
+        return billing_access.grant(account.farm_id, email=email, full_name=full_name,
+                                    inviter_issuer=identity.issuer, inviter_sub=identity.sub)
+    except billing_access.BillingAccessError as exc:
+        if exc.status == 422:
+            raise AccessError("Adresse ou nom refusés par Ekylibre.", "email") from None
+        status, message = _BILLING_REFUSALS.get((exc.status, exc.code), (503, _UNAVAILABLE))
+        code = "billing_unavailable" if status == 503 else None
+        raise AccessError(message, status=status, code=code) from None
+
+
+def add_member(instance, data: dict, by_user) -> tuple[User, bool, object | None]:
     """`{user_id | email, role, full_name?, password?}` : compte existant, ou créé si `password` est
-    fourni ; sur la plateforme Ekylibre, créé sans mot de passe (ignoré s'il est fourni). Renvoie
-    (utilisateur, créé ?) ; commit."""
+    fourni ; sur la plateforme Ekylibre, créé sans mot de passe (ignoré s'il est fourni). Sur une
+    instance de billing configurée pour les accès, billing donne d'abord l'accès (identité Ekylibre).
+    Renvoie (utilisateur, créé ?, réponse de billing ou None) ; commit."""
     from app import oidc
     role = _role(data.get("role"))
     if data.get("user_id") not in (None, ""):
         user = _existing_user(data.get("user_id"))
+        email = user.email.lower()
     else:
         email = _email(data.get("email"))
         user = _user_by_email(email)
         if user is not None and user.is_admin:
             raise AccessError("Administrateur global : il a déjà accès à toutes les instances.", status=409)
     created = user is None
-    if created and oidc.password_login_admin_only():
-        user = create_user(email, _full_name(data.get("full_name")), None)
-    elif created:
-        if len(str(data.get("password") or "")) < MIN_PASSWORD:
-            raise AccessError("Aucun compte avec cet email : saisissez un mot de passe initial "
-                              f"({MIN_PASSWORD} caractères au moins) pour le créer.", "password")
-        user = create_user(email, _full_name(data.get("full_name")), str(data["password"]))
-    elif db.session.query(InstanceMembership).filter_by(user_id=user.id, instance_id=instance.id).first():
+    full_name = _full_name(data.get("full_name"))
+    if created and not oidc.password_login_admin_only() and len(str(data.get("password") or "")) < MIN_PASSWORD:
+        raise AccessError("Aucun compte avec cet email : saisissez un mot de passe initial "
+                          f"({MIN_PASSWORD} caractères au moins) pour le créer.", "password")
+    if not created and db.session.query(InstanceMembership).filter_by(user_id=user.id,
+                                                                     instance_id=instance.id).first():
         raise AccessError(f"{user.email} a déjà accès à cette instance.",
                           "user_id" if data.get("user_id") not in (None, "") else "email")
+    account = platform_account(instance)
+    granted = None
+    if account is not None:
+        granted = _grant_by_billing(account, by_user, email, full_name or (user.full_name if user else None))
+    if created and oidc.password_login_admin_only():
+        user = create_user(email, full_name, None)
+    elif created:
+        user = create_user(email, full_name, str(data["password"]))
     db.session.add(InstanceMembership(user_id=user.id, instance_id=instance.id, role=role,
                                       created_by_user_id=by_user.id if by_user else None))
     db.session.commit()
-    return user, created
+    return user, created, granted
 
 
 def set_role(instance, user_id, role) -> InstanceMembership:
@@ -256,4 +312,8 @@ def remove_member(instance, user_id) -> str:
     email = membership.user.email
     db.session.delete(membership)
     db.session.commit()
+    account = platform_account(instance)
+    if account is not None:   # accès local déjà coupé ; billing au mieux (rapprochement horaire sinon)
+        from app.services import billing_access
+        billing_access.revoke(account.farm_id, email=email.lower())
     return email

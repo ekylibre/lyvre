@@ -4,6 +4,20 @@
 # text : pour l'utilisateur ; tech : précision pour CHANGELOG.md seulement.
 next: []
 versions:
+- version: 2026.12.4
+  date: 2026-12-12
+  title: Invitations par Ekylibre
+  entries:
+  - kind: new
+    text: Inviter sur la plateforme Ekylibre — « Donner un accès » crée au besoin le compte Ekylibre de la personne
+      et lui envoie l'invitation (vérifier l'adresse, choisir son mot de passe) ; elle n'a plus besoin qu'Ekylibre
+      lui ouvre Lyvre à part. Retirer l'accès le coupe aussi côté Ekylibre.
+    tech: app/services/billing_access.py → POST/DELETE billing /internal/access/farms/{farm_id}/grants avant le
+      membre local (BILLING_ACCESS_API_KEY, ak_test_/ak_live_) ; route de provisioning GET /accounts/{farm_id}/members
+      (rapprochement de billing).
+  - kind: action
+    text: Hébergeur — sur la plateforme Ekylibre, réglez BILLING_ACCESS_API_KEY (ak_test_ en recette, ak_live_ en
+      production, sinon Lyvre refuse de démarrer) pour que « Donner un accès » passe par billing.
 - version: 2026.12.3
   date: 2026-12-11
   title: Libre-service et plateforme Ekylibre

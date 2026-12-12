@@ -226,6 +226,30 @@ def test_usage(papp):
     assert usage["counters"]["entries"] == 0 and usage["storage_bytes"] > 0 and usage["last_login_at"] is None
 
 
+def test_members_for_the_billing_reconciliation(papp):
+    """Membres de l'Instance (C-4) : e-mail, rôle, identités Ekylibre ; jeton exigé."""
+    from app.models import InstanceMembership
+
+    client = papp.test_client()
+    farm_id, _ = create(client)
+    url = f"/api/v1/provisioning/accounts/{farm_id}/members"
+    assert client.get(url).status_code == 401
+    inst = instance_of(farm_id)
+    paul = User(email="Paul@Asso.fr", is_active=True)
+    paul.set_password("x" * 12)
+    db.session.add(paul)
+    db.session.flush()
+    db.session.add(InstanceMembership(user_id=paul.id, instance_id=inst.id, role="accountant"))
+    db.session.commit()
+    items = client.get(url, headers=auth()).get_json()["items"]
+    assert items == [
+        {"email": "paul@asso.fr", "role": "accountant", "is_active": True, "identities": []},
+        {"email": "titulaire@ferme.test", "role": "admin", "is_active": True,
+         "identities": [{"issuer": ISSUER, "sub": f"kc-{farm_id[:8]}"}]},
+    ]
+    assert client.get(f"/api/v1/provisioning/accounts/{new_farm()}/members", headers=auth()).status_code == 404
+
+
 # --- Données : empty → real, jeu d'exemple, C-13 -----------------------------------------------
 
 def _member_client(papp, farm_id):
