@@ -30,6 +30,7 @@ services:
       # clé partagée avec billing ; vides : lien d'aide seul.
       BILLING_SUPPORT_URL: ${BILLING_SUPPORT_URL:-}
       BILLING_SUPPORT_API_KEY: ${BILLING_SUPPORT_API_KEY:-}
+      BILLING_ACCESS_API_KEY: ${BILLING_ACCESS_API_KEY:-}
       SECRET_KEY: ${SECRET_KEY:?requise}
       APP_BASE_URL: ${APP_BASE_URL:?requise}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?requis}
