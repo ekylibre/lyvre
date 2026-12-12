@@ -263,6 +263,28 @@ Table méta `instance_memberships(user_id, instance_id, role)` (`app/access.py`)
   l'accès à chaque instance existante, `admin` s'il est administrateur global, `treasurer` sinon ;
   un accès retiré ensuite n'est jamais recréé.
 
+## Réglages de l'utilisateur dans la base tenant (`user_settings`)
+
+Table **tenant** `user_settings(id, user_id unique, user_email, dashboard, nav_favorites, calculator_inputs,
+updated_at)` (`app/models/user_settings.py`, lots TB1 à TB4) : réglages **par utilisateur et par structure**, gardés
+avec les données de la structure (sauvegarde, restauration et transfert les emportent).
+
+| Champ | Contenu |
+|-------|---------|
+| `dashboard` | Tableau de bord enregistré (`{version, cells}`, 30 cellules, 8 Ko) ; `NULL` = défaut du référentiel et du rôle |
+| `nav_favorites` | Favoris du menu réduit (clés de `nav`, 30 au plus) |
+| `calculator_inputs` | Dernière simulation de chaque calculette : valeurs saisies et date (64 Ko, les plus anciennes retirées) |
+
+- **Règle de reconnaissance** (`app/services/user_settings.py`) : la méta-base d'une autre plateforme peut donner
+  le même `user_id` à une autre personne. Une ligne n'est lue que si `user_id` **et** courriel correspondent ; une
+  ligne au même courriel (casse ignorée) est réattachée au `user_id` courant ; une ligne au même `user_id` mais à un
+  autre courriel n'est jamais lue et est remplacée au premier enregistrement.
+- **Retrait d'accès** : `instance_access` supprime la ligne de l'utilisateur dans la base de la structure.
+- **Démonstration** (`LYVRE_DEMO`) : rien n'est écrit en base ; les réglages vivent dans la session Flask du
+  visiteur (`demo_dashboard`, `demo_nav_favorites`, `demo_calculator_inputs`).
+- Les routes de session (sans tenant) qui lisent les favoris ouvrent temporairement la base de la structure
+  (`app/services/nav_favorites.py`).
+
 ## Hors-périmètre (v1)
 
 - ~~Reset de mot de passe par email~~ : fait (« Mot de passe oublié ? » sur la page de connexion ; voir `doc/routes.md`).

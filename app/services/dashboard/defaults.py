@@ -1,23 +1,24 @@
-"""Tableaux par défaut par référentiel et rôle (design § 6.1).
+"""Tableaux par défaut par référentiel et rôle (design_tableau_de_bord_parametrable.md § 6.1, lot TB5).
 
-Lot TB1 : le défaut **reproduit l'ancien tableau** (même ordre, mêmes cellules) ; les défauts définitifs arrivent
-au lot TB5, quand toutes les cellules existent. Les cellules indisponibles sont omises à la lecture (C-3) : un
-défaut unique sert à toutes les structures d'un référentiel.
+Un défaut par référentiel, commun aux rôles de gestion (administrateur, trésorier, expert-comptable) ; le livreur a
+le sien. Les cellules indisponibles sont omises à la lecture (C-3) : pas de compte bancaire, pas de vente, partie
+simple… le défaut se réduit de lui-même. Un utilisateur qui a enregistré son tableau garde le sien.
+
+Exploitation (récit 1) : « À traiter », l'échéancier, la trésorerie et le résultat tiennent sur un écran de portable.
 """
 from __future__ import annotations
 
 from .catalog import LARGE, MEDIUM, SMALL, Context
 
-# Ancien tableau : « À traiter » (et l'échéancier d'une exploitation), tuiles d'indicateurs, tuiles des ventes,
-# budget, résultat mensuel, ventes et solde bancaire.
-_INDICATORS = [("odoo_sales", SMALL), ("members", SMALL), ("result", SMALL), ("stancer_payouts", SMALL),
-               ("invoiced", SMALL), ("receivables", SMALL), ("overdue", SMALL)]
-_BOTTOM = [("budget", LARGE), ("chart_result", LARGE), ("chart_sales", MEDIUM), ("chart_bank", MEDIUM)]
-
 DEFAULTS = {
-    "agri": [("todo", MEDIUM), ("agenda_week", MEDIUM), *_INDICATORS, *_BOTTOM],
-    "*": [("todo", LARGE), *_INDICATORS, *_BOTTOM],
+    "agri": [("todo", LARGE), ("agenda_week", MEDIUM), ("bank_balance", SMALL), ("result", SMALL),
+             ("overdue", SMALL), ("vat_due", SMALL), ("chart_bank", MEDIUM), ("chart_result", LARGE)],
+    "asso": [("todo", LARGE), ("bank_balance", SMALL), ("result", SMALL), ("members", SMALL), ("odoo_sales", SMALL),
+             ("budget", MEDIUM), ("chart_result", LARGE)],
+    "*": [("todo", LARGE), ("bank_balance", SMALL), ("result", SMALL), ("invoiced", SMALL), ("overdue", SMALL),
+          ("chart_result", LARGE), ("chart_bank", MEDIUM)],
 }
+DEFAULTS["sci"] = DEFAULTS["societe"] = DEFAULTS["*"]
 DELIVERY_DEFAULT = [("deliveries_todo", LARGE)]
 
 

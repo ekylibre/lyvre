@@ -3,6 +3,13 @@
 # kind : new | improved | fixed | action ; structure : asso | sci (absent : toutes) ;
 # text : pour l'utilisateur ; tech : précision pour CHANGELOG.md seulement.
 next:
+- kind: improved
+  text: Nouveau tableau de bord par défaut, plus court — « À traiter », trésorerie et résultat en tête ; pour une
+    exploitation, l'échéancier de la semaine et la TVA due ; pour une association, les adhésions et le budget. Si vous
+    avez déjà composé votre tableau, il ne change pas. Deux fiches d'aide expliquent comment personnaliser le tableau
+    et retrouver une fonction du menu.
+  tech: app/services/dashboard/defaults.py (design § 6.1) ; GET /api/v1/dashboard retiré au profit des cellules ;
+    fiches doc/support LY-08 et LY-09 ; doc/multi_tenant.md (user_settings).
 - kind: new
   text: Calculettes au tableau de bord — ajoutez une cellule par calculette. Celles qui se remplissent avec vos données
     (acomptes de TVA, fermage, MSA…) sont recalculées à chaque affichage ; les autres reprennent votre dernière

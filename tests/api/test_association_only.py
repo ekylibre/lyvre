@@ -78,9 +78,9 @@ def test_association_routes_open_to_an_association(asso):
 def test_dashboard_members_only_for_an_association(asso):
     db.session.add(FiscalYear(label="2026", start_date=date(2026, 1, 1), end_date=date(2026, 12, 31)))
     db.session.commit()
-    assert asso.get("/api/v1/dashboard").get_json()["stats"]["new_members"] == 0
+    assert asso.get("/api/v1/dashboard/cells/members").get_json()["data"] == {"count": 0}
     _as("sci")
-    assert asso.get("/api/v1/dashboard").get_json()["stats"]["new_members"] is None
+    assert asso.get("/api/v1/dashboard/cells/members").status_code == 404            # cellule propre aux associations
 
 
 def test_organization_ignores_the_other_structure_fields(asso):

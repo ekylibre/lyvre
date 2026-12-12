@@ -1,10 +1,25 @@
-// Tableau de bord paramétrable, lot TB2 (claudedocs/besoins_tableau_de_bord_parametrable.md § 6) : composer son tableau
-// (récit 2), revenir au défaut (récit 3), réordonner sur mobile sans glisser-déposer (récit 8).
+// Tableau de bord paramétrable (claudedocs/besoins_tableau_de_bord_parametrable.md § 6) : premier accès sur un écran de
+// portable (récit 1), composer son tableau (récit 2), revenir au défaut (récit 3), réordonner sur mobile sans
+// glisser-déposer (récit 8).
 import { expect, test, type Page } from "@playwright/test";
 import { login } from "./helpers";
 
 const cells = (page: Page) => page.locator(".lv-dashboard-grid .lv-cell").evaluateAll(
   (nodes) => nodes.map((n) => n.getAttribute("data-cell")));
+
+test("premier accès : l'essentiel tient sur un écran de portable", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await login(page, "Exploitation A E2E", "/");
+  await expect(page.locator(".lv-dashboard-grid")).toBeVisible();
+  const shown = await cells(page);
+  expect(shown.slice(0, 2)).toEqual(["todo", "agenda_week"]);
+  for (const key of ["todo", "agenda_week", "result"]) {
+    const cell = page.locator(`.lv-cell[data-cell="${key}"]`);
+    await expect(cell).toBeVisible();
+    const box = await cell.boundingBox();
+    expect(box && box.y + box.height <= 768, `${key} visible sans défiler`).toBeTruthy();
+  }
+});
 
 test("composer son tableau, le retrouver, puis revenir au défaut", async ({ page, browser }) => {
   await login(page, "Exploitation A E2E", "/");
@@ -19,17 +34,22 @@ test("composer son tableau, le retrouver, puis revenir au défaut", async ({ pag
   await page.getByRole("button", { name: "Annuler" }).click();
   expect(await cells(page)).toEqual(initial);
 
-  // Retirer le budget, agrandir le résultat, ajouter un second graphique des ventes, enregistrer.
+  // Retirer le solde bancaire, agrandir le résultat, ajouter le graphique des ventes et la calculette des acomptes de
+  // TVA, enregistrer.
   await page.getByRole("button", { name: "Modifier" }).click();
-  await page.getByRole("button", { name: "Retirer « Budget »" }).click();
+  await page.getByRole("button", { name: "Retirer « Solde bancaire »" }).click();
   await page.getByRole("radiogroup", { name: "Taille de « Résultat courant »" }).getByText("M").click();
   await page.getByRole("button", { name: "Ajouter une cellule" }).click();
   await page.getByRole("dialog", { name: "Ajouter une cellule" }).getByRole("button", { name: "Ajouter « Ventes mensuelles »" }).click();
+  await page.getByRole("button", { name: "Ajouter une cellule" }).click();
+  await page.getByRole("dialog", { name: "Ajouter une cellule" })
+    .getByRole("button", { name: "Ajouter « Acomptes de TVA du RSA »" }).click();
+  await expect(page.getByRole("button", { name: "Retirer « Acomptes de TVA du RSA »" })).toBeVisible();
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByRole("button", { name: "Modifier" })).toBeVisible();
   const saved = await cells(page);
-  expect(saved).not.toContain("budget");
-  expect(saved.at(-1)).toBe("chart_sales");
+  expect(saved).not.toContain("chart_bank");
+  expect(saved.slice(-2)).toEqual(["chart_sales", "calculator"]);
   await expect(page.locator('.lv-cell[data-cell="result"]')).toHaveAttribute("data-size", "medium");
 
   // Même tableau après rechargement et dans un autre navigateur.

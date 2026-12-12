@@ -11,7 +11,6 @@ from app.models import (
     Account, Order, OrderLine, Payout,
 )
 from app.services.reports import build_compte_resultat, section_total
-from app.tenant import is_association
 
 
 @dataclass(frozen=True)
@@ -264,24 +263,3 @@ def total_payouts_cents(fy):
         Payout.date_bank <= fy.end_date,
     ).scalar() or 0
     return int(total)
-
-
-def dashboard_data(fy):
-    """Indicateurs et séries mensuelles (euros) de l'exercice."""
-    labels, produits, charges, nets = monthly_result(fy)
-    _, sales, pos_sales, inv_sales = monthly_sales(fy)
-    _, balances = bank_balance_evolution(fy)
-    return {
-        "stats": {
-            "total_sales_cents": total_sales_cents(fy),
-            "new_members": new_members_count(fy) if is_association() else None,
-            "resultat_courant_cents": resultat_courant_cents(fy),
-            "total_payouts_cents": total_payouts_cents(fy),
-        },
-        "monthly": [
-            {"month": label, "produits": p, "charges": c, "net": n, "ventes": v, "pos": ps,
-             "factures": inv, "solde": b}
-            for label, p, c, n, v, ps, inv, b in zip(labels, produits, charges, nets, sales,
-                                                     pos_sales, inv_sales, balances)
-        ],
-    }

@@ -2,7 +2,6 @@
 référentiel et rôle, filtrage des cellules indisponibles (C-3), validation, tableau illisible, livreur, 404 sur un
 type indisponible (NFR-5), et mêmes valeurs que l'ancien `GET /dashboard` (supprimé avec lui au lot TB5)."""
 import json
-from datetime import timedelta
 
 import pytest
 
@@ -11,7 +10,7 @@ from app.models import Instance, UserSettings
 from app.services.dashboard import catalog, layout
 from app.services.dashboard.catalog import Context
 
-from test_deliveries import API, TODAY, _ids, _note, admin  # noqa: F401  (fixture du lot L1)
+from test_deliveries import admin  # noqa: F401  (fixture du lot L1)
 from test_deliveries_l4 import _driver
 
 
@@ -32,16 +31,25 @@ def _set(**fields):
 
 # ------------------------------------------------------------------ défauts et filtrage
 
-def test_default_reproduces_old_dashboard():
-    agri = Context(chart="agri", bookkeeping="double", role="admin", integrations=frozenset())
-    assert _types(layout.default_layout(agri)) == [
-        "todo", "agenda_week", "result", "invoiced", "receivables", "overdue", "budget", "chart_result",
-        "chart_sales", "chart_bank"]
-    assert layout.default_layout(agri)["cells"][0]["size"] == "medium"   # à côté de l'échéancier
-    asso = Context(chart="asso", bookkeeping="double", role="treasurer", integrations=frozenset({"odoo", "stancer"}))
-    board = layout.default_layout(asso)
-    assert _types(board)[:5] == ["todo", "odoo_sales", "members", "result", "stancer_payouts"]
-    assert board["cells"][0]["size"] == "large" and "agenda_week" not in _types(board)
+def test_definitive_defaults():
+    """Lot TB5 (design § 6.1) : un défaut par référentiel, réduit aux cellules disponibles."""
+    farm = Context(chart="agri", bookkeeping="double", role="admin", has_bank_accounts=True)
+    board = layout.default_layout(farm)
+    assert _types(board) == ["todo", "agenda_week", "bank_balance", "result", "overdue", "vat_due", "chart_bank",
+                             "chart_result"]
+    assert [c["size"] for c in board["cells"][:4]] == ["large", "medium", "small", "small"]     # récit 1
+    # Sans compte bancaire ni partie double : trésorerie et TVA omises.
+    bare = Context(chart="agri", bookkeeping="simple", role="accountant")
+    assert "bank_balance" not in _types(layout.default_layout(bare)) and "vat_due" not in _types(layout.default_layout(bare))
+    asso = Context(chart="asso", bookkeeping="double", role="treasurer", integrations=frozenset({"odoo"}),
+                   has_bank_accounts=True)
+    assert _types(layout.default_layout(asso)) == ["todo", "bank_balance", "result", "members", "odoo_sales", "budget",
+                                                   "chart_result"]
+    for chart in ("sci", "societe", None):
+        ctx = Context(chart=chart, bookkeeping="double", role="admin", has_bank_accounts=True)
+        assert _types(layout.default_layout(ctx)) == ["todo", "bank_balance", "result", "invoiced", "overdue",
+                                                      "chart_result", "chart_bank"]
+    assert all(c["id"] for c in board["cells"]) and len({c["id"] for c in board["cells"]}) == len(board["cells"])
 
 
 def test_unavailable_cells_filtered():
@@ -127,32 +135,6 @@ def test_delivery_driver_sees_only_deliveries(app, admin):
     assert [c["key"] for c in body["catalog"]] == ["deliveries_todo"]
     assert driver.get("/api/v1/dashboard/cells/result").status_code == 404
     assert driver.get("/api/v1/dashboard/cells/deliveries_todo").status_code == 200
-    assert driver.get("/api/v1/dashboard").status_code == 403            # ancienne API : toujours refusée
-
-
-def test_cells_match_old_dashboard(admin):
-    """Non-régression (retiré au lot TB5) : chaque cellule renvoie les valeurs de l'ancien `GET /dashboard`."""
-    shop, other, *_ = _ids()
-    _note(admin, shop, day=TODAY - timedelta(days=40))                   # bon non facturé depuis plus de 30 jours
-    invoiced = _note(admin, other)
-    assert admin.post(f"{API}/invoice", json={"ids": [invoiced["id"]]}).status_code in (200, 201)
-    old = admin.get("/api/v1/dashboard").get_json()
-    cell = lambda key: admin.get(f"/api/v1/dashboard/cells/{key}").get_json()["data"]  # noqa: E731
-    assert old["sales"]["has_sales"]
-    assert cell("result") == {"cents": old["stats"]["resultat_courant_cents"]}
-    assert cell("odoo_sales") == {"cents": old["stats"]["total_sales_cents"]}
-    assert cell("stancer_payouts") == {"cents": old["stats"]["total_payouts_cents"]}
-    assert cell("members") == {"count": old["stats"]["new_members"]}
-    assert cell("invoiced") == {"cents": old["sales"]["revenue_cents"]}
-    assert cell("receivables") == {"cents": old["sales"]["receivable_cents"]}
-    assert cell("overdue") == {"count": old["sales"]["overdue_count"], "cents": old["sales"]["overdue_cents"]}
-    todo = cell("todo")
-    assert todo["agent"] == old["agent"] and todo["deliveries"] == old["deliveries"]
-    assert todo["deliveries"]["count"] == 1 and todo["drafts"] == old["drafts"]["old"]
-    months = old["monthly"]
-    assert cell("chart_result")["monthly"] == [{k: m[k] for k in ("month", "produits", "charges", "net")} for m in months]
-    assert cell("chart_sales")["monthly"] == [{k: m[k] for k in ("month", "ventes", "pos", "factures")} for m in months]
-    assert cell("chart_bank")["monthly"] == [{k: m[k] for k in ("month", "solde")} for m in months]
 
 
 def test_no_fiscal_year(app, login_as):
@@ -232,3 +214,28 @@ def test_settings_options_lists(admin):
 def test_api_key_cannot_touch_the_board():
     from app.services.api_domains import MODULE_DOMAINS
     assert MODULE_DOMAINS["dashboard"] is None
+
+
+def test_each_structure_keeps_its_own_board(app, login_as, tmp_path):
+    """Récit 4 : l'expert-comptable de deux structures a un tableau différent dans chacune (base de chaque structure)."""
+    from sqlalchemy import create_engine
+
+    from app.models import InstanceMembership, User
+    client = login_as(role="accountant")
+    a = _instance()
+    b = Instance(slug="b", label="B", database_url=f"sqlite:///{tmp_path / 'b.db'}", chart="sci")
+    db.session.add(b)
+    db.session.flush()
+    db.metadata.create_all(create_engine(b.database_url))
+    user = db.session.query(User).filter_by(email="user@example.org").one()
+    db.session.add(InstanceMembership(user_id=user.id, instance_id=b.id, role="accountant"))
+    db.session.commit()
+    board = {"version": 1, "cells": [{"id": "a", "type": "result", "size": "medium", "settings": {}}]}
+    assert client.put("/api/v1/dashboard/layout", json={"layout": board}).status_code == 200
+    with client.session_transaction() as sess:
+        sess["instance_id"] = b.id
+    other = client.get("/api/v1/dashboard/layout").get_json()
+    assert other["is_default"] and _types(other["layout"])[0] == "todo"
+    with client.session_transaction() as sess:
+        sess["instance_id"] = a.id
+    assert client.get("/api/v1/dashboard/layout").get_json()["layout"] == board
