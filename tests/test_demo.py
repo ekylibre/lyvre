@@ -109,3 +109,46 @@ def test_no_integration_proposed_on_dashboard(app, login_as):
     from app.services import external_config
     assert external_config.proposals(inst)  # hors démonstration, l'administrateur se verrait proposer des intégrations
     assert client.get("/api/v1/session").get_json()["instance"]["integrations"]["proposed"] == []
+
+
+def test_nav_favorites_stay_in_the_visitor_session(app, login_as):
+    """Lot MN1 (NFR-8) : le compte de démo est partagé ; les favoris d'un visiteur restent dans son cookie."""
+    from app.extensions import db
+    from app.models import UserSettings
+    client = login_as(role="treasurer")
+    assert client.put("/api/v1/me/nav-favorites", json={"nav_favorites": ["loans"]}).status_code == 200
+    assert client.get("/api/v1/session").get_json()["nav_favorites"] == ["loans"]
+    assert db.session.query(UserSettings).count() == 0
+    other = app.test_client()                     # autre visiteur, même compte
+    with client.session_transaction() as sess, other.session_transaction() as other_sess:
+        other_sess.update({k: v for k, v in sess.items() if k != "demo_nav_favorites"})
+    assert other.get("/api/v1/session").get_json()["nav_favorites"] == []
+
+
+def test_dashboard_layout_stays_in_the_visitor_session(app, login_as):
+    """Lot TB2 (NFR-8) : le tableau modifié par un visiteur ne change pas la base, donc pas celui des autres."""
+    from app.extensions import db
+    from app.models import UserSettings
+    client = login_as(role="treasurer")
+    board = {"version": 1, "cells": [{"id": "a", "type": "result", "size": "small", "settings": {}}]}
+    assert client.put("/api/v1/dashboard/layout", json={"layout": board}).status_code == 200
+    assert client.get("/api/v1/dashboard/layout").get_json()["layout"] == board
+    assert db.session.query(UserSettings).count() == 0
+    other = app.test_client()
+    with client.session_transaction() as sess, other.session_transaction() as other_sess:
+        other_sess.update({k: v for k, v in sess.items() if k != "demo_dashboard"})
+    assert other.get("/api/v1/dashboard/layout").get_json()["is_default"]
+    assert client.delete("/api/v1/dashboard/layout").get_json()["is_default"]
+    assert client.get("/api/v1/dashboard/layout").get_json()["is_default"]
+
+
+def test_calculator_simulation_stays_in_the_visitor_session(app, login_as):
+    """Lot TB4 : la dernière simulation d'un visiteur de la démo n'est pas écrite en base."""
+    from app.extensions import db
+    from app.models import UserSettings
+    client = login_as(role="admin")
+    resp = client.post("/api/v1/calculators/certiphyto", json={"values": {"expiry": "2030-01-01", "category": "other"}})
+    assert resp.status_code == 200
+    assert db.session.query(UserSettings).count() == 0
+    with client.session_transaction() as sess:
+        assert any("certiphyto" in v for v in sess["demo_calculator_inputs"].values())

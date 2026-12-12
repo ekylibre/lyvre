@@ -40,6 +40,7 @@ export const PAGES: Record<string, () => Promise<PageModule>> = {
   "cash_forecast.index": () => import("../features/cash-forecast/CashForecastPage"),
   "about.index": () => import("../features/about/AboutPage"),
   "changelog.index": () => import("../features/changelog/ChangelogPage"),
+  "functions.index": () => import("../features/functions/FunctionsPage"),
   "receipts.settings": () => import("../features/receipts/ReceiptSettingsPage"),
   "simple_categories.index": () => import("../features/simple/CategoriesPage"),
   "simple_operations.index": () => import("../features/simple/OperationsPage"),

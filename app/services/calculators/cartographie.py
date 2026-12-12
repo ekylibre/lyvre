@@ -88,7 +88,7 @@ TOOLS = [
                      "carré de côté deux fois le rayon autour du point, avec leur code culture et leur surface déclarée ; "
                      "libellés des cultures de la nomenclature du RPG. Limites : données anonymes publiées avec un an de "
                      "décalage environ ; la surface est celle déclarée, pas la surface cadastrale.",
-              sources=(("RPG — IGN (Géoplateforme)", "https://geoservices.ign.fr/rpg"),)), rpg),
+              sources=(("RPG — IGN (Géoplateforme)", "https://geoservices.ign.fr/rpg"),)), rpg, remote=True),
     Tool(Spec(code="zonages", number="07", title="Zonages de ma parcelle", category="regulatory",
               summary="Zone vulnérable aux nitrates, Natura 2000 et zones BCAE au point choisi.",
               inputs=[POINT], example={"point": "45.8295,-0.7870"},
@@ -102,5 +102,5 @@ TOOLS = [
                        ("Natura 2000 — INPN", "https://inpn.mnhn.fr/programme/natura2000"),
                        ("Géoplateforme IGN", "https://data.geopf.fr/wfs/ows"),
                        ("Zones défavorisées — ministère de l'Agriculture",
-                        "https://agriculture.gouv.fr/aides-aux-exploitations-classement-en-zone-defavorisee"))), zonings),
+                        "https://agriculture.gouv.fr/aides-aux-exploitations-classement-en-zone-defavorisee"))), zonings, remote=True),
 ]

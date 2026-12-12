@@ -430,7 +430,83 @@ def build_nav(chart: str | None = None, is_admin: bool = False, bookkeeping: str
             items = _clean_items(menu["items"], chart, is_admin, bookkeeping, features)
             if not items:
                 continue  # dropdown vide → masqué
+            if menu["key"] == "tools":
+                items = _with_calculators(items, chart)
             nav.append({**menu, "items": items})
         else:
             nav.append(menu)
     return nav
+
+
+def _with_calculators(items: list[dict], chart: str) -> list[dict]:
+    """Menu Outils (lot MN1, récit 5) : chaque calculette du type de structure devient une entrée, rangée par
+    catégorie, pour être trouvée par « Toutes les fonctions » et Ctrl+K et pouvoir être épinglée (clé `calc:<code>`).
+    La page des calculettes garde son entrée (« Toutes les calculettes »)."""
+    if not any(i.get("key") == "calculators" for i in items):
+        return items
+    from app.services import calculators
+    groups: dict[str, list[dict]] = {}
+    for module in calculators.registry().values():
+        spec = module.SPEC
+        if chart in spec.charts:
+            groups.setdefault(spec.category, []).append(
+                {"key": f"calc:{spec.code}", "label": spec.title, "icon": "calculator", "endpoint": "tools.calculator",
+                 "endpoint_args": {"code": spec.code}, "charts": list(spec.charts)})
+    out = [({**i, "label": "Toutes les calculettes"} if i.get("key") == "calculators" else i) for i in items]
+    for category, label in calculators.CATEGORIES.items():
+        if groups.get(category):
+            out.append({"key": f"calc_category:{category}", "label": label, "icon": "calculator",
+                        "items": sorted(groups[category], key=lambda e: e["label"])})
+    return out
+
+
+# --------------------------------------------------------------------------- Menu essentiel (lot MN1)
+# claudedocs/design_tableau_de_bord_parametrable.md § 6.2 : la barre latérale n'affiche que ces entrées, puis les
+# favoris de l'utilisateur et « Toutes les fonctions » (arbre complet). Une clé désigne une entrée ou un menu entier
+# (gardé avec ses sous-menus) ; `a|b` : la première présente dans l'arbre filtré (partie double ou comptabilité
+# simplifiée) ; une clé absente (option inactive, rôle) est ignorée : les filtres de `build_nav` restent seuls juges
+# des droits. Le menu Configuration n'y figure pas (atteint par « Toutes les fonctions »).
+ESSENTIALS = {
+    "agri": ["dashboard", "entries|simple_operations", "banque", "sales", "purchases", "agenda",
+             "editions|simple_reports", "documents"],
+    "asso": ["dashboard", "entries|simple_operations", "banque", "sales", "purchases", "members",
+             "editions|simple_reports", "documents"],
+    "sci": ["dashboard", "entries|simple_operations", "banque", "leases", "purchases", "editions|simple_reports",
+            "documents"],
+    "societe": ["dashboard", "entries|simple_operations", "banque", "sales", "purchases", "editions|simple_reports",
+                "documents"],
+}
+
+
+def nav_keys(nav: list[dict]) -> set[str]:
+    """Clés de toutes les entrées de l'arbre (menus, sous-menus et liens), séparateurs exclus."""
+    keys: set[str] = set()
+    for entry in nav:
+        if entry.get("divider"):
+            continue
+        keys.add(entry["key"])
+        if "items" in entry:
+            keys |= nav_keys(entry["items"])
+    return keys
+
+
+def link_keys(nav: list[dict]) -> set[str]:
+    """Clés des entrées qui mènent à une page (celles qu'on peut épingler en favori)."""
+    keys: set[str] = set()
+    for entry in nav:
+        if "items" in entry:
+            keys |= link_keys(entry["items"])
+        elif entry.get("endpoint") or entry.get("url"):
+            keys.add(entry["key"])
+    return keys
+
+
+def essential_keys(nav: list[dict], chart: str | None) -> list[str]:
+    """Clés du menu essentiel présentes dans ``nav`` (arbre déjà filtré par `build_nav`), dans l'ordre d'ESSENTIALS."""
+    present = nav_keys(nav)
+    kept: list[str] = []
+    for spec in ESSENTIALS.get((chart or DEFAULT_CHART).strip().lower(), ESSENTIALS[DEFAULT_CHART]):
+        key = next((k for k in spec.split("|") if k in present), None)
+        if key is not None and key not in kept:
+            kept.append(key)
+    return kept

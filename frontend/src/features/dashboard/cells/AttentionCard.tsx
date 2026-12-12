@@ -4,15 +4,15 @@
 import type { ReactNode } from "react";
 import { Anchor, Button, Group, Paper, Stack, Text, Title } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
-import { api } from "../../api/client";
-import { useAction, type Notice } from "../../api/resources";
-import { SESSION_KEY, useCurrentSession } from "../../api/session";
-import { AppLink } from "../../app/navigation";
-import { IconTile } from "../../components/IconTile";
-import { MoneyText } from "../../components/Money";
-import { useForecast } from "../cash-forecast/CashForecastPage";
-import { INTEGRATION_PITCHES, integrationLabel } from "../integrations/catalog";
-import { IntegrationLogo } from "../integrations/IntegrationLogo";
+import { api } from "../../../api/client";
+import { useAction, type Notice } from "../../../api/resources";
+import { SESSION_KEY, useCurrentSession } from "../../../api/session";
+import { AppLink } from "../../../app/navigation";
+import { IconTile } from "../../../components/IconTile";
+import { MoneyText } from "../../../components/Money";
+import { useForecast } from "../../cash-forecast/CashForecastPage";
+import { INTEGRATION_PITCHES, integrationLabel } from "../../integrations/catalog";
+import { IntegrationLogo } from "../../integrations/IntegrationLogo";
 
 export interface Signal { key: string; tone: "brique" | "paille" | "lichen" | "ardoise"; icon: ReactNode; title: ReactNode; detail?: ReactNode; action: ReactNode }
 

@@ -28,6 +28,43 @@ export function navLinks(menus: NavMenu[]): (NavLink & { trail: string[] })[] {
   return out;
 }
 
+/** Page « Toutes les fonctions » (lot MN1) : l'arbre complet, avec recherche et favoris. */
+export const FUNCTIONS_URL = "/fonctions";
+
+/** Entrée de l'arbre par sa clé, à n'importe quel niveau, présentée comme un menu de premier niveau. */
+export function findNavEntry(menus: NavMenu[], key: string): NavMenu | null {
+  const walk = (items: NavItem[]): NavMenu | null => {
+    for (const item of items) {
+      if ("divider" in item) continue;
+      if (item.key === key) return "items" in item ? { ...item } : { key: item.key, label: item.label, url: item.url,
+        icon: item.icon, pictogram: item.pictogram };
+      if ("items" in item) {
+        const found = walk(item.items);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  for (const menu of menus) {
+    if (menu.key === key) return menu;
+    const found = walk(menu.items ?? []);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Barre latérale du menu réduit (lot MN1, design § 8.3) : entrées essentielles, puis favoris absents de
+ * l'essentiel. `null` : pas de menu essentiel (livreur, serveur ancien), l'arbre complet s'affiche. */
+export function reducedNav(session: Pick<Session, "nav" | "nav_essential" | "nav_favorites">):
+  { essential: NavMenu[]; favorites: NavMenu[] } | null {
+  if (!session.nav_essential) return null;
+  const essential = session.nav_essential.map((k) => findNavEntry(session.nav, k)).filter((m): m is NavMenu => !!m);
+  const shown = new Set(navLinks(essential).map((l) => l.key));
+  const favorites = (session.nav_favorites ?? []).filter((k) => !shown.has(k))
+    .map((k) => findNavEntry(session.nav, k)).filter((m): m is NavMenu => !!m && !!m.url);
+  return { essential, favorites };
+}
+
 const pathOf = (url: string) => new URL(url, window.location.origin).pathname.replace(/\/$/, "") || "/";
 
 /** URL du menu qui correspond le mieux à la page (préfixe le plus long : /entities/members
@@ -124,6 +161,10 @@ export interface Session {
   /** `scope = delivery` : livreur (lot L4), commandes et bons de livraison seulement. */
   permissions?: { write: boolean; instance_admin: boolean; scope?: "delivery" };
   nav: NavMenu[];
+  /** Lot MN1 : clés du menu essentiel (barre latérale) ; null ou absent : tout l'arbre `nav` (livreur). */
+  nav_essential?: string[] | null;
+  /** Lot MN1 : entrées épinglées par l'utilisateur pour cette structure (clés de `nav`). */
+  nav_favorites?: string[];
   admin_links: { label: string; url: string }[];
   preferences: Preferences;
   /** Version de Lyvre (data/changelog.yml) et commit déployé s'il est connu (lot R1). */
@@ -146,7 +187,8 @@ export interface Session {
 export const SESSION_KEY = ["session"] as const;
 
 const ANONYMOUS: Session = {
-  user: null, instance: null, instances: [], nav: [], admin_links: [], preferences: {}, csrf_token: "",
+  user: null, instance: null, instances: [], nav: [], nav_essential: null, nav_favorites: [], admin_links: [], preferences: {},
+  csrf_token: "",
   role: null, permissions: { write: false, instance_admin: false },
 };
 
@@ -314,4 +356,21 @@ export function usePreferences(): [Preferences, (patch: Preferences) => void] {
   }, [client, flush]);
 
   return [preferences, update];
+}
+
+/** Épingler ou désépingler une entrée (lot MN1, FR-10) : cache de session mis à jour tout de suite, puis
+ * `PUT /me/nav-favorites` ; en cas d'échec, la session est relue. */
+export function useNavFavorites(): { favorites: string[]; toggle: (key: string) => void; pending: boolean } {
+  const client = useQueryClient();
+  const favorites = useCurrentSession().nav_favorites ?? [];
+  const mutation = useMutation({
+    mutationFn: (keys: string[]) => api.put<{ nav_favorites: string[] }>("/api/v1/me/nav-favorites", { nav_favorites: keys }),
+    onMutate: (keys) => client.setQueryData<Session>(SESSION_KEY, (old) => old ? { ...old, nav_favorites: keys } : old),
+    onSuccess: (body) => client.setQueryData<Session>(SESSION_KEY, (old) => old ? { ...old, nav_favorites: body.nav_favorites } : old),
+    onError: () => client.invalidateQueries({ queryKey: SESSION_KEY }),
+  });
+  const toggle = useCallback((key: string) => {
+    mutation.mutate(favorites.includes(key) ? favorites.filter((k) => k !== key) : [...favorites, key]);
+  }, [favorites, mutation]);
+  return { favorites, toggle, pending: mutation.isPending };
 }

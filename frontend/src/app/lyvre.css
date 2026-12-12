@@ -101,6 +101,9 @@ html, body { background: var(--lv-paper); }
 .lv-rail-btn[data-active] { background: #DDE8DF; color: #1E2421; }
 .lv-rail-btn:focus-visible { outline: 2px solid var(--lv-paille); }
 .lv-nav-foot { font: 500 11px/16px var(--mantine-font-family-monospace); opacity: 0.75; letter-spacing: 0.06em; }
+.lv-nav-section { opacity: 0.7; letter-spacing: 0.06em; }   /* lot MN1 : titre « Favoris » */
+.lv-fn-link { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; min-width: 0; }   /* lot MN1 : page « Toutes les fonctions » */
+.lv-fn-link:hover { text-decoration: underline; }
 .lv-demo-banner { background: var(--lv-paille-tint); color: var(--lv-paille-ink); border-bottom: 1px solid var(--lv-paille); }
 .lv-demo-banner a { color: inherit; text-decoration: underline; }
 .lv-staging-banner { background: var(--lv-brique-tint); color: var(--lv-brique-ink); border-bottom: 1px solid var(--lv-brique); }
@@ -126,6 +129,23 @@ html, body { background: var(--lv-paper); }
   html, body, .mantine-AppShell-main { background: #fff !important; }
   .lv-print-only { display: block; }
 }
+
+/* Tableau de bord paramétrable (lot TB1) : grille de 12 colonnes, S = 3, M = 6, L = 12. Sous 75em, les petites
+   cellules vont par deux et les autres prennent la largeur ; sous 48em, une seule colonne dans l'ordre (NFR-2).
+   Une cellule sans contenu (rien à montrer pour l'exercice) disparaît. */
+.lv-dashboard-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.lv-cell { grid-column: span 12; min-width: 0; }
+.lv-cell[data-size="small"] { grid-column: span 3; }
+.lv-cell[data-size="medium"] { grid-column: span 6; }
+.lv-cell:empty { display: none; }
+@media (max-width: 75em) { .lv-cell[data-size="medium"] { grid-column: span 12; } .lv-cell[data-size="small"] { grid-column: span 6; } }
+@media (max-width: 48em) { .lv-cell[data-size] { grid-column: span 12; } }
+/* Lot TB2 : mode « Modifier » (barre par cellule, aperçu non cliquable, barre d'actions collante). */
+.lv-cell-editing { display: flex; flex-direction: column; }
+.lv-cell-editing[data-dragging] { opacity: 0.85; }
+.lv-cell-preview { flex: 1; pointer-events: none; opacity: 0.92; }
+.lv-cell-handle { cursor: grab; touch-action: none; }
+.lv-edit-bar { position: sticky; bottom: 12px; z-index: 3; background: var(--mantine-color-body); }
 
 /* Tableau de bord : lignes « À traiter » et échéancier (filet de gravité à gauche, une action par ligne). */
 .lv-signal { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px;

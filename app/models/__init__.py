@@ -79,6 +79,7 @@ from .msa import MsaAdjustment, MsaBase, MsaCall, MsaPerson
 from .aid import Aid, AidAccrual, AidAsset, AidPayment, AidRelease, CapPublished
 from .deadline_state import DeadlineState
 from .agenda_subscription import AgendaSubscription
+from .user_settings import UserSettings
 
 __all__ = [
     "ChecklistMark",
@@ -88,6 +89,7 @@ __all__ = [
     "MsaAdjustment", "MsaBase", "MsaCall", "MsaPerson",
     "DeadlineState",
     "AgendaSubscription",
+    "UserSettings",
     "RfaAttestation",
     "RfaClaim",
     "Aid",

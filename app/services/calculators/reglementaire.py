@@ -51,7 +51,7 @@ def certiphyto(v, on):
     elif renew_from <= today:
         warnings.append("Dans la fenêtre de renouvellement : lancez la démarche (formation, test ou diplôme de moins de 5 ans).")
     return Result(headline=[("Valide jusqu'au", f"{end:%d/%m/%Y}"), ("Renouveler à partir du", f"{renew_from:%d/%m/%Y}")],
-                  details=details, warnings=warnings)
+                  details=details, warnings=warnings, due=end)
 
 
 # ------------------------------------------------------------------ 20 DUER
@@ -73,7 +73,7 @@ def duer(v, on):
         warnings.insert(0, f"Mise à jour en retard depuis le {due:%d/%m/%Y}.")
     return Result(headline=[("Prochaine mise à jour au plus tard", f"{due:%d/%m/%Y}")],
                   details=[("Effectif", str(staff)), ("Dernière mise à jour", f"{v['last_update']:%d/%m/%Y}")],
-                  warnings=warnings)
+                  warnings=warnings, due=due)
 
 
 # ------------------------------------------------------------------ 10 TO-DE

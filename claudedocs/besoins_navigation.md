@@ -2,6 +2,8 @@
 
 Statut : **besoins complets** (réponses du 07/11/2026 au § 6). Étape suivante : conception.
 
+Suite (12/12/2026) : menu réduit, favoris et tableau de bord par utilisateur dans `besoins_tableau_de_bord_parametrable.md`.
+
 ## 1. Constat
 
 - Les menus sont décrits côté serveur dans `app/menu_config.py` (`MENUS`), filtrés par référentiel (`charts`), mode de tenue (`bookkeeping`), option (`feature`) et rôle (`admin_only`). L'interface (`AppShell/AppLayout.tsx`) les affiche dans une **barre latérale** de groupes repliables (`NavLink` de Mantine), qui peuvent s'imbriquer.
