@@ -42,9 +42,18 @@ connexion de recette ne vaut donc jamais en production, et l'inverse.
 - **Inviter un collaborateur** (Configuration › Accès, fiche instance) avec `PASSWORD_LOGIN=admin` : pas
   de mot de passe initial. Sans compte pour cet e-mail, Lyvre crée le compte avec un mot de passe aléatoire
   inutilisable et l'accès au rôle choisi (`app/services/instance_access.py`, `add_member`). À sa première
-  connexion par le compte Ekylibre, au même e-mail vérifié, le compte est relié (règle ci-dessus). La
-  personne doit avoir un compte Ekylibre membre de `app:lyvre` (accès donné par billing à l'abonnement) :
-  sinon elle ne peut pas entrer.
+  connexion par le compte Ekylibre, au même e-mail vérifié, le compte est relié (règle ci-dessus).
+- **Accès donné par billing** (`BILLING_SUPPORT_URL` et `BILLING_ACCESS_API_KEY` réglés, instance créée par
+  billing ; `app/services/billing_access.py`) : avant de créer le membre, Lyvre appelle
+  `POST {BILLING_SUPPORT_URL}/internal/access/farms/{farm_id}/grants` (en-tête `X-Billing-Access-Key`)
+  avec l'e-mail, le nom et l'identité Ekylibre (`issuer`, `sub`) de l'administrateur qui invite. Billing
+  retrouve le compte Ekylibre de l'adresse ou le crée et l'invite, puis lui ouvre `app:lyvre`. Rien n'est
+  créé dans Lyvre si billing refuse ou ne répond pas (message à l'administrateur). Un administrateur sans
+  identité Ekylibre ne peut pas inviter (`403 ekylibre_account_required`). Retrait : le membre est retiré
+  dans Lyvre, puis `DELETE …/grants?app=lyvre&email=…` au mieux (échec journalisé) ; le rapprochement
+  horaire de billing (`GET /accounts/{farm_id}/members`) rattrape un appel perdu. La clé désigne le mode
+  de billing (`ak_test_` en recette, `ak_live_` en production), vérifiée au démarrage. Sans clé, la
+  personne doit déjà avoir un compte Ekylibre membre de `app:lyvre`.
 - **Aide** : le lien (`ZAMMAD_HELP_URL`) et le formulaire identifié (`BILLING_SUPPORT_URL`,
   `BILLING_SUPPORT_API_KEY`, ticket créé par billing) s'affichent dès qu'ils sont réglés, en recette comme
   en production (`app/environment.py`). Billing choisit son mode au préfixe de la clé (`sk_test_` en
@@ -114,6 +123,18 @@ plus aucun accès de ses membres (connexion, choix d'instance, API), rien n'est 
 
 Chiffres agrégés, sans libellé ni montant ; connexions des membres de l'Instance (mot de passe ou
 Keycloak) ; `storage_bytes` : base (avec WAL) et pièces jointes.
+
+### `GET /accounts/{farm_id}/members`
+
+```json
+{ "items": [ {"email": "paul@asso.fr", "role": "accountant", "is_active": true,
+              "identities": [{"issuer": "https://id…/realms/ekylibre-dev", "sub": "…"}]} ] }
+```
+
+Membres de l'Instance, par e-mail (en minuscules) : rôle, compte actif, identités Ekylibre liées (vide
+avant la première connexion). Les administrateurs globaux n'y figurent pas. Sert au rapprochement
+horaire des accès de billing : un accès que billing tient encore pour une adresse absente d'ici est
+retiré.
 
 ### `POST /accounts/{farm_id}/sample`
 

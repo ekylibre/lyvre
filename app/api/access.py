@@ -28,12 +28,18 @@ def members_response(instance, **extra):
 
 def add_member(instance):
     try:
-        user, created = instance_access.add_member(instance, json_body(), current_user)
+        user, created, granted = instance_access.add_member(instance, json_body(), current_user)
     except AccessError as exc:
         raise access_error(exc) from None
     role = ROLE_LABELS[next(m.role for m in user.memberships if m.instance_id == instance.id)]
-    what = "Compte créé et accès donné" if created else "Accès donné"
-    return members_response(instance, notices=[notice(f"{what} à {user.email} ({role}).")]), 201
+    if granted is not None and granted.invitation_sent:
+        text = (f"Invitation envoyée à {user.email} ({role}) : Ekylibre lui écrit pour créer son mot de passe, "
+                "puis la personne pourra entrer dans Lyvre.")
+    elif granted is not None:
+        text = f"Accès donné à {user.email} ({role}) : Ekylibre prévient la personne par e-mail."
+    else:
+        text = f"{'Compte créé et accès donné' if created else 'Accès donné'} à {user.email} ({role})."
+    return members_response(instance, notices=[notice(text)]), 201
 
 
 def update_member(instance, user_id):

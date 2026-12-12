@@ -15,7 +15,7 @@ Hébergé chez vous.
 
 **[lyvre.org](https://lyvre.org)** · **[Essayer la démo](https://demo.lyvre.org)** · [Installer](#démarrage-rapide)
 
-<!-- version -->[![Version 2026.12.3](https://img.shields.io/badge/version-2026.12.3-2f6b4f)](CHANGELOG.md)<!-- /version -->
+<!-- version -->[![Version 2026.12.4](https://img.shields.io/badge/version-2026.12.4-2f6b4f)](CHANGELOG.md)<!-- /version -->
 [![Site lyvre.org](https://img.shields.io/badge/site-lyvre.org-2f6b4f)](https://lyvre.org)
 [![Licence AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-2f6b4f)](LICENSE)
 [![Auto-hébergé](https://img.shields.io/badge/auto--h%C3%A9berg%C3%A9-Docker-3a4440)](doc/docker.md)
@@ -323,6 +323,9 @@ Nouveautés), sur [lyvre.org/nouveautes](https://lyvre.org/nouveautes/) (avec un
 [CHANGELOG.md](CHANGELOG.md), actions requises à la mise à jour en tête. Les dernières :
 
 <!-- news -->
+- **2026.12.4 — Invitations par Ekylibre** (12/12/2026)
+  - Inviter sur la plateforme Ekylibre — « Donner un accès » crée au besoin le compte Ekylibre de la personne et lui envoie l'invitation (vérifier l'adresse, choisir son mot de passe).
+  - ⚠️ Hébergeur — sur la plateforme Ekylibre, réglez BILLING_ACCESS_API_KEY (ak_test_ en recette, ak_live_ en production, sinon Lyvre refuse de démarrer) pour que « Donner un accès » passe par billing.
 - **2026.12.3 — Libre-service et plateforme Ekylibre** (11/12/2026)
   - Connexion par le compte Ekylibre — sur la plateforme Ekylibre, on entre dans Lyvre avec son compte Ekylibre.
   - Aide — un lien « Aide » et un formulaire d'aide identifié (le message arrive au support avec votre structure) s'affichent quand l'hébergement les propose, en recette comme en production.
@@ -337,8 +340,6 @@ Nouveautés), sur [lyvre.org/nouveautes](https://lyvre.org/nouveautes/) (avec un
   - Facturation électronique — l'écran e-reporting indique la date à laquelle l'émission et l'e-reporting deviennent obligatoires pour l'entreprise : 1er septembre 2026 pour une grande entreprise ou une…
   - Accès API et serveur MCP — Configuration › Accès API crée des clés par usage (par exemple « Aiffel — saisie terrain »), rattachées à un membre de la structure et jamais plus puissantes que son rôle…
   - ⚠️ Accès API et MCP — APP_BASE_URL doit être l'adresse publique HTTPS (elle donne l'adresse du serveur MCP) et le proxy doit transmettre l'en-tête Authorization vers /mcp et /api/v1.
-- **2026.11.5 — Solde bancaire des comptes** (03/11/2026)
-  - Banque › Comptes bancaires — colonne « Solde bancaire » à côté du solde comptable, calculée depuis le solde d'ouverture du relevé et les transactions importées.
 
 Toutes les versions : [CHANGELOG.md](CHANGELOG.md) · [lyvre.org/nouveautes](https://lyvre.org/nouveautes/)
 <!-- /news -->

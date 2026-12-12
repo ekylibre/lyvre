@@ -183,3 +183,18 @@ def account_usage(account: ProvisioningAccount) -> dict:
         "storage_bytes": storage_bytes(inst),
         "last_export_at": last_export,
     }
+
+
+def account_members(account: ProvisioningAccount) -> list[dict]:
+    """Membres de l'Instance pour le rapprochement des accès de billing (C-4) : e-mail, rôle et
+    identités Ekylibre liées (``issuer``, ``sub``). Les administrateurs globaux n'y figurent pas."""
+    members = (db.session.query(InstanceMembership).filter_by(instance_id=account.instance_id)
+               .join(User, User.id == InstanceMembership.user_id).order_by(User.email))
+    items = []
+    for membership in members:
+        user = membership.user
+        identities = (db.session.query(OidcIdentity).filter_by(user_id=user.id)
+                      .order_by(OidcIdentity.issuer).all())
+        items.append({"email": user.email.lower(), "role": membership.role, "is_active": user.is_active,
+                      "identities": [{"issuer": i.issuer, "sub": i.sub} for i in identities]})
+    return items
