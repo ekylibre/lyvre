@@ -210,3 +210,140 @@ def test_tool_categories_have_a_tile():
     tiles = dict(re.findall(r"(\w+): \{ (?:icon|pictogram): \"([a-z-]+)\" \}", block))
     assert set(CATEGORIES) <= set(tiles)
     assert {"cow", "wheat", "tractor"} <= _generated_pictograms()
+
+
+# ---------------------------------------------------------------- lot MN1 (design_tableau_de_bord_parametrable.md § 6.2)
+from app.menu_config import ESSENTIALS, essential_keys, link_keys  # noqa: E402
+
+
+def _essentials(chart, bookkeeping="double", is_admin=True, features=()):
+    return essential_keys(build_nav(chart, is_admin=is_admin, bookkeeping=bookkeeping, features=features), chart)
+
+
+def test_farm_essentials_double_entry():
+    assert _essentials("agri") == ["dashboard", "entries", "banque", "sales", "purchases", "agenda", "editions", "documents"]
+
+
+def test_farm_essentials_simple_bookkeeping():
+    """Comptabilité simplifiée : « Recettes et dépenses » et « États » ; ni achats ni ventes (partie double)."""
+    assert _essentials("agri", bookkeeping="simple") == [
+        "dashboard", "simple_operations", "banque", "agenda", "simple_reports", "documents"]
+
+
+def test_other_structures_essentials():
+    assert _essentials("asso") == ["dashboard", "entries", "banque", "sales", "purchases", "members", "editions", "documents"]
+    assert _essentials("sci") == ["dashboard", "entries", "banque", "leases", "purchases", "editions", "documents"]
+    assert _essentials("societe") == ["dashboard", "entries", "banque", "sales", "purchases", "editions", "documents"]
+
+
+def test_absent_key_is_ignored():
+    """Une clé absente de l'arbre filtré (option, rôle) n'apparaît pas : les filtres restent seuls juges."""
+    nav = [m for m in build_nav("agri", is_admin=True) if m["key"] != "documents"]
+    assert "documents" not in essential_keys(nav, "agri")
+
+
+def test_every_essential_key_exists_in_menus():
+    known = set()
+
+    def walk(entries):
+        for e in entries:
+            if e.get("key"):
+                known.add(e["key"])
+            walk(e.get("items", []))
+    walk(MENUS)
+    for chart, specs in ESSENTIALS.items():
+        for spec in specs:
+            assert set(spec.split("|")) <= known, (chart, spec)
+
+
+def test_configuration_is_never_essential():
+    assert "configuration" not in _essentials("agri", is_admin=True)
+
+
+def test_link_keys_are_pages_only():
+    keys = link_keys(build_nav("agri", is_admin=True))
+    assert {"entries", "agenda", "dashboard", "documents"} <= keys
+    assert not {"compta", "banque", "sales"} & keys        # menus : non épinglables
+
+
+def test_session_has_essentials_and_favorites(app, login_as):
+    body = login_as(role="treasurer").get("/api/v1/session").get_json()
+    assert body["nav_essential"][:3] == ["dashboard", "entries", "banque"] and "configuration" not in body["nav_essential"]
+    assert body["nav_favorites"] == []
+
+
+def test_put_favorites_roundtrip_and_cleaning(app, login_as):
+    client = login_as(role="treasurer")
+    resp = client.put("/api/v1/me/nav-favorites", json={"nav_favorites": ["loans", "assets", "loans"]})
+    assert resp.status_code == 200 and resp.get_json()["nav_favorites"] == ["loans", "assets"]
+    assert client.get("/api/v1/session").get_json()["nav_favorites"] == ["loans", "assets"]
+
+
+def test_put_favorites_refuses_unknown_or_hidden_keys(app, login_as):
+    client = login_as(role="treasurer")
+    for keys in (["nope"], ["banque"], ["organization"]):   # inconnue, menu entier, Configuration (admin seulement)
+        resp = client.put("/api/v1/me/nav-favorites", json={"nav_favorites": keys})
+        assert resp.status_code == 422, keys
+        assert "nav_favorites" in resp.get_json()["error"]["fields"]
+    assert client.put("/api/v1/me/nav-favorites", json={"nav_favorites": "loans"}).status_code == 422
+
+
+def test_accountant_may_pin_favorites(app, login_as):
+    """Lecture seule : les favoris sont un réglage personnel, pas une écriture comptable."""
+    client = login_as(role="accountant")
+    assert client.put("/api/v1/me/nav-favorites", json={"nav_favorites": ["loans"]}).status_code == 200
+
+
+def test_favorites_are_per_structure(app, login_as):
+    """Récit 4 : les favoris sont rangés dans la base de la structure (une autre structure ne les voit pas)."""
+    from app.models import UserSettings
+    from app.extensions import db
+    client = login_as(role="treasurer")
+    client.put("/api/v1/me/nav-favorites", json={"nav_favorites": ["loans"]})
+    rows = db.session.query(UserSettings).all()
+    import json as _json
+    assert [_json.loads(r.nav_favorites) for r in rows] == [["loans"]]
+
+
+def test_hidden_favorite_is_dropped_from_session(app, login_as):
+    """Un favori devenu invisible (option désactivée, droit retiré) disparaît du menu sans erreur."""
+    import json as _json
+
+    from app.extensions import db
+    from app.models import UserSettings, User
+    client = login_as(role="treasurer")
+    user = db.session.query(User).filter_by(email="user@example.org").one()
+    db.session.add(UserSettings(user_id=user.id, user_email=user.email, nav_favorites=_json.dumps(["loans", "organization"])))
+    db.session.commit()
+    assert client.get("/api/v1/session").get_json()["nav_favorites"] == ["loans"]
+
+
+def test_delivery_role_has_no_essential_menu(app, login_as):
+    client = login_as(role="delivery")
+    body = client.get("/api/v1/session").get_json()
+    assert body["nav_essential"] is None and body["nav_favorites"] == []
+    assert client.put("/api/v1/me/nav-favorites", json={"nav_favorites": []}).status_code == 403
+
+
+def test_calculators_are_menu_entries_for_a_farm():
+    """Récit 5 : « Révision d'un fermage » se trouve dans l'arbre complet (Toutes les fonctions, Ctrl+K) et s'épingle."""
+    nav = {m["key"]: m for m in build_nav("agri", is_admin=True, features={"calculators"})}
+    tools = nav["tools"]["items"]
+    assert tools[0]["key"] == "calculators" and tools[0]["label"] == "Toutes les calculettes"
+    labels = {e["label"]: e for g in tools[1:] for e in g["items"]}
+    fermage = labels["Révision d'un fermage ou d'un loyer"]
+    assert fermage["key"].startswith("calc:") and fermage["endpoint"] == "tools.calculator"
+    assert fermage["key"] in link_keys(list(nav.values()))
+
+
+def test_pin_a_calculator(app, login_as):
+    from app.models import Instance
+    from app.extensions import db
+    client = login_as(role="treasurer")
+    db.session.query(Instance).filter_by(slug="test").update({"chart": "agri"})
+    db.session.commit()
+    nav = {m["key"]: m for m in client.get("/api/v1/session").get_json()["nav"]}
+    entry = next(e for g in nav["tools"]["items"][1:] for e in g["items"] if e["label"].startswith("Révision d'un fermage"))
+    assert entry["url"].startswith("/outils/")
+    resp = client.put("/api/v1/me/nav-favorites", json={"nav_favorites": [entry["key"]]})
+    assert resp.status_code == 200 and resp.get_json()["nav_favorites"] == [entry["key"]]

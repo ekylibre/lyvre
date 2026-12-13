@@ -10,12 +10,13 @@ import {
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { spotlight } from "@mantine/spotlight";
 import {
-  ArrowLeftRight, Bot, ChevronDown, Eye, KeyRound, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Sun,
+  ArrowLeftRight, Bot, ChevronDown, Eye, KeyRound, LayoutGrid, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles,
+  Sun,
 } from "lucide-react";
 import symbolInverse from "../../assets/lyvre-symbole-inverse.svg";
 import {
-  activeUrl, useCan, useCurrentSession, useLogout, usePreferences, useSelectInstance, useStartFresh, type DemoSession, type NavItem,
-  type NavMenu,
+  FUNCTIONS_URL, activeUrl, navLinks, reducedNav, useCan, useCurrentSession, useLogout, usePreferences, useSelectInstance,
+  useStartFresh, type DemoSession, type NavItem, type NavMenu, type Session,
 } from "../../api/session";
 import { NavIcon } from "../navIcons";
 import { AppLink } from "../navigation";
@@ -55,9 +56,7 @@ function NavItems({ items, current, onNavigate }: { items: NavItem[]; current: s
   );
 }
 
-function NavMenus({ menus, onNavigate }: { menus: NavMenu[]; onNavigate: () => void }) {
-  const { pathname } = useLocation();
-  const current = activeUrl(menus, pathname);
+function NavMenus({ menus, current, onNavigate }: { menus: NavMenu[]; current: string | null; onNavigate: () => void }) {
   return (
     <>
       {menus.map((menu) => {
@@ -107,11 +106,9 @@ function RailItems({ items, current }: { items: NavItem[]; current: string | nul
 }
 
 /** Menu replié en rail (lot NV4, § 5.3) : une icône par menu, libellé en info-bulle, sous-menus flottants. */
-function NavRail({ menus }: { menus: NavMenu[] }) {
-  const { pathname } = useLocation();
-  const current = activeUrl(menus, pathname);
+function NavRail({ menus, current }: { menus: NavMenu[]; current: string | null }) {
   return (
-    <Stack gap={4} align="center">
+    <>
       {menus.map((menu) => {
         if (menu.url) {
           const active = menu.url === current;
@@ -142,7 +139,55 @@ function NavRail({ menus }: { menus: NavMenu[] }) {
           </Menu>
         );
       })}
-    </Stack>
+    </>
+  );
+}
+
+/** Menu de la barre latérale (lot MN1, design § 8.3) : essentiel, favoris, puis « Toutes les fonctions ». Sans menu
+ * essentiel (livreur), l'arbre complet. L'entrée active est cherchée dans tout l'arbre : une page hors du menu affiché
+ * marque « Toutes les fonctions » (FR-12). */
+export function SideNav({ session, rail, onNavigate }: {
+  session: Pick<Session, "nav" | "nav_essential" | "nav_favorites">; rail: boolean; onNavigate: () => void;
+}) {
+  const { pathname } = useLocation();
+  const reduced = reducedNav(session);
+  const current = activeUrl(session.nav, pathname);
+  if (!reduced) {
+    return rail ? <Stack gap={4} align="center"><NavRail menus={session.nav} current={current} /></Stack>
+      : <NavMenus menus={session.nav} current={current} onNavigate={onNavigate} />;
+  }
+  const shown = new Set(navLinks([...reduced.essential, ...reduced.favorites]).map((l) => l.url));
+  const onFunctions = pathname.replace(/\/$/, "") === FUNCTIONS_URL;
+  const functionsActive = onFunctions || (!!current && !shown.has(current));
+  if (rail) {
+    return (
+      <Stack gap={4} align="center">
+        <NavRail menus={reduced.essential} current={current} />
+        {reduced.favorites.length > 0 && <Divider w={32} my={4} aria-hidden />}
+        <NavRail menus={reduced.favorites} current={current} />
+        <Tooltip label="Toutes les fonctions" position="right">
+          <ActionIcon component={AppLink} href={FUNCTIONS_URL} variant="subtle" className="lv-rail-btn" aria-label="Toutes les fonctions"
+            data-active={functionsActive || undefined} aria-current={onFunctions ? "page" : undefined}>
+            <LayoutGrid size={20} strokeWidth={1.75} aria-hidden />
+          </ActionIcon>
+        </Tooltip>
+      </Stack>
+    );
+  }
+  return (
+    <>
+      <NavMenus menus={reduced.essential} current={current} onNavigate={onNavigate} />
+      {reduced.favorites.length > 0 && (
+        <>
+          <Text className="lv-nav-section" size="xs" fw={600} tt="uppercase" px="sm" pt="md" pb={4}>Favoris</Text>
+          <NavMenus menus={reduced.favorites} current={current} onNavigate={onNavigate} />
+        </>
+      )}
+      <Divider my="sm" />
+      <NavLink component={AppLink} href={FUNCTIONS_URL} label="Toutes les fonctions"
+        leftSection={<LayoutGrid size={18} strokeWidth={1.75} aria-hidden />}
+        active={functionsActive} aria-current={onFunctions ? "page" : undefined} onClick={onNavigate} />
+    </>
   );
 }
 
@@ -372,7 +417,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </Group>
         </AppShell.Section>
         <AppShell.Section grow component={ScrollArea}>
-          {rail ? <NavRail menus={session.nav} /> : <NavMenus menus={session.nav} onNavigate={close} />}
+          <SideNav session={session} rail={rail} onNavigate={close} />
         </AppShell.Section>
         <AppShell.Section pt="md" px={rail ? 0 : 8}>
           <Group justify={rail ? "center" : "flex-end"} mb={rail ? 0 : 4}>

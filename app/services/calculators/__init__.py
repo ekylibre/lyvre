@@ -79,13 +79,17 @@ class Result:
     actions: list[tuple[str, str]] = field(default_factory=list)   # (libellé, route de l'application)
     params: list[tuple[str, date]] = field(default_factory=list)   # paramètres facultatifs utilisés (clé, date)
     map: dict | None = None                     # {center: [lat, lon], zoom, features: GeoJSON} (calculettes 04, 07)
+    due: date | None = None                     # échéance réglementaire (lot TB4 : ton de la cellule du tableau)
 
 
 class Tool:
     """Calculette déclarée dans une liste (`TOOLS` d'un module) plutôt que par un module entier : mêmes attributs."""
 
-    def __init__(self, spec: "Spec", compute, on_date=None):
+    def __init__(self, spec: "Spec", compute, on_date=None, remote: bool = False):
         self.SPEC, self.compute = spec, compute
+        # Calcul qui interroge un service extérieur (cartes de l'IGN) : le tableau de bord ne le refait pas à chaque
+        # affichage, il montre la dernière simulation (lot TB4).
+        self.REMOTE = remote
         if on_date is not None:
             self.on_date = on_date
 
@@ -256,7 +260,8 @@ def run(module, raw: dict, origins: dict | None = None) -> dict:
     payload = {"headline": [{"label": l, "value": v} for l, v in result.headline],
                "details": [{"label": l, "value": v} for l, v in result.details], "table": result.table,
                "warnings": result.warnings, "actions": [{"label": l, "route": r} for l, r in result.actions],
-               "params": used, "on": on.isoformat(), "map": result.map}
+               "params": used, "on": on.isoformat(), "map": result.map,
+               "due": result.due.isoformat() if result.due else None}
     payload["text"] = as_text(spec, raw, origins or {}, payload)
     return payload
 

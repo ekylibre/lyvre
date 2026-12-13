@@ -316,4 +316,23 @@ def remove_member(instance, user_id) -> str:
     if account is not None:   # accès local déjà coupé ; billing au mieux (rapprochement horaire sinon)
         from app.services import billing_access
         billing_access.revoke(account.farm_id, email=email.lower())
+    _forget_settings(instance, user_id)
     return email
+
+
+def _forget_settings(instance, user_id) -> None:
+    """Réglages du membre retiré (tableau de bord, favoris : lot TB1) : supprimés de la base de la structure si
+    elle est ouverte (structure courante) ; sinon ils restent, jamais relus (l'utilisateur n'y entre plus)."""
+    import logging
+
+    from flask import g, has_app_context
+
+    current = getattr(g, "current_instance", None) if has_app_context() else None
+    if current is None or current.id != instance.id:
+        return
+    from app.services import user_settings
+    try:
+        user_settings.delete_for(int(user_id))
+    except Exception:  # noqa: BLE001 — au mieux : le retrait de l'accès est déjà enregistré
+        db.session.rollback()
+        logging.getLogger(__name__).warning("Réglages de l'utilisateur %s non supprimés", user_id, exc_info=True)

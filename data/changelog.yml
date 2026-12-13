@@ -2,7 +2,42 @@
 # « Nouveautés ». Ajouter les entrées sous « next », puis `python scripts/release.py publish`.
 # kind : new | improved | fixed | action ; structure : asso | sci (absent : toutes) ;
 # text : pour l'utilisateur ; tech : précision pour CHANGELOG.md seulement.
-next: []
+next:
+- kind: improved
+  text: Nouveau tableau de bord par défaut, plus court — « À traiter », trésorerie et résultat en tête ; pour une
+    exploitation, l'échéancier de la semaine et la TVA due ; pour une association, les adhésions et le budget. Si vous
+    avez déjà composé votre tableau, il ne change pas. Deux fiches d'aide expliquent comment personnaliser le tableau
+    et retrouver une fonction du menu.
+  tech: app/services/dashboard/defaults.py (design § 6.1) ; GET /api/v1/dashboard retiré au profit des cellules ;
+    fiches doc/support LY-08 et LY-09 ; doc/multi_tenant.md (user_settings).
+- kind: new
+  text: Calculettes au tableau de bord — ajoutez une cellule par calculette. Celles qui se remplissent avec vos données
+    (acomptes de TVA, fermage, MSA…) sont recalculées à chaque affichage ; les autres reprennent votre dernière
+    simulation, recalculée avec les barèmes du jour. Certiphyto et DUER affichent leur échéance, en couleur quand elle
+    approche ou est dépassée.
+  tech: type de cellule calculator (réglage code) ; user_settings.calculator_inputs mémorise les valeurs saisies après
+    chaque calcul réussi (session en démo, 64 Ko) ; Result.due ; calculettes cartographiques non recalculées (REMOTE).
+- kind: new
+  text: Nouvelles cellules du tableau de bord — trésorerie (un compte ou tous), TVA due, stocks, aides PAC de la
+    campagne, emprunts (restant dû et prochaine échéance) et marges par activité ; les graphiques peuvent couvrir les
+    12 derniers mois plutôt que l'exercice, et le solde bancaire se limiter à un compte. Chaque cellule montre la
+    valeur de son écran de détail.
+  tech: app/services/dashboard/cells/finance.py ; réglages period (fy | rolling12), bank_account_id, loan_id,
+    campaign, activity_id ; app.queries.dashboard.Period et rolling12 (écritures par date, hors à-nouveaux et clôture).
+- kind: new
+  text: Tableau de bord à votre main — « Modifier » permet d'ajouter, retirer, déplacer et redimensionner les cellules
+    du tableau de bord (glisser-déposer, flèches sur téléphone, clavier) ; « Enregistrer » le garde pour vous et pour
+    cette structure, « Revenir au tableau par défaut » rétablit celui que Lyvre propose.
+  tech: PUT et DELETE /api/v1/dashboard/layout (validation layout.validate, 422 par cellule), GET
+    /api/v1/dashboard/settings-options ; session Flask en démo ; @dnd-kit/core et @dnd-kit/sortable.
+- kind: improved
+  text: Menu réduit — la barre latérale ne garde que l'essentiel pour votre type de structure (saisie, banque,
+    ventes, achats, éditions, documents…), puis vos favoris. « Toutes les fonctions » liste toutes les pages avec
+    une recherche (calculettes comprises), et une épingle par page pour l'ajouter au menu. Aucune page ne disparaît ; adresses, liens et
+    recherche Ctrl+K restent inchangés.
+  tech: menu_config.ESSENTIALS et essential_keys ; session nav_essential et nav_favorites (user_settings, session
+    Flask en démo) ; PUT /api/v1/me/nav-favorites ; page /fonctions (functions.index) ; calculettes en entrées
+    du menu Outils (clés calc:<code>).
 versions:
 - version: 2026.12.4
   date: 2026-12-12

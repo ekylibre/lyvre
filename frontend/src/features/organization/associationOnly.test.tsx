@@ -40,10 +40,14 @@ beforeEach(() => {
       item: ENTITY, meta: META, supplier: { account_code: null, balance_cents: null }, purchases: [], pos_orders: [],
       customer_invoices: [], lettering: [],
       work_times: sci ? null : [], helloasso: sci ? null : { orders: [], items: [], payments: [] } });
-    if (url.startsWith("/api/v1/dashboard")) return json({
-      stats: { total_sales_cents: 0, new_members: sci ? null : 4, resultat_courant_cents: 0, total_payouts_cents: 0 },
-      monthly: [],
+    // Tableau de bord par cellules (lot TB1) : le serveur ne propose « Adhésions » qu'à une association.
+    if (url.startsWith("/api/v1/dashboard/layout")) return json({
+      layout: { version: 1, cells: [...(sci ? [] : [{ id: "c1", type: "members", size: "small", settings: {} }]),
+        { id: "c2", type: "result", size: "small", settings: {} }] },
+      is_default: true, catalog: [],
       meta: { fiscal_years: [{ value: "1", label: "2026" }], fiscal_year: { id: 1, label: "2026" }, previous: null } });
+    if (url.startsWith("/api/v1/dashboard/cells/members")) return json({ data: { count: 4 }, link: null });
+    if (url.startsWith("/api/v1/dashboard/cells/result")) return json({ data: { cents: 0 }, link: "/reports/" });
     return json({ items: [] });
   }) as typeof fetch);
 });

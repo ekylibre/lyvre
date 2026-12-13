@@ -6,12 +6,17 @@ import { login } from "./helpers";
 
 test("associés : option, registre des parts, note de frais et compte courant", async ({ page }) => {
   await login(page, "SCI Associés E2E", "/configuration/organization");
-  const menu = page.getByRole("navigation").getByText("Associés", { exact: true });
+  // Lot MN1 : le menu Associés n'est pas dans le menu réduit ; « Toutes les fonctions » le liste.
+  await expect(page).toHaveURL(/\/configuration\/organization/);
+  await page.goto("/fonctions");
+  const menu = page.getByRole("main").getByRole("heading", { name: "Associés", exact: true });
   await expect(menu).toHaveCount(0);
+  await page.goto("/configuration/organization");
   await page.getByLabel("Société avec associés").check();
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByText("Identité de la structure enregistrée.")).toBeVisible();
-  await expect(menu.first()).toBeVisible();  // menu (et sous-menu) rechargé avec la session
+  await page.goto("/fonctions");
+  await expect(menu).toBeVisible();
 
   // Deux associés, comptes courants 4551001 et 4551002.
   for (const name of ["Parent Martin", "Enfant Martin"]) {

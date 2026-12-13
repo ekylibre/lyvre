@@ -62,7 +62,7 @@ def test_purchase_draft_is_never_posted_before_check(app, farm):
     assert state.code == "to_complete" and any("à vérifier" in r for r in state.reasons)
     assert p not in purchase_posting.ready_purchases()       # « Comptabiliser les prêtes » l'ignore
     # Tableau de bord et liste.
-    assert farm["admin"].get("/api/v1/dashboard").json["agent"]["purchases"] == 1
+    assert farm["admin"].get("/api/v1/dashboard/cells/todo").json["data"]["agent"]["purchases"] == 1
     listing = farm["admin"].get("/api/v1/purchases?from_key=1").json
     assert [i["id"] for i in listing["items"]] == [p.id] and listing["items"][0]["origin"]["pending"] is True
     # Vérification humaine (récit 4) : comptabilisée car prête.
@@ -71,7 +71,7 @@ def test_purchase_draft_is_never_posted_before_check(app, farm):
     db.session.refresh(p)
     assert p.checked_at is not None and p.journal_entry_id is not None
     assert db.session.get(JournalEntry, p.journal_entry_id).validation_number is None   # brouillard
-    assert farm["admin"].get("/api/v1/dashboard").json["agent"]["purchases"] == 0
+    assert farm["admin"].get("/api/v1/dashboard/cells/todo").json["data"]["agent"]["purchases"] == 0
 
 
 def test_supplier_not_created_without_parties_write(app, farm):
@@ -137,7 +137,7 @@ def test_entry_draft_is_not_validated(app, farm):
     assert out.get("error") is None, out
     entry = db.session.get(JournalEntry, out["entry_id"])
     assert entry.validation_number is None and entry.origin_label == "Aiffel — terrain"
-    assert farm["admin"].get("/api/v1/dashboard").json["agent"]["entries"] == 1
+    assert farm["admin"].get("/api/v1/dashboard/cells/todo").json["data"]["agent"]["entries"] == 1
     unbalanced = call(app, token, "create_entry_draft", {"date": "2026-11-05", "lines": [
         {"account": "6068", "debit": "15"}, {"account": "512", "credit": "14"}]})
     assert unbalanced["isError"] is True

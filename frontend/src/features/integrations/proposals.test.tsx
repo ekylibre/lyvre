@@ -7,7 +7,7 @@ import { notifications } from "@mantine/notifications";
 import { renderWithProviders, TEST_SESSION } from "../../test/render";
 import type { Session } from "../../api/session";
 import InstancesPage from "../instances/InstancesPage";
-import { AttentionCard } from "../dashboard/AttentionCard";
+import { AttentionCard } from "../dashboard/cells/AttentionCard";
 import IntegrationsPage from "./IntegrationsPage";
 import { sortIntegrations, type Integration } from "./types";
 

@@ -73,7 +73,7 @@ def test_accrual_with_vat(admin):
 def test_dashboard_signal(admin):
     shop, *_ = _ids()
     _note(admin, shop, day=TODAY - timedelta(days=40))
-    body = admin.get("/api/v1/dashboard").get_json()
+    body = admin.get("/api/v1/dashboard/cells/todo").get_json()["data"]
     assert body["deliveries"]["count"] == 1 and body["deliveries"]["estimated_cents"] == 24 * 80 + 4625
 
 
@@ -126,7 +126,7 @@ def test_delivery_role(app, admin):
     assert driver.get(f"/api/v1/sales/{order['id']}/pdf").status_code == 200
     # Facturation, comptabilité, factures : refusées.
     refused = [driver.post(f"{API}/invoice", json={"ids": [note["id"]]}), driver.get(f"{API}/to-invoice"),
-               driver.get("/api/v1/sales"), driver.get("/api/v1/dashboard"), driver.get("/api/v1/entries"),
+               driver.get("/api/v1/sales"), driver.get("/api/v1/entries"),
                driver.post("/api/v1/delivery-notes/bill-month", json={"month": f"{TODAY:%Y-%m}"})]
     assert [r.status_code for r in refused] == [403] * len(refused)
     assert refused[0].get_json()["error"]["code"] == "delivery_scope"

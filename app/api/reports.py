@@ -3,7 +3,6 @@ Les exports CSV / ODS du compte de résultat restent des fichiers servis par Fla
 from flask import Response, jsonify, request, url_for
 
 from app.models import Account, FiscalYear
-from app.queries.dashboard import dashboard_data
 from app.services.ledger import general_ledger
 from app.services import agri_reports
 from app.services import balance as balance_service
@@ -552,32 +551,3 @@ def report_compte_resultat():
     return jsonify(items=rows, meta={**_meta(years, fy, prev), "export_urls": exports})
 
 
-def _stale_deliveries():
-    from flask import g
-
-    from app.services import delivery_invoicing
-    inst = getattr(g, "current_instance", None)
-    return delivery_invoicing.stale_summary() if inst is not None and inst.has_deliveries else None
-
-
-@bp.route("/dashboard")
-def dashboard():
-    """Indicateurs et séries de l'exercice demandé (le plus récent par défaut)."""
-    years = _fiscal_years()
-    fy = _selected(years, default_open=False)
-    if fy is None:
-        return jsonify(stats=None, monthly=[], meta=_meta(years, None))
-    data = dashboard_data(fy)
-    from app.services import agent_review, sale_settlement, validation
-    return jsonify(
-        stats=data["stats"], monthly=data["monthly"],
-        # Ventes : CA facturé de l'exercice, encours clients, échues (tuiles seulement s'il y a des factures).
-        sales=sale_settlement.receivables_summary(fy.start_date, fy.end_date),
-        # Écritures en brouillard des exercices ouverts (rappel au-delà de 3 mois, lot F1).
-        drafts=validation.draft_counts(),
-        # Saisies par clé d'API à vérifier (lot AK3).
-        agent=agent_review.counts(),
-        # Lot L4 : bons livrés non facturés depuis plus de 30 jours (module Livraisons).
-        deliveries=_stale_deliveries(),
-        meta=_meta(years, fy),
-    )

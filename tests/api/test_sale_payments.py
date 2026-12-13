@@ -214,9 +214,9 @@ def test_dashboard_summary(admin):
     _invoice(admin, issue=TODAY - timedelta(days=40), due=TODAY - timedelta(days=10))
     _invoice(admin, "500")
     fy = FiscalYear.query.one()
-    sales = admin.get(f"/api/v1/dashboard?fy_id={fy.id}").get_json()["sales"]
-    assert sales == {"revenue_cents": 150000, "receivable_cents": 180000, "overdue_count": 1,
-                     "overdue_cents": 120000, "has_sales": True}
+    cell = lambda key: admin.get(f"/api/v1/dashboard/cells/{key}?fy_id={fy.id}").get_json()["data"]  # noqa: E731
+    assert cell("invoiced") == {"cents": 150000} and cell("receivables") == {"cents": 180000}
+    assert cell("overdue") == {"count": 1, "cents": 120000}
 
 
 def test_rule_pair_is_replaced_by_receipt(admin):

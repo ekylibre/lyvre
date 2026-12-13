@@ -1,5 +1,6 @@
 """Tableau de bord : indicateurs et séries mensuelles d'un exercice (extraits de l'ancienne
 vue Jinja ; les graphiques sont dessinés par la SPA)."""
+from dataclasses import dataclass
 from datetime import date
 
 from sqlalchemy import extract, func
@@ -10,7 +11,32 @@ from app.models import (
     Account, Order, OrderLine, Payout,
 )
 from app.services.reports import build_compte_resultat, section_total
-from app.tenant import is_association
+
+
+@dataclass(frozen=True)
+class Period:
+    """Période glissante (lot TB3, `period = rolling12`) : dates seules, sans exercice ; les écritures sont prises
+    par date, hors à-nouveaux et écritures de clôture (qui ne sont pas des mouvements du mois)."""
+    start_date: date
+    end_date: date
+
+
+def rolling12(today: date | None = None) -> Period:
+    """Les 12 derniers mois, le mois en cours compris (du 1er du mois, 11 mois plus tôt, à aujourd'hui)."""
+    today = today or date.today()
+    y, m = today.year, today.month - 11
+    if m <= 0:
+        y, m = y - 1, m + 12
+    return Period(date(y, m, 1), today)
+
+
+def _in_period(fy):
+    """Filtre des écritures : l'exercice (comportement d'origine) ou les dates de la période glissante."""
+    if isinstance(fy, Period):
+        from app.models.journal_entry import SOURCE_CLOSING, SOURCE_OPENING
+        return (JournalEntry.entry_date >= fy.start_date, JournalEntry.entry_date <= fy.end_date,
+                JournalEntry.source.notin_((SOURCE_OPENING, SOURCE_CLOSING)))
+    return (JournalEntry.fiscal_year_id == fy.id,)
 
 
 def _months_in_fy(fy):
@@ -27,7 +53,7 @@ def _month_label(y, m):
     return f"{m:02d}/{y}"
 
 
-def _monthly_result(fy):
+def monthly_result(fy):
     """Monthly produits (7x) and charges (6x) for the fiscal year."""
     months = _months_in_fy(fy)
     rows = (
@@ -41,7 +67,7 @@ def _monthly_result(fy):
         .select_from(JournalEntry)
         .join(JournalLine, JournalLine.entry_id == JournalEntry.id)
         .join(Account, Account.id == JournalLine.account_id)
-        .filter(JournalEntry.fiscal_year_id == fy.id)
+        .filter(*_in_period(fy))
         .filter(func.substr(Account.code, 1, 1).in_(['6', '7']))
         .group_by('y', 'm', 'prefix')
         .all()
@@ -63,7 +89,7 @@ def _monthly_result(fy):
     return labels, produits, charges, nets
 
 
-def _monthly_sales(fy):
+def monthly_sales(fy):
     """Monthly net credit on 70x accounts + POS Odoo orders + non-POS Odoo invoices."""
     months = _months_in_fy(fy)
     rows = (
@@ -77,7 +103,7 @@ def _monthly_sales(fy):
         .select_from(JournalEntry)
         .join(JournalLine, JournalLine.entry_id == JournalEntry.id)
         .join(Account, Account.id == JournalLine.account_id)
-        .filter(JournalEntry.fiscal_year_id == fy.id)
+        .filter(*_in_period(fy))
         .filter(Account.code.like("70%"))
         .group_by('y', 'm')
         .all()
@@ -120,12 +146,13 @@ def _monthly_sales(fy):
     return labels, values, pos_values, inv_values
 
 
-def _bank_balance_evolution(fy):
-    """Cumulative end-of-month bank balance across all bank accounts."""
+def bank_balance_evolution(fy, bank_account_id: int | None = None):
+    """Cumulative end-of-month bank balance across all bank accounts (or one, lot TB3)."""
     months = _months_in_fy(fy)
+    only = (BankTransaction.bank_account_id == bank_account_id,) if bank_account_id is not None else ()
     base = db.session.query(
         func.coalesce(func.sum(BankTransaction.amount_cents), 0)
-    ).filter(BankTransaction.transaction_date < fy.start_date).scalar() or 0
+    ).filter(BankTransaction.transaction_date < fy.start_date, *only).scalar() or 0
 
     rows = (
         db.session.query(
@@ -135,6 +162,7 @@ def _bank_balance_evolution(fy):
         )
         .filter(BankTransaction.transaction_date >= fy.start_date)
         .filter(BankTransaction.transaction_date <= fy.end_date)
+        .filter(*only)
         .group_by('y', 'm')
         .all()
     )
@@ -154,7 +182,7 @@ def _bank_balance_evolution(fy):
 # ---------------------------------------------------------------------------
 
 
-def _total_sales_cents(fy):
+def total_sales_cents(fy):
     """Total sales = POS orders (paid/done/invoiced) + posted Odoo invoices."""
     pos_total = db.session.query(
         func.coalesce(func.sum(Order.amount_total_cents), 0)
@@ -174,7 +202,7 @@ def _total_sales_cents(fy):
     return int(pos_total) + int(inv_total)
 
 
-def _new_members_count(fy):
+def new_members_count(fy):
     """Distinct entities with at least one membership event in the fiscal year.
 
     Membership events:
@@ -211,7 +239,7 @@ def _new_members_count(fy):
     return len(ha_ids | pos_ids)
 
 
-def _resultat_courant_cents(fy):
+def resultat_courant_cents(fy):
     """Résultat courant avant impôts = (produits expl + produits fin) - (charges expl + charges fin).
 
     Aggregated from build_compte_resultat to stay aligned with the official report of the instance chart.
@@ -226,7 +254,7 @@ def _resultat_courant_cents(fy):
     return int(p_expl + p_fin - c_expl - c_fin)
 
 
-def _total_payouts_cents(fy):
+def total_payouts_cents(fy):
     """Sum of Stancer payouts whose date_payout falls within the fiscal year."""
     total = db.session.query(
         func.coalesce(func.sum(Payout.amount_cents), 0)
@@ -235,24 +263,3 @@ def _total_payouts_cents(fy):
         Payout.date_bank <= fy.end_date,
     ).scalar() or 0
     return int(total)
-
-
-def dashboard_data(fy):
-    """Indicateurs et séries mensuelles (euros) de l'exercice."""
-    labels, produits, charges, nets = _monthly_result(fy)
-    _, sales, pos_sales, inv_sales = _monthly_sales(fy)
-    _, balances = _bank_balance_evolution(fy)
-    return {
-        "stats": {
-            "total_sales_cents": _total_sales_cents(fy),
-            "new_members": _new_members_count(fy) if is_association() else None,
-            "resultat_courant_cents": _resultat_courant_cents(fy),
-            "total_payouts_cents": _total_payouts_cents(fy),
-        },
-        "monthly": [
-            {"month": label, "produits": p, "charges": c, "net": n, "ventes": v, "pos": ps,
-             "factures": inv, "solde": b}
-            for label, p, c, n, v, ps, inv, b in zip(labels, produits, charges, nets, sales,
-                                                     pos_sales, inv_sales, balances)
-        ],
-    }

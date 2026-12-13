@@ -10,7 +10,7 @@ import type { Session } from "../../api/session";
 import DeliveryNoteFormPage from "./DeliveryNoteFormPage";
 import ToInvoicePage from "./ToInvoicePage";
 import DeliveryNotesPage from "./DeliveryNotesPage";
-import { AttentionCard } from "../dashboard/AttentionCard";
+import { AttentionCard } from "../dashboard/cells/AttentionCard";
 import CustomerOrderDetailPage from "./CustomerOrderDetailPage";
 import SaleFormPage from "../sales/SaleFormPage";
 import RecurringFormPage from "../sales/RecurringFormPage";

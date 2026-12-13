@@ -224,4 +224,4 @@ def test_drafts_on_dashboard_and_closing_checks(books, login_as):
     _entry(books, "BQ", date(2026, 1, 1))
     checks = {c.key: c for c in closing.checks(books)}
     assert checks["drafts"].count == 1
-    assert login_as().get("/api/v1/dashboard").get_json()["drafts"]["drafts"] == 1
+    assert login_as().get("/api/v1/dashboard/cells/todo").get_json()["data"]["drafts"] == 1   # brouillard ancien

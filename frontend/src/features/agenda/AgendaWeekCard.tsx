@@ -8,7 +8,7 @@ import { AppLink } from "../../app/navigation";
 import { IconTile } from "../../components/IconTile";
 import { MoneyText } from "../../components/Money";
 import { formatDate } from "../../lib/format";
-import { SignalRow } from "../dashboard/AttentionCard";
+import { SignalRow } from "../dashboard/cells/AttentionCard";
 import { AGENDA_KEY, type SummaryLine, type WeeklySummary } from "./types";
 
 const COUNTS: { key: keyof WeeklySummary["counts"]; label: string; tone: string }[] = [

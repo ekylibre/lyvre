@@ -35,3 +35,42 @@ test("exploitation au micro-BA : recettes et dépenses par catégorie agricole",
   await page.getByRole("tab", { name: "Micro-BA" }).click();
   await expect(page.getByText("Bénéfice forfaitaire")).toBeVisible();
 });
+
+test("menu réduit d'une exploitation : 8 entrées, « Toutes les fonctions », pages hors menu accessibles", async ({ page }) => {
+  // Lot MN1 (design_tableau_de_bord_parametrable.md § 6.2, FR-8 à FR-12).
+  await login(page, "Exploitation A E2E", "/");
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  const nav = page.getByRole("navigation");
+  for (const label of ["Tableau de bord", "Écritures", "Banque", "Ventes", "Achats", "Échéancier", "Éditions comptables",
+    "Documents", "Toutes les fonctions"]) {
+    await expect(nav.getByText(label, { exact: true }).first()).toBeVisible();
+  }
+  await expect(nav.getByText("Configuration", { exact: true })).toHaveCount(0);
+  await expect(nav.getByText("Immobilisations", { exact: true })).toHaveCount(0);
+
+  // Une adresse hors menu reste accessible (FR-11) et marque « Toutes les fonctions » (FR-12).
+  await page.goto("/assets/");
+  await expect(page.getByRole("heading", { name: "Immobilisations" }).first()).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Toutes les fonctions" })).toHaveAttribute("data-active", "true");
+
+  // Épingler une entrée l'ajoute aux favoris du menu ; la retirer l'enlève.
+  await page.goto("/fonctions");
+  await page.getByRole("textbox", { name: "Rechercher une fonction" }).fill("immobilisations");
+  await page.getByRole("button", { name: "Épingler « Immobilisations » dans le menu" }).click();
+  await expect(nav.getByRole("link", { name: "Immobilisations" })).toBeVisible();
+  await page.reload();
+  await expect(nav.getByRole("link", { name: "Immobilisations" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Rechercher une fonction" }).fill("immobilisations");
+  await page.getByRole("button", { name: "Retirer « Immobilisations » des favoris" }).click();
+  await expect(nav.getByRole("link", { name: "Immobilisations" })).toHaveCount(0);
+
+  // Récit 5 : « fermage » n'est pas dans le menu ; la recherche le trouve, on l'ouvre et on l'épingle.
+  await page.getByRole("textbox", { name: "Rechercher une fonction" }).fill("fermage");
+  await page.getByRole("link", { name: "Révision d'un fermage ou d'un loyer" }).click();
+  await expect(page).toHaveURL(/\/outils\/fermage/);
+  await page.goto("/fonctions");
+  await page.getByRole("textbox", { name: "Rechercher une fonction" }).fill("fermage");
+  await page.getByRole("button", { name: "Épingler « Révision d'un fermage ou d'un loyer » dans le menu" }).click();
+  await expect(nav.getByRole("link", { name: "Révision d'un fermage ou d'un loyer" })).toBeVisible();
+  await page.getByRole("button", { name: "Retirer « Révision d'un fermage ou d'un loyer » des favoris" }).click();
+});

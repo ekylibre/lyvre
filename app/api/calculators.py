@@ -6,6 +6,7 @@ from flask import jsonify, request
 
 from app.services import calculators
 from app.services.calculators import CHART_LABELS, CalculatorError, Context
+from app.services.dashboard import calculator_memory
 from app.tenant import current_instance
 
 from . import ApiError, bp, invalid, json_body
@@ -54,15 +55,18 @@ def calculators_detail(code):
 
 @bp.route("/calculators/<code>", methods=["POST"])
 def calculators_compute(code):
-    """`{values: {clé: valeur}, origins?: {clé: origine}}` : résultat, détail, paramètres et texte à copier."""
+    """`{values: {clé: valeur}, origins?: {clé: origine}}` : résultat, détail, paramètres et texte à copier. Les valeurs
+    d'un calcul réussi sont mémorisées pour l'utilisateur (dernière simulation, lot TB4)."""
     module = _module(code)
     body = json_body()
     origins = body.get("origins") if isinstance(body.get("origins"), dict) else {}
+    raw = body.get("values") or {}
     try:
-        return jsonify(result=calculators.run(module, body.get("values") or {},
-                                              {k: str(v)[:200] for k, v in origins.items()}))
+        result = calculators.run(module, raw, {k: str(v)[:200] for k, v in origins.items()})
     except CalculatorError as exc:
         if exc.status == 422:
             raise invalid(exc.message, exc.field) from None
         code = {409: "conflict", 503: "unavailable"}.get(exc.status, "not_found")
         raise ApiError(code, exc.message, status=exc.status) from None
+    calculator_memory.remember(module, raw, result)          # lot TB4 : cellule « calculette » du tableau de bord
+    return jsonify(result=result)

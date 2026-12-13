@@ -14,10 +14,10 @@ from sqlalchemy import func
 
 from app.access import accessible_instances, permissions, role_for
 from app.extensions import db
-from app.menu_config import build_nav
+from app.menu_config import build_nav, essential_keys, link_keys
 from app.models import Instance, SyncJob, User
 from app import demo, demo_altcha, environment, version
-from app.services import external_config, password_reset, sirene
+from app.services import external_config, nav_favorites, password_reset, sirene
 from app.services.instance_access import MIN_PASSWORD
 
 from . import ApiError, bp, json_body
@@ -47,7 +47,7 @@ def _resolve_nav(menus):
         if "items" in menu:
             entry["items"] = _resolve_nav(menu["items"])
         else:
-            entry["url"] = url_for(menu["endpoint"])
+            entry["url"] = url_for(menu["endpoint"], **menu.get("endpoint_args", {}))
             if menu.get("also"):                       # lot NV2 : onglets rattachés à l'entrée
                 entry["also_urls"] = [url_for(e) for e in menu["also"]]
         resolved.append(entry)
@@ -75,6 +75,25 @@ def _delivery_nav(nav: list[dict], role) -> list[dict]:
         return out
 
     return keep(nav)
+
+
+def _raw_nav(inst, role) -> list[dict]:
+    """Arbre de menu_config filtré pour l'instance et le rôle (endpoints, pas encore d'URL)."""
+    return build_nav(chart=inst.chart, is_admin=role == "admin", bookkeeping=inst.bookkeeping, features=_features(inst))
+
+
+def _nav_payload(inst, role) -> dict:
+    """`nav` (arbre complet : palette, « Toutes les fonctions »), `nav_essential` et `nav_favorites` (lot MN1, design §
+    6.3). Livreur : son arbre réduit, sans menu essentiel ni favoris (`nav_essential` à null)."""
+    from app.models.instance_membership import ROLE_DELIVERY
+    if inst is None:
+        return {"nav": [], "nav_essential": None, "nav_favorites": []}
+    raw = _raw_nav(inst, role)
+    nav = _delivery_nav(_resolve_nav(raw), role)
+    if role == ROLE_DELIVERY:
+        return {"nav": nav, "nav_essential": None, "nav_favorites": []}
+    return {"nav": nav, "nav_essential": essential_keys(raw, inst.chart),
+            "nav_favorites": nav_favorites.read(inst, link_keys(raw))}
 
 
 def preferences_of(user) -> dict:
@@ -159,7 +178,8 @@ def _ekylibre_accounts() -> bool:
 def session_payload() -> dict:
     """Utilisateur, instance, menus, préférences et jeton CSRF (vide si non connecté)."""
     if not current_user.is_authenticated:
-        return {"user": None, "instance": None, "instances": [], "nav": [], "admin_links": [],
+        return {"user": None, "instance": None, "instances": [], "nav": [], "nav_essential": None, "nav_favorites": [],
+                "admin_links": [],
                 "role": None, "permissions": permissions(None), "preferences": {},
                 "app": version.info(), "demo": demo.session_info(), "sso": _sso(), "csrf_token": generate_csrf()}
     inst = getattr(g, "current_instance", None) or _current_instance()
@@ -178,9 +198,7 @@ def session_payload() -> dict:
                      if inst else None),
         "instances": [{"id": i.id, "label": i.label} for i in accessible_instances(current_user)],
         "role": role, "permissions": permissions(role),
-        "nav": _delivery_nav(_resolve_nav(build_nav(chart=inst.chart, is_admin=role == "admin", bookkeeping=inst.bookkeeping,
-                                                    features=_features(inst))), role)
-        if inst else [],
+        **_nav_payload(inst, role),
         # Menu de l'utilisateur (en-tête) : administration réservée aux admins.
         "admin_links": ([{"label": "Utilisateurs", "url": url_for("users.index")},
                          {"label": "Instances", "url": url_for("instances.index")},
@@ -371,6 +389,27 @@ def update_preferences():
     current_user.preferences = encoded
     db.session.commit()
     return jsonify(preferences=merged)
+
+
+@bp.route("/me/nav-favorites", methods=["PUT"])
+@login_required
+def update_nav_favorites():
+    """Favoris du menu pour la structure courante (lot MN1, FR-10) : entrées du menu de l'utilisateur seulement."""
+    body = json_body()
+    keys = body.get("nav_favorites")
+    if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+        raise ApiError("validation_error", "Liste de favoris attendue.", status=422,
+                       fields={"nav_favorites": "Liste des clés d'entrées du menu."})
+    if len(set(keys)) > nav_favorites.MAX_FAVORITES:
+        raise ApiError("validation_error", "Trop de favoris.", status=422,
+                       fields={"nav_favorites": f"{nav_favorites.MAX_FAVORITES} favoris au plus."})
+    inst = g.current_instance
+    allowed = link_keys(_raw_nav(inst, g.instance_role))
+    unknown = sorted({k for k in keys if k not in allowed})
+    if unknown:
+        raise ApiError("validation_error", "Entrée de menu inconnue.", status=422,
+                       fields={"nav_favorites": f"Entrées inconnues : {', '.join(unknown)}."})
+    return jsonify(nav_favorites=nav_favorites.save(inst, keys))
 
 
 def job_payload(job: SyncJob) -> dict:

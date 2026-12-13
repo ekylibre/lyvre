@@ -651,8 +651,8 @@ Structure, onglet Facturation (`/configuration/organization?tab=billing`). API :
 | POST | `/api/v1/sales/sync` | Synchronisation des ventes Qonto (tâche de fond, lecture seule côté Qonto) : clients et produits rattachés ou importés, devis et factures créés dans Qonto importés (factures comptabilisées), statuts, PDF ; périmètre Ventes requis |
 | POST | `/api/v1/sales/<id>/to-invoice` | Brouillon de facture reprenant le devis (lignes, textes, « Devis D-… » en référence) ; le devis devient « facturé » (il redevient accepté si ce brouillon est supprimé) |
 
-`PATCH /api/v1/fiscal-years/<id>` accepte aussi `vat_on_receipts`. `GET /api/v1/dashboard` renvoie `sales`
-(CA facturé HT de l'exercice, encours clients, échues).
+`PATCH /api/v1/fiscal-years/<id>` accepte aussi `vat_on_receipts`. Le tableau de bord en tire les cellules
+`invoiced`, `receivables` et `overdue` (CA facturé HT de l'exercice, encours clients, échues).
 
 ## Rapprochement bancaire (`/reconciliation/`)
 
@@ -806,13 +806,19 @@ Pages de la SPA : `/customer-invoices/` (filtres ci-dessous), `/customer-invoice
 
 ## Tableau de bord (`/`)
 
-Page de la SPA (`?fy_id=`, exercice le plus récent par défaut) ; `GET /api/v1/dashboard` renvoie :
-- `stats` : ventes de l'exercice (caisse Odoo et factures Odoo hors caisse), adhésions de
-  l'exercice (HelloAsso ou caisse), résultat courant (exploitation et financier, selon le plan de
-  l'instance), versements Stancer ;
-- `monthly` : par mois, produits (7x) / charges (6x) / net, ventes (70x, caisse, factures Odoo),
-  solde bancaire cumulé fin de mois (base = transactions antérieures à l'exercice), en euros ;
-- `recent_entries` : les 10 dernières écritures.
+Page de la SPA (`?fy_id=`), composée de **cellules** par utilisateur et par structure (lots TB1 à TB5,
+claudedocs/design_tableau_de_bord_parametrable.md) :
+
+| Méthode | URL | Description |
+|---------|-----|-------------|
+| GET | `/api/v1/dashboard/layout` | Tableau de l'utilisateur (défaut du référentiel et du rôle s'il n'en a pas), catalogue des cellules disponibles, exercices |
+| PUT | `/api/v1/dashboard/layout` | Enregistre le tableau `{layout: {version, cells}}` (30 cellules au plus ; 422 avec `fields`) |
+| DELETE | `/api/v1/dashboard/layout` | Revient au tableau par défaut |
+| GET | `/api/v1/dashboard/cells/<type>` | Données d'une cellule (`?fy_id=` et ses réglages) ; `data` nul : rien à montrer ; 404 si indisponible |
+| GET | `/api/v1/dashboard/settings-options` | Listes des réglages : comptes, emprunts, activités, campagnes, calculettes |
+| PUT | `/api/v1/me/nav-favorites` | Favoris du menu réduit (clés de `nav`, 30 au plus) |
+
+L'ancien `GET /api/v1/dashboard` est retiré (lot TB5). Les clés d'API n'ont pas accès au tableau de bord.
 
 Graphiques **Mantine Charts** (résultat : barres et courbe ; ventes : barres ; solde : aire).
 ---

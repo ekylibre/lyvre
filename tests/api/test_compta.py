@@ -159,16 +159,16 @@ def test_balance_ledger_and_cdr(client, base):
 
 
 def test_dashboard(client, base):
+    """Tableau de bord par cellules (lot TB5 : l'ancien `GET /dashboard` est retiré)."""
     _entry(base)
-    body = client.get("/api/v1/dashboard").get_json()
-    assert body["meta"]["fiscal_year"]["label"] == "Courant"
-    assert set(body["stats"]) == {"total_sales_cents", "new_members", "resultat_courant_cents", "total_payouts_cents"}
-    assert body["stats"]["resultat_courant_cents"] == -4200
-    february = next(m for m in body["monthly"] if m["month"] == f"02/{date.today().year}")
+    assert client.get("/api/v1/dashboard").status_code == 404
+    assert client.get("/api/v1/dashboard/layout").get_json()["meta"]["fiscal_year"]["label"] == "Courant"
+    assert client.get("/api/v1/dashboard/cells/result").get_json()["data"] == {"cents": -4200}
+    monthly = client.get("/api/v1/dashboard/cells/chart_result").get_json()["data"]["monthly"]
+    february = next(m for m in monthly if m["month"] == f"02/{date.today().year}")
     assert february["charges"] == 42.0 and february["net"] == -42.0
-    assert "recent_entries" not in body                                     # retiré du tableau de bord (lot DB1)
 
 
 def test_dashboard_without_fiscal_year(client):
-    body = client.get("/api/v1/dashboard").get_json()
-    assert body["stats"] is None and body["meta"]["fiscal_years"] == []
+    assert client.get("/api/v1/dashboard/layout").get_json()["meta"]["fiscal_years"] == []
+    assert client.get("/api/v1/dashboard/cells/result").get_json()["data"] is None

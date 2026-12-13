@@ -28,12 +28,17 @@ PUBLIC_ENDPOINTS = {"api.login", "api.logout", "api.password_forgot", "api.passw
 
 # Écritures permises en lecture seule (expert-comptable) : session et préférences personnelles.
 READ_ONLY_ALLOWED = {"api.login", "api.logout", "api.select_instance", "api.update_preferences",
+                     # Favoris du menu (lot MN1) : réglage personnel, pas une écriture comptable.
+                     "api.update_nav_favorites",
+                     # Tableau de bord paramétrable (lot TB2) : sa disposition est un réglage personnel.
+                     "api.dashboard_layout_save", "api.dashboard_layout_reset",
                      # Assistant Claude (lot AG9b) : conversations seulement, sans outil de proposition.
                      "api.assistant_conversation_create", "api.assistant_conversation_delete", "api.assistant_ask",
                      "api.assistant_proposal_update",
                      "api.notifications_mark_read", "api.change_password", "api.password_forgot",
                      "api.password_reset_check", "api.password_reset",
-                     # Calculettes (lot AG12) : un calcul n'écrit rien.
+                     # Calculettes (lot AG12) : un calcul n'écrit rien en comptabilité ; il mémorise seulement la
+                     # dernière simulation de l'utilisateur (lot TB4, user_settings).
                      "api.calculators_compute",
                      # Clés d'API (lot AK1) : chacun révoque les siennes.
                      "api.api_keys_revoke",
@@ -57,6 +62,8 @@ DELIVERY_ALLOWED = {
     "api.customer_orders_prepare_delivery", "api.customer_orders_due", "api.customer_orders_confirm_batch",
     "api.sales_form_options",
     "api.support_ticket_create",
+    # Tableau de bord (lot TB1) : le catalogue ne propose au livreur que ses livraisons.
+    "api.dashboard_layout", "api.dashboard_cell",
 }
 # Routes des ventes permises au livreur pour une commande client seulement (saisie, accusé de commande, envoi).
 DELIVERY_ORDER_ENDPOINTS = {"api.sales_detail", "api.sales_pdf", "api.sales_send_one"}
@@ -246,7 +253,7 @@ def register_api(app):
 # Routes are attached to ``bp`` by these modules (import for side effects).
 from . import (  # noqa: E402,F401
     access, activity_report, agent, api_keys, assets, brevo, data_import, associate_expenses, associates, bank_accounts, bank_statements,
-    budgets, calculators, cash, cash_forecast, chart, coop_statements, customer_orders, data_mode, deliveries, demo_load, documents, ekylibre, entities, entries, ereporting, fiscal_years,
+    budgets, calculators, cash, cash_forecast, chart, coop_statements, customer_orders, dashboard, data_mode, deliveries, demo_load, documents, ekylibre, entities, entries, ereporting, fiscal_years,
     impact, imports, lettering,
     instances, integrations, journals, leases, loans, lookups, members, notifications, odoo, organization, payouts,
     products, projects, purchases, receipts, reconciliation, regulatory, reports, rules, sales, search, session,

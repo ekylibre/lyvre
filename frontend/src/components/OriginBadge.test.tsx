@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../test/render";
-import { agentSignalHref } from "../features/dashboard/AttentionCard";
+import { agentSignalHref } from "../features/dashboard/cells/AttentionCard";
 import { OriginBadge } from "./OriginBadge";
 
 describe("saisies par clé d'API", () => {
