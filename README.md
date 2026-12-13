@@ -15,7 +15,7 @@ Hébergé chez vous.
 
 **[lyvre.org](https://lyvre.org)** · **[Essayer la démo](https://demo.lyvre.org)** · [Installer](#démarrage-rapide)
 
-<!-- version -->[![Version 2026.12.4](https://img.shields.io/badge/version-2026.12.4-2f6b4f)](CHANGELOG.md)<!-- /version -->
+<!-- version -->[![Version 2026.12.5](https://img.shields.io/badge/version-2026.12.5-2f6b4f)](CHANGELOG.md)<!-- /version -->
 [![Site lyvre.org](https://img.shields.io/badge/site-lyvre.org-2f6b4f)](https://lyvre.org)
 [![Licence AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-2f6b4f)](LICENSE)
 [![Auto-hébergé](https://img.shields.io/badge/auto--h%C3%A9berg%C3%A9-Docker-3a4440)](doc/docker.md)
@@ -323,6 +323,10 @@ Nouveautés), sur [lyvre.org/nouveautes](https://lyvre.org/nouveautes/) (avec un
 [CHANGELOG.md](CHANGELOG.md), actions requises à la mise à jour en tête. Les dernières :
 
 <!-- news -->
+- **2026.12.5 — Tableau de bord à votre main** (13/12/2026)
+  - Calculettes au tableau de bord — ajoutez une cellule par calculette.
+  - Nouvelles cellules du tableau de bord — trésorerie (un compte ou tous), TVA due, stocks, aides PAC de la campagne, emprunts (restant dû et prochaine échéance) et marges par activité.
+  - Tableau de bord à votre main — « Modifier » permet d'ajouter, retirer, déplacer et redimensionner les cellules du tableau de bord (glisser-déposer, flèches sur téléphone, clavier).
 - **2026.12.4 — Invitations par Ekylibre** (12/12/2026)
   - Inviter sur la plateforme Ekylibre — « Donner un accès » crée au besoin le compte Ekylibre de la personne et lui envoie l'invitation (vérifier l'adresse, choisir son mot de passe).
   - ⚠️ Hébergeur — sur la plateforme Ekylibre, réglez BILLING_ACCESS_API_KEY (ak_test_ en recette, ak_live_ en production, sinon Lyvre refuse de démarrer) pour que « Donner un accès » passe par billing.
@@ -336,10 +340,6 @@ Nouveautés), sur [lyvre.org/nouveautes](https://lyvre.org/nouveautes/) (avec un
   - Pièces justificatives des écritures — un PDF ou une photo se joint à une écriture depuis sa fiche, même validée ou d'un exercice clôturé, sans rien changer aux montants.
   - Pièces en masse — Écritures › « Déposer des pièces » rattache des fichiers ou des archives zip aux écritures de l'exercice d'après leur nom, qui reprend la référence de pièce (F123.pdf, F123-2.pdf…).
   - Éditions comptables — chaque édition (balance, grand livre, bilan, compte de résultat, SIG, biens vivants) s'exporte en PDF, Excel, LibreOffice ou CSV, avec l'en-tête officiel, la pagination et les…
-- **2026.11.6 — Comptabilité agricole et sociétés** (18/11/2026)
-  - Facturation électronique — l'écran e-reporting indique la date à laquelle l'émission et l'e-reporting deviennent obligatoires pour l'entreprise : 1er septembre 2026 pour une grande entreprise ou une…
-  - Accès API et serveur MCP — Configuration › Accès API crée des clés par usage (par exemple « Aiffel — saisie terrain »), rattachées à un membre de la structure et jamais plus puissantes que son rôle…
-  - ⚠️ Accès API et MCP — APP_BASE_URL doit être l'adresse publique HTTPS (elle donne l'adresse du serveur MCP) et le proxy doit transmettre l'en-tête Authorization vers /mcp et /api/v1.
 
 Toutes les versions : [CHANGELOG.md](CHANGELOG.md) · [lyvre.org/nouveautes](https://lyvre.org/nouveautes/)
 <!-- /news -->
