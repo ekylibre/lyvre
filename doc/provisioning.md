@@ -20,6 +20,7 @@ Code : `app/provisioning/` (jeton, comptes, opérations, jeu d'exemple, export e
 | `PROVISIONING_CLIENT` | client Keycloak de billing (`azp`) | `billing-provisioning` |
 | `OIDC_JWKS_URL` | clés publiques du realm | `<issuer>/protocol/openid-connect/certs` |
 | `EXPORT_SIGNING_KEY` | clé des liens de téléchargement des exports | `SECRET_KEY` |
+| `ASSISTANT_PLATFORM_API_KEY` | clé de l'API Claude fournie par la plateforme, **seulement** aux Instances dont billing a activé l'assistant (recette) | absent |
 
 Le realm suit `APP_ENVIRONMENT` : `…/realms/ekylibre-dev` en recette, `…/realms/ekylibre-farm` en
 production ; un autre realm arrête Lyvre au démarrage (`app/environment.py`). Un jeton ou une
@@ -124,6 +125,32 @@ plus aucun accès de ses membres (connexion, choix d'instance, API), rien n'est 
 Chiffres agrégés, sans libellé ni montant ; connexions des membres de l'Instance (mot de passe ou
 Keycloak) ; `storage_bytes` : base (avec WAL) et pièces jointes.
 
+`counters` porte aussi l'assistant Claude (nombres à plat, aucun texte de conversation) :
+`assistant_messages_total`, `assistant_messages_month` (questions des utilisateurs), `assistant_users_30d`
+(utilisateurs distincts), `assistant_input_tokens_total`, `assistant_output_tokens_total`,
+`assistant_cache_read_tokens_total`, `assistant_cache_write_tokens_total`, `assistant_cost_cents_total`,
+`assistant_cost_cents_month` (centimes d'euro, aux prix donnés par billing ; `0` sans assistant de la
+plateforme) et `assistant_cap_cents` (plafond mensuel ; `0` : assistant non fourni par la plateforme).
+
+### `GET` et `PATCH /accounts/{farm_id}/assistant`
+
+Assistant Claude fourni par la plateforme (recette) :
+
+```json
+{"platform": true, "monthly_cap_cents": 500, "prices_version": "2026-12-15",
+ "prices": {"claude-haiku-5-5": {"input": 9.2, "output": 46, "cache_write": 11.5, "cache_read": 0.92}}}
+```
+
+- `prices` : centimes d'euro par million de jetons et par modèle (table tenue par billing) ; un modèle
+  absent est compté au prix le plus élevé de la table ;
+- l'Instance utilise alors `ASSISTANT_PLATFORM_API_KEY` ; l'écran Intégrations montre « fournie par
+  Ekylibre », en lecture seule, et l'intégration ne se désactive pas ;
+- coût du mois civil ≥ `monthly_cap_cents` : l'assistant (et la pré-rédaction de l'annexe) refuse les
+  nouvelles questions jusqu'au 1er du mois ou jusqu'à un plafond relevé ; le quota en jetons de
+  l'Instance s'applique en plus ;
+- `{"platform": false}` retire le réglage. Réponse : `{"platform", "monthly_cap_cents", "prices_version",
+  "key_available"}` (jamais la clé). `PATCH /accounts/{farm_id}` sur `quotas` garde ce réglage.
+
 ### `GET /accounts/{farm_id}/members`
 
 ```json
@@ -212,6 +239,21 @@ Archive `.zip` (l'en-tête `x-content-sha256` et le champ `sha256` portent son e
 
 `{"import_id", "farm_id", "state", "counts", "error", "finished_at"}` ; `counts` se compare aux
 `counts` du manifeste de l'export.
+
+## Reprise d'une sauvegarde Ekylibre (recette)
+
+1. `PUT /uploads` : corps brut (`application/zip`, `Content-Length` obligatoire, 4 Go au plus) →
+   `201 {"upload_id", "size", "sha256"}`. Écrit par morceaux dans `<instance>/provisioning-uploads/`,
+   contrôlé (zip lisible contenant un `.sql`, sinon `422`) ; un dépôt inutilisé est effacé après 48 h.
+2. `POST /accounts` avec `"restore": {"upload_id": "…"}` (exclusif avec `import`) → `202 {…,
+   "restore_job_id"}` (`Location: /jobs/{id}`). L'Instance créée, l'archive rejoint son dossier de reprise
+   (celui de l'écran Imports › Sauvegarde Ekylibre) et la tâche `restore_ekylibre` enchaîne l'analyse et,
+   sans point bloquant, la reprise (réglages par défaut de l'écran). Rejeu : même tâche.
+3. `GET /jobs/{id}` : `result.outcome` vaut `imported` (`stats`, `notes` ; `data_mode = real`, archive
+   retirée) ou `blocked` (`blocking`, `checks` : libellés ; archive gardée). Le rapport se lit dans
+   l'écran de reprise de l'Instance.
+4. `POST /accounts/{farm_id}/restore` (`{}` ou `{"upload_id"}`) : relance sur l'archive déposée ; `409`
+   si l'Instance a déjà des données réelles ou n'a pas d'archive.
 
 ## Purge
 

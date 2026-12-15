@@ -123,7 +123,12 @@ def patch_account(account: ProvisioningAccount, patch: dict) -> dict:
     if "options" in patch:
         account.options = json.dumps(patch["options"])
     if "quotas" in patch:
-        account.quotas = json.dumps(patch["quotas"])
+        quotas = dict(patch["quotas"])
+        kept = account.quotas_dict().get("assistant")      # réglé par PATCH …/assistant, pas ici
+        quotas.pop("assistant", None)
+        if kept is not None:
+            quotas["assistant"] = kept
+        account.quotas = json.dumps(quotas)
     account.updated_at = datetime.utcnow()
     db.session.commit()
     clear_engine_cache(account.instance_id)
@@ -162,6 +167,8 @@ def account_usage(account: ProvisioningAccount) -> dict:
     members = [m.user for m in inst.memberships]
     logins = [u.last_login_at for u in members if u.last_login_at]
     now = datetime.utcnow()
+    from . import assistant as platform
+
     counters = {}
     with get_tenant_engine(inst).connect() as conn:
         for name, query in COUNTERS.items():
@@ -169,6 +176,11 @@ def account_usage(account: ProvisioningAccount) -> dict:
                 counters[name] = int(conn.execute(text(query)).scalar() or 0)
             except Exception:  # noqa: BLE001 — table absente d'un ancien schéma : compteur omis
                 counters[name] = None
+        try:
+            counters.update(platform.usage_counters(conn, platform.of_account(account), now))
+        except Exception:  # noqa: BLE001 — tables de l'assistant absentes d'un ancien schéma : compteurs omis
+            current_app.logger.warning("[provisioning] compteurs de l'assistant illisibles (ferme %s)",
+                                       account.farm_id[:8])
     last_export = None
     from app.models.provisioning import ProvisioningJob
     job = (db.session.query(ProvisioningJob).filter_by(farm_id=account.farm_id, kind="export", state="done")

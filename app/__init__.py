@@ -30,7 +30,7 @@ def create_app(config_name=None):
     def _large_uploads():
         """Sauvegardes Ekylibre avec pièces (lot RE6) : limite relevée avant la lecture du formulaire (CSRF)."""
         from flask import request
-        if request.path == "/api/v1/imports/ekylibre/upload":
+        if request.path in ("/api/v1/imports/ekylibre/upload", "/api/v1/provisioning/uploads"):
             from .services.ekylibre.restore import MAX_UPLOAD
             request.max_content_length = MAX_UPLOAD + 1024 * 1024
         elif request.path == "/mcp" or request.path.startswith("/api/v1/agent/"):

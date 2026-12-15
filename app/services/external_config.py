@@ -190,7 +190,16 @@ def server_locked(service: str, key: str | None = None) -> bool:
     if not has_app_context():
         return False
     keys = [key] if key else [k for (s, k) in SERVER_LOCKED if s == service]
-    return any(current_app.config.get(SERVER_LOCKED.get((service, k), "")) for k in keys)
+    return any(current_app.config.get(SERVER_LOCKED.get((service, k), "")) or platform_provided(service, k)
+               for k in keys)
+
+
+def platform_provided(service: str, key: str) -> bool:
+    """Clé fournie par la plateforme à cette Instance (assistant activé par billing en recette)."""
+    if (service, key) != ("assistant", "api_key"):
+        return False
+    from app.provisioning import assistant as platform
+    return platform.provided_key() is not None
 
 
 def get(service: str, key: str) -> str | None:
@@ -200,7 +209,11 @@ def get(service: str, key: str) -> str | None:
     if cache_key in cache:
         return cache[cache_key]
     if server_locked(service, key):
-        cache[cache_key] = current_app.config.get(SERVER_LOCKED[cache_key])
+        if not current_app.config.get(SERVER_LOCKED.get(cache_key, "")):
+            from app.provisioning import assistant as platform
+            cache[cache_key] = platform.provided_key()
+        else:
+            cache[cache_key] = current_app.config.get(SERVER_LOCKED[cache_key])
         return cache[cache_key]
 
     value = None
@@ -232,9 +245,9 @@ def is_configured(service: str) -> bool:
 
 
 def source(service: str, key: str) -> str:
-    """Return 'server' (imposé par le .env), 'db', 'env', or 'none' for diagnostics in the UI."""
+    """Return 'server' (imposé par le .env), 'platform' (fourni par Ekylibre), 'db', 'env', or 'none'."""
     if server_locked(service, key):
-        return "server"
+        return "server" if current_app.config.get(SERVER_LOCKED.get((service, key), "")) else "platform"
     row = (
         db.session.query(ExternalConnection)
         .filter_by(service=service, key=key)

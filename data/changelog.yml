@@ -2,7 +2,17 @@
 # « Nouveautés ». Ajouter les entrées sous « next », puis `python scripts/release.py publish`.
 # kind : new | improved | fixed | action ; structure : asso | sci (absent : toutes) ;
 # text : pour l'utilisateur ; tech : précision pour CHANGELOG.md seulement.
-next: []
+next:
+- kind: new
+  text: Essais préparés par Ekylibre — une instance d'essai peut arriver avec votre sauvegarde Ekylibre déjà reprise,
+    et avec l'assistant Claude fourni par Ekylibre (clé non modifiable, plafond mensuel affiché dans Intégrations ›
+    Assistant Claude ; au plafond, l'assistant revient le 1er du mois).
+  tech: provisioning PUT /uploads, POST /accounts restore.upload_id → tâche restore_ekylibre (analyse puis reprise),
+    POST /accounts/{farm_id}/restore ; GET/PATCH /accounts/{farm_id}/assistant (ProvisioningAccount.quotas.assistant,
+    ASSISTANT_PLATFORM_API_KEY, source « platform ») ; compteurs assistant_* dans /usage ; doc/provisioning.md.
+- kind: action
+  text: Hébergeur — en recette, réglez ASSISTANT_PLATFORM_API_KEY pour que l'assistant fourni par Ekylibre fonctionne
+    dans les instances où billing l'active ; rien à faire ailleurs.
 versions:
 - version: 2026.12.5
   date: 2026-12-13

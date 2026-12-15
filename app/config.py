@@ -78,6 +78,8 @@ class Config:
     # Assistant Claude (lot AG9b, AGD26) : clé du serveur ; présente, elle prime sur la clé des instances
     # et l'intégration est active, son réglage de clé en lecture seule.
     ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+    # Assistant fourni par la plateforme (recette) : clé réservée aux Instances que billing active.
+    ASSISTANT_PLATFORM_API_KEY = os.environ.get("ASSISTANT_PLATFORM_API_KEY", "")
 
 
 def _flag(name: str, default: bool) -> bool:

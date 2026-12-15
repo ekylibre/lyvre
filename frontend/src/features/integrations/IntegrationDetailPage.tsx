@@ -22,12 +22,14 @@ const SYNC_LABELS: Record<string, string> = { done: "Terminée", failed: "En éc
 
 function placeholder(f: Field) {
   if (f.source === "server") return "•••••••• (clé du serveur)";
+  if (f.source === "platform") return "•••••••• (fournie par Ekylibre)";
   if (f.secret && f.source !== "none") return "•••••••• (enregistré)";
   return f.env_value ?? f.help;
 }
 
 function hint(f: Field) {
   if (f.source === "server") return "Fournie par la configuration du serveur (.env) : non modifiable ici.";
+  if (f.source === "platform") return "Fournie par Ekylibre pour cette instance, avec un plafond mensuel : non modifiable ici.";
   if (f.secret && f.source === "db") return "Laisser vide pour garder la valeur enregistrée.";
   if (f.secret && f.source === "env") return "Repli .env actif : laisser vide pour le garder.";
   if (f.env_value) return "Valeur du .env utilisée tant que ce champ est vide.";
@@ -89,9 +91,10 @@ export default function IntegrationDetailPage() {
                   const common = {
                     label: <>{f.label}{f.source === "db" && <Text span size="xs" c="var(--lv-lichen)"> (en base)</Text>}
                       {f.source === "env" && <Text span size="xs" c="dimmed"> (repli .env)</Text>}
-                      {f.source === "server" && <Text span size="xs" c="dimmed"> (serveur)</Text>}</>,
+                      {f.source === "server" && <Text span size="xs" c="dimmed"> (serveur)</Text>}
+                      {f.source === "platform" && <Text span size="xs" c="dimmed"> (Ekylibre)</Text>}</>,
                     withAsterisk: f.required, placeholder: placeholder(f), description: hint(f),
-                    value: values[f.key] ?? "", disabled: clear.includes(f.key) || f.source === "server",
+                    value: values[f.key] ?? "", disabled: clear.includes(f.key) || f.source === "server" || f.source === "platform",
                     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValues({ ...values, [f.key]: e.currentTarget.value }),
                   };
                   return (
@@ -122,7 +125,7 @@ export default function IntegrationDetailPage() {
             <Group justify="space-between" mb="sm">
               <Text>Intégration <b>{v.enabled ? "activée" : "désactivée"}</b></Text>
               {!demo && <Button size="compact-md" variant="default" loading={toggle.isPending} disabled={data.item.server_locked}
-                title={data.item.server_locked ? "Activée par la configuration du serveur (.env)" : undefined}
+                title={data.item.server_locked ? "Activée par la configuration du serveur ou fournie par Ekylibre" : undefined}
                 onClick={() => toggle.mutate(!v.enabled, { onSuccess: toggled })}>{v.enabled ? "Désactiver" : "Activer"}</Button>}
             </Group>
             {v.last_check ? (

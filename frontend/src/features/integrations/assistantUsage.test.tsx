@@ -16,4 +16,13 @@ describe("Usage de l'assistant", () => {
     expect(await screen.findByText("claude-haiku-5-5")).toBeInTheDocument();
     expect(screen.getByText(/quota mensuel/)).toBeInTheDocument();
   });
+
+  it("assistant fourni par Ekylibre : plafond mensuel en euros", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((() => Promise.resolve(new Response(JSON.stringify({ item: {
+      month: "2026-12", used_tokens: 0, quota_tokens: null, left_tokens: null, cost_usd: 0, models: [],
+      platform: { cap_cents: 500, cost_cents: 500 } } }), { status: 200 }))) as typeof globalThis.fetch);
+    renderWithProviders(<AssistantUsage />);
+    expect(await screen.findByText(/fourni par Ekylibre/)).toBeInTheDocument();
+    expect(screen.getByText(/Plafond atteint/)).toBeInTheDocument();
+  });
 });
