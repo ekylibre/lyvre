@@ -20,6 +20,7 @@ from sqlalchemy import func
 
 from app.extensions import db
 from app.models import AssistantConversation, AssistantMessage
+from app.provisioning import assistant as platform
 from app.services.assistant import corpus, prompt, settings, tools
 
 MAX_TOOL_TURNS = 8
@@ -46,6 +47,9 @@ def acquire(instance_key: str) -> bool:
 def release(instance_key: str) -> None:
     with _LOCK:
         _ACTIVE[instance_key] = max(_ACTIVE.get(instance_key, 1) - 1, 0)
+
+
+PLATFORM_CAP_REACHED = "Plafond mensuel de l'assistant atteint : il revient le 1er du mois."
 
 
 class AssistantError(Exception):
@@ -84,7 +88,7 @@ def month_report(today: date | None = None) -> dict:
     used = month_usage(today)
     return {"month": f"{today:%Y-%m}", "used_tokens": used, "quota_tokens": quota or None,
             "left_tokens": None if not quota else max(quota - used, 0), "models": models,
-            "cost_usd": round(sum(m["cost_usd"] for m in models), 4)}
+            "cost_usd": round(sum(m["cost_usd"] for m in models), 4), "platform": platform.month_view(today)}
 
 
 def quota_left() -> int | None:
@@ -146,6 +150,9 @@ def ask(conversation: AssistantConversation, text: str, page: dict | None, role:
     left = quota_left()
     if left is not None and left <= 0:
         yield {"type": "error", "message": "Quota mensuel de l'assistant atteint (Configuration › Intégrations)."}
+        return
+    if platform.cap_reached():
+        yield {"type": "error", "message": PLATFORM_CAP_REACHED}
         return
     if not conversation.messages:
         conversation.title = text[:80]

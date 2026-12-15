@@ -234,6 +234,9 @@ def draft(fy: FiscalYear, keys: list[str], chart: str, user_id: int, instance_ke
     left = loop.quota_left()
     if left is not None and left <= 0:
         raise AnnexError("Quota mensuel de l'assistant atteint (Configuration › Intégrations).", 429)
+    from app.provisioning import assistant as platform
+    if platform.cap_reached():
+        raise AnnexError(loop.PLATFORM_CAP_REACHED, 429)
     if not loop.acquire(instance_key):
         raise AnnexError("L'assistant est déjà occupé pour cette instance : réessayez dans un instant.", 429)
     try:

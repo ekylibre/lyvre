@@ -49,6 +49,7 @@ services:
       SIRENE_API_KEY: ${SIRENE_API_KEY:-}
       LEXICON_API_KEY: ${LEXICON_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ASSISTANT_PLATFORM_API_KEY: ${ASSISTANT_PLATFORM_API_KEY:-}
       # Plateforme Ekylibre (lot L4, doc/provisioning.md) : connexion par le compte Ekylibre et provisioning
       # par billing. Émetteur du realm de l'environnement (…/realms/ekylibre-dev en recette), vérifié au
       # démarrage avec APP_ENVIRONMENT ; vide : fermés. PASSWORD_LOGIN=admin : mot de passe réservé à

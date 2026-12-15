@@ -17,7 +17,7 @@ from flask import current_app
 from app.extensions import db
 from app.models.provisioning import ProvisioningJob
 
-KINDS = ("sample_load", "sample_clear", "export", "import", "purge")
+KINDS = ("sample_load", "sample_clear", "export", "import", "purge", "restore_ekylibre")
 
 # Opération → fonction (app, farm_id, params) -> résultat JSON ; branchées par les modules (sample, archive, purge).
 HANDLERS: dict[str, Callable] = {}
