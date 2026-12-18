@@ -369,5 +369,8 @@ pour la facture électronique, Gunicorn dans une image Docker unique.
 
 ## Licence
 
-[GNU Affero General Public License v3.0](LICENSE) — vous pouvez utiliser, modifier et héberger
-Lyvre ; une version modifiée proposée en ligne doit publier son code source.
+[GNU Affero General Public License v3.0](LICENSE), version 3 seulement (`AGPL-3.0-only`) — vous pouvez utiliser, modifier et héberger
+Lyvre ; une version modifiée proposée en ligne doit publier son code source,
+par exemple en réglant `LYVRE_SOURCE_URL` sur son propre dépôt (lien « Code source » du menu utilisateur).
+
+Contribuer : chaque contributeur extérieur accepte une fois l'[accord de contribution](CLA.md) d'Ekylibre SAS, demandé par un robot sur sa première pull request. Il permet à Ekylibre SAS de défendre la licence pour tout le code de Lyvre.
