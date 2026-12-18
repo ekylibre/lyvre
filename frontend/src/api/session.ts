@@ -168,7 +168,7 @@ export interface Session {
   admin_links: { label: string; url: string }[];
   preferences: Preferences;
   /** Version de Lyvre (data/changelog.yml) et commit déployé s'il est connu (lot R1). */
-  app?: { version: string; commit: string };
+  app?: { version: string; commit: string; source?: string };
   /** Services du serveur : Sirene si la clé de l'INSEE est configurée (lot G3). */
   services?: { sirene: boolean };
   /** Démonstration publique (LYVRE_DEMO) : identifiants partagés, bandeau ; absent ou null sinon. */

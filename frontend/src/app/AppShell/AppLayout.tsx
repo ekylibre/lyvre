@@ -10,7 +10,7 @@ import {
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { spotlight } from "@mantine/spotlight";
 import {
-  ArrowLeftRight, Bot, ChevronDown, Eye, KeyRound, LayoutGrid, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles,
+  ArrowLeftRight, Bot, ChevronDown, Code, Eye, KeyRound, LayoutGrid, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles,
   Sun,
 } from "lucide-react";
 import symbolInverse from "../../assets/lyvre-symbole-inverse.svg";
@@ -351,6 +351,11 @@ function UserMenu() {
           <Menu.Item key={link.url} component={AppLink} href={link.url}>{link.label}</Menu.Item>
         ))}
         <Menu.Divider />
+        {app?.source && (
+          <Menu.Item component="a" href={app.source} target="_blank" rel="noopener" leftSection={<Code size={16} />}>
+            Code source (AGPL-3.0)
+          </Menu.Item>
+        )}
         <Menu.Item leftSection={<LogOut size={16} />}
           onClick={() => logout.mutate(undefined, { onSuccess: () => window.location.assign("/login") })}>
           Se déconnecter

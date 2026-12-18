@@ -97,7 +97,20 @@ def test_session_reports_the_version(app, login_as, monkeypatch):
     assert login_as().get("/api/v1/session").get_json()["app"]["version"] == version.version()
     anonymous = app.test_client().get("/api/v1/version")
     assert anonymous.status_code == 200
-    assert anonymous.get_json() == {"version": version.version(), "commit": "a1b2c3d4e5f6"}
+    assert anonymous.get_json() == {"version": version.version(), "commit": "a1b2c3d4e5f6",
+                                    "source": "https://github.com/ekylibre/lyvre/tree/a1b2c3d4e5f6"}
+
+
+def test_source_url_points_to_the_running_code(monkeypatch):
+    """AGPL, article 13 : chaque utilisateur peut obtenir le source de la version qui tourne."""
+    monkeypatch.delenv("APP_COMMIT", raising=False)
+    monkeypatch.delenv("LYVRE_SOURCE_URL", raising=False)
+    assert version.source_url() == "https://github.com/ekylibre/lyvre"
+    monkeypatch.setenv("APP_COMMIT", "a1b2c3d4e5f6a7b8")
+    monkeypatch.setenv("LYVRE_SOURCE_URL", "https://codeberg.org/ferme/lyvre/")
+    assert version.source_url() == "https://codeberg.org/ferme/lyvre/tree/a1b2c3d4e5f6"
+    monkeypatch.setenv("LYVRE_SOURCE_URL", "https://example.org/sources/lyvre.tar.gz")
+    assert version.source_url() == "https://example.org/sources/lyvre.tar.gz"
 
 
 def test_published_hides_next_and_technical_notes():

@@ -46,8 +46,25 @@ def commit() -> str:
     return (os.environ.get("APP_COMMIT") or "").strip()[:12]
 
 
+#: Dépôt du code source publié (article 13 de l'AGPL). Une version modifiée hébergée doit pointer vers
+#: son propre dépôt par `LYVRE_SOURCE_URL`.
+DEFAULT_SOURCE_URL = "https://github.com/ekylibre/lyvre"
+
+
+def source_url() -> str:
+    """Adresse du code source de la version qui tourne, proposée à chaque utilisateur (AGPL, article 13).
+
+    Sur GitHub, GitLab ou Codeberg, l'adresse vise le commit déployé quand il est connu.
+    """
+    base = ((os.environ.get("LYVRE_SOURCE_URL") or "").strip() or DEFAULT_SOURCE_URL).rstrip("/")
+    sha = commit()
+    if sha and re.match(r"^https://(github\.com|gitlab\.com|codeberg\.org)/[^/]+/[^/]+$", base):
+        return f"{base}/tree/{sha}"
+    return base
+
+
 def info() -> dict:
-    return {"version": version(), "commit": commit()}
+    return {"version": version(), "commit": commit(), "source": source_url()}
 
 
 def published() -> list[dict]:
