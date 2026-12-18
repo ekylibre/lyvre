@@ -21,6 +21,9 @@ WORKDIR /repo/site
 RUN npm run build
 
 FROM nginx:1.31.2-alpine
-COPY docker/site.nginx.conf /etc/nginx/conf.d/default.conf
+# Gabarit : CONTACT_UPSTREAM est remplacé au démarrage (Eyona : http://site-contact:5000).
+ENV CONTACT_UPSTREAM=http://contact:5000
+RUN rm /etc/nginx/conf.d/default.conf
+COPY docker/site.nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /repo/site/dist /usr/share/nginx/html
 EXPOSE 80
