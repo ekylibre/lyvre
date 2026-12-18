@@ -122,6 +122,22 @@ Service en place : projet Dokploy « Lyvre », service Compose `site` (composeId
 est autorisée dans Brevo (Sécurité › IP autorisées). Pas de liste Brevo pour les contacts du site
 (`BREVO_CONTACT_LIST_ID` non renseigné, choix du 18/11/2026).
 
+### Sur Eyona (migration de décembre 2026)
+
+Le site rejoint la plateforme Eyona, dans le projet Dokploy `demo-lyvre`, à côté de la démo.
+
+- **Image** : l'application Dokploy `lyvre-site-image` construit `docker/site.Dockerfile` et la pousse sur
+  `registry.ekylibre.farm`.
+- **Pile** : le compose `lyvre-site`, en mode Stack, déploie `docker/compose.site.stack.yml`. Il ne contient qu'un
+  service, `site`. Les domaines `lyvre.org` et `www.lyvre.org` pointent vers lui, sur le port 80.
+- **Formulaire** : le nginx relaie `/api/contact` vers `${CONTACT_UPSTREAM}`, avec l'en-tête `X-Contact-Site: lyvre`.
+  - Sur Eyona, `CONTACT_UPSTREAM=http://site-contact:5000` : c'est le service commun (`ekylibre-supervision/site-contact`).
+    Il envoie par le relais SMTP d'Eyona vers `contact-lyvre@ekylibre.com`, et Zammad en fait un ticket du groupe
+    Contact, étiqueté `lyvre`.
+  - Par défaut, `CONTACT_UPSTREAM` vaut `http://contact:5000`. C'est l'ancien service Brevo de
+    `docker-compose.site.yml`, gardé jusqu'à la bascule DNS.
+- **Après la bascule** : retirer `docker-compose.site.yml` et `site/contact/`, et révoquer la clé Brevo.
+
 Essai local (Docker) :
 
 ```bash
