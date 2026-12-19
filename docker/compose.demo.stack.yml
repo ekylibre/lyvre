@@ -54,7 +54,9 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 180s
+      # Le conteneur charge la démo avant de démarrer gunicorn : 4 min 30 en décembre 2026 avec deux
+      # exercices saisis (demo-data 2026.12.3, N-1 et N par l'API). 180 s le faisaient tuer juste avant.
+      start_period: 600s
     deploy:
       replicas: 1
       update_config:
@@ -63,7 +65,7 @@ services:
         # Une nouvelle image qui ne démarre pas : Swarm revient à l'empreinte précédente
         # (reconstruction nocturne des démos, ek-demo-refresh dans ekylibre-supervision).
         failure_action: rollback
-        monitor: 300s
+        monitor: 660s   # au-delà de start_period : un chargement qui échoue est vu avant la fin
       rollback_config:
         order: stop-first
       restart_policy:
