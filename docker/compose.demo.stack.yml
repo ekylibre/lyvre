@@ -60,6 +60,12 @@ services:
       update_config:
         # Une seule démo à la fois : deux conteneurs ne se partagent pas le cache.
         order: stop-first
+        # Une nouvelle image qui ne démarre pas : Swarm revient à l'empreinte précédente
+        # (reconstruction nocturne des démos, ek-demo-refresh dans ekylibre-supervision).
+        failure_action: rollback
+        monitor: 300s
+      rollback_config:
+        order: stop-first
       restart_policy:
         condition: any
       resources:
