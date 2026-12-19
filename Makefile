@@ -1,5 +1,5 @@
-# Vérification locale complète (pas de CI : le build de production est fait
-# par Dokploy à partir du Dockerfile).
+# Vérification locale complète. La CI GitHub (.github/workflows/ci.yml) lance les tests Python et le
+# chargement de la dernière version de demo-data ; le build de production reste celui de Dokploy (Dockerfile).
 .PHONY: check front-install front-check front-build test e2e dev-front docker-build captures site-install site site-dev site-check
 
 PYTHON ?= .venv/bin/python

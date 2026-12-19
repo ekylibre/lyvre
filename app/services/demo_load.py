@@ -1,6 +1,6 @@
 """Démo unifiée GAEC JOULIN (demo.lyvre.org, lot W4) : chargement depuis ekylibre/demo-data.
 
-Le jeu (partie `lyvre/`, format `lyvre-demo/1`) est daté comme si la campagne en cours était l'année de référence
+Le jeu (partie `lyvre/`, formats `lyvre-demo/1` et `lyvre-demo/2`) est daté comme si la campagne en cours était l'année de référence
 (2026). Au chargement, toutes les dates sont décalées de `année du jour (Paris) − année de référence` (le 29 février
 devient le 28) et ce qui tombe après aujourd'hui est écarté : une démo chargée en mars ne montre ni facture de
 juillet ni règlement à venir.
@@ -10,11 +10,16 @@ juillet ni règlement à venir.
 1. **Archive** : clone local (`path`) ou archive de l'étiquette GitHub (`ref`, `latest` = dernière version
    publiée), gardée en cache ; chaque fichier de `lyvre/` est vérifié contre les SHA-256 du manifeste.
 2. **Base à part** `tenants/gaec-joulin.db.part`, inscrite comme instance de chargement le temps du travail :
-   profil, exercices N-2 (import FEC, historique) et N-1 (à-nouveaux puis écritures), comme le jeu d'essai agricole
-   (`scripts/agri_fixtures/load.py`) ; puis l'exercice N par l'API JSON, comme un utilisateur : tiers, catalogue,
+   profil et exercices repris d'un FEC, comme le jeu d'essai agricole (`scripts/agri_fixtures/load.py`) : N-2 et
+   N-1 au format 1, N-2 seul au format 2. Puis les exercices saisis (`entered_years` puis `current_year` du profil :
+   `n1/` puis `n/` au format 2, `n/` seul au format 1) par l'API JSON, comme un utilisateur : tiers, catalogue,
    ventes émises et encaissées, bons de livraison facturés, achats comptabilisés et réglés, immobilisations, aides,
-   inventaire d'ouverture, écritures diverses.
-3. **Contrôle** : résultat des exercices FEC égal à `expected.json`, pièces de N toutes chargées.
+   écritures diverses. Avant d'ouvrir un exercice, le précédent reçoit son inventaire de clôture (`n/stock.json`)
+   et, s'il a été saisi, ses dotations aux amortissements, puis il est clos (provisoirement) et ses à-nouveaux
+   ouvrent le suivant. Les règlements datés de l'exercice suivant (facture de décembre payée en janvier) attendent
+   son ouverture.
+3. **Contrôle** : résultat des exercices FEC égal à `expected.json`, pièces de chaque exercice saisi toutes
+   chargées.
 4. **Remplacement** : la base remplace l'ancienne d'un seul renommage ; l'instance `gaec-joulin` est mise à jour,
    le visiteur de la démo et le compte de service de Duke (`duke@demo.ekylibre.org`, expert-comptable, clé d'API
    `LYVRE_DEMO_SERVICE_KEY` recréée à l'identique) en sont membres. En cas d'échec, l'ancienne base reste.
@@ -36,11 +41,12 @@ import tarfile
 import tempfile
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-FORMAT = "lyvre-demo/1"
+FORMAT = "lyvre-demo/2"
+FORMATS = ("lyvre-demo/1", "lyvre-demo/2")   # le 1 tant que la dernière version publiée de demo-data l'utilise
 SLUG = "gaec-joulin"
 STAGING_SLUG = "gaec-joulin-chargement"
 SERVICE_EMAIL = "duke@demo.ekylibre.org"
@@ -49,6 +55,7 @@ TAG = re.compile(r"^[\w.-]{1,64}$")
 PARIS = ZoneInfo("Europe/Paris")
 # Colonnes de dates d'un FEC (AAAAMMJJ) : EcritureDate, PieceDate, DateLet, ValidDate.
 FEC_DATE_COLUMNS = (3, 9, 14, 15)
+CENT = Decimal("0.01")
 
 
 class DemoLoadError(Exception):
@@ -164,8 +171,8 @@ def read_bundle(root: Path, ref: str | None = None) -> Bundle:
     manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8")) or {}
     part = (manifest.get("contents") or {}).get("lyvre") or {}
     fmt = str(part.get("format") or "")
-    if fmt.split(".")[0] != FORMAT:
-        raise DemoLoadError(f"Format de la partie lyvre/ : {fmt or 'absent'}, {FORMAT} attendu.")
+    if fmt.split(".")[0] not in FORMATS:
+        raise DemoLoadError(f"Format de la partie lyvre/ : {fmt or 'absent'}, {' ou '.join(FORMATS)} attendu.")
     hashes = part.get("sha256") or {}
     for name in ("profile.json", "expected.json"):
         if name not in hashes:
@@ -324,6 +331,27 @@ class Pieces:
         self.products: dict[str, int] = {}
         self.accounts: dict[str, dict] = {}
         self.fit = 0
+        self.folder = "n"                    # dossier de l'exercice saisi en cours (n1/, n/)
+        self.year_end: date | None = None    # fin de cet exercice : un règlement plus tardif attend le suivant
+        self.deferred: list = []
+
+    def _defer(self, day: date, action) -> bool:
+        """Règlement daté après l'exercice en cours : gardé pour après l'ouverture du suivant."""
+        if self.year_end is not None and day > self.year_end:
+            self.deferred.append(action)
+            return True
+        return False
+
+    def run_deferred(self):
+        actions, self.deferred = self.deferred, []
+        for action in actions:
+            action()
+
+    def _json(self, name: str, default=None):
+        path = self.bundle.lyvre / self.folder / name
+        if default is not None and not path.exists():
+            return default
+        return json.loads(path.read_text(encoding="utf-8"))
 
     # -- outils
     def account(self, code: str) -> dict:
@@ -401,14 +429,19 @@ class Pieces:
             self.products[p["article"]] = item["id"]
             self.out.add("products")
 
-    def _date_draft(self, sale_id: int, day: date):
-        """Brouillon créé depuis les bons, daté du jour de la facture du jeu (et non d'aujourd'hui)."""
+    def _date_draft(self, sale_id: int, day: date, piece: dict):
+        """Brouillon créé depuis les bons, daté du jour de la facture du jeu (et non d'aujourd'hui), au prix de la
+        facture du jeu (et non à celui du catalogue : le prix des récoltes change d'une année à l'autre)."""
         from app.extensions import db
         from app.models import Sale
         from app.services import sale_entry
 
         sale = db.session.get(Sale, sale_id)
         sale.issue_date = day
+        price = _cents(piece["lines"][0]["unit_price"])
+        rate = int(Decimal(piece["lines"][0]["vat_rate"]) * 100)
+        for line in sale.lines:
+            line.unit_price_cents, line.vat_rate_bp = price, rate
         sale.vat_mode = sale_entry.vat_mode_for(day)
         if getattr(sale, "due_date", None) is not None:
             sale.due_date = day + timedelta(days=30)
@@ -418,6 +451,8 @@ class Pieces:
     def _settle_sale(self, sale_id: int, piece: dict):
         payment = piece.get("payment")
         if not payment or not self.clock.past(payment["date"]):
+            return
+        if self._defer(self.clock.day(payment["date"]), lambda: self._settle_sale(sale_id, piece)):
             return
         options = self.api.call("GET", f"/sales/{sale_id}/payment-options")
         due = options["due_cents"]
@@ -432,8 +467,7 @@ class Pieces:
     def sales(self):
         self.bank()   # compte bancaire des encaissements (créé au besoin)
         notes = {}
-        path = self.bundle.lyvre / "n" / "deliveries.json"
-        for note in json.loads(path.read_text(encoding="utf-8")) if path.exists() else []:
+        for note in self._json("deliveries.json", []):
             if not self.clock.past(note["date"]):
                 self.out.skip("deliveries")
                 continue
@@ -445,7 +479,7 @@ class Pieces:
             self.api.call("POST", f"/delivery-notes/{item['id']}/deliver")
             notes[note["id"]] = item["id"]
             self.out.add("deliveries")
-        for piece in self.bundle.json("n/sales.json"):
+        for piece in self._json("sales.json"):
             if not self.clock.past(piece["date"]):
                 self.out.skip("sales")
                 continue
@@ -455,7 +489,7 @@ class Pieces:
                 if len(ids) != len(piece["deliveries"]):
                     raise DemoLoadError(f"Vente {piece['ref']} : bons de livraison manquants.")
                 sale_id = self.api.call("POST", "/delivery-notes/invoice", {"ids": ids})["item"]["id"]
-                self._date_draft(sale_id, date.fromisoformat(issue_date))
+                self._date_draft(sale_id, date.fromisoformat(issue_date), piece)
             else:
                 sale_id = self.api.call("POST", "/sales", {
                     "entity_id": self.entities[piece["entity"]], "issue_date": issue_date,
@@ -468,8 +502,8 @@ class Pieces:
             self._settle_sale(sale_id, piece)
 
     def purchases(self):
-        assets_by_purchase = {a["purchase"]: a for a in self.bundle.json("n/assets.json") if a.get("purchase")}
-        for piece in self.bundle.json("n/purchases.json"):
+        assets_by_purchase = {a["purchase"]: a for a in self._json("assets.json") if a.get("purchase")}
+        for piece in self._json("purchases.json"):
             if not self.clock.past(piece["date"]):
                 self.out.skip("purchases")
                 if piece["id"] in assets_by_purchase:
@@ -480,21 +514,30 @@ class Pieces:
                 continue
             rows = []
             for line in piece["lines"]:
-                untaxed = Decimal(str(line["quantity"])) * Decimal(line["unit_price"])
-                rows.append({"account_code": line["account"], "label": line["label"], "untaxed": f"{untaxed:.2f}",
+                # Arrondis du jeu (demodata.emit_lyvre) : HT de la ligne au centime, TVA calculée sur ce HT, au
+                # demi supérieur ; sinon le total des lignes s'écarte d'un centime du TTC de la facture.
+                untaxed = (Decimal(str(line["quantity"])) * Decimal(line["unit_price"])).quantize(CENT, ROUND_HALF_UP)
+                rows.append({"account_code": line["account"], "label": line["label"], "untaxed": f"{untaxed}",
                              "vat_rate": line["vat_rate"],
-                             "vat": f"{(untaxed * Decimal(line['vat_rate']) / 100).quantize(Decimal('0.01'))}"})
+                             "vat": f"{(untaxed * Decimal(line['vat_rate']) / 100).quantize(CENT, ROUND_HALF_UP)}"})
             body = {"entity_id": self.entities[piece["entity"]], "invoice_number": piece.get("invoice_number") or piece["ref"],
                     "issue_date": self.clock.iso(piece["date"]), "total": piece["total"], "untaxed": piece["untaxed"],
                     "tax": piece["tax"], "rows": rows, "confirm_duplicate": True}
             purchase_id = self.api.call("POST", "/purchases", body)["item"]["id"]
             self.out.add("purchases")
-            payment = piece.get("payment")
-            if payment and self.clock.past(payment["date"]):
-                txn = self.bank_line(self.clock.day(payment["date"]), -_cents(payment["amount"]),
-                                     f"PRLV {piece['entity']} {piece.get('invoice_number') or piece['ref']}")
-                self.api.call("POST", f"/purchases/{purchase_id}/payments", {"bank_transaction_id": txn})
-                self.out.add("purchase_payments")
+            self._pay_purchase(purchase_id, piece)
+
+    def _pay_purchase(self, purchase_id: int, piece: dict):
+        payment = piece.get("payment")
+        if not payment or not self.clock.past(payment["date"]):
+            return
+        day = self.clock.day(payment["date"])
+        if self._defer(day, lambda: self._pay_purchase(purchase_id, piece)):
+            return
+        txn = self.bank_line(day, -_cents(payment["amount"]),
+                             f"PRLV {piece['entity']} {piece.get('invoice_number') or piece['ref']}")
+        self.api.call("POST", f"/purchases/{purchase_id}/payments", {"bank_transaction_id": txn})
+        self.out.add("purchase_payments")
 
     def _entry(self, journal: str, day: date, label: str, lines: list[tuple[str, int, int]]) -> dict:
         return self.api.call("POST", "/entries", {
@@ -522,15 +565,22 @@ class Pieces:
                 "acquisition_cents": _cents(asset["amount"]), "method": asset["method"],
                 "duration_months": int(asset["duration_years"]) * 12, "notes": f"Réf. {asset['code']}"})
             self.out.add("assets")
+        self._pay_investment(piece, label, total)
+
+    def _pay_investment(self, piece: dict, label: str, total: int):
         payment = piece.get("payment")
-        if payment and self.clock.past(payment["date"]):
-            self._entry("BQ", self.clock.day(payment["date"]), f"Règlement {label}",
-                        [("404", total, 0), ("512", 0, total)])
-            self.out.add("purchase_payments")
+        if not payment or not self.clock.past(payment["date"]):
+            return
+        day = self.clock.day(payment["date"])
+        if self._defer(day, lambda: self._pay_investment(piece, label, total)):
+            return
+        self._entry("BQ", day, f"Règlement {label}", [("404", total, 0), ("512", 0, total)])
+        self.out.add("purchase_payments")
 
     def assets(self, opening: date):
-        """Immobilisations antérieures à N : fiche avec le cumul d'amortissements au 31/12/N-1 (déjà au bilan)."""
-        for a in self.bundle.json("n/assets.json"):
+        """Immobilisations antérieures au premier exercice saisi : fiche avec le cumul d'amortissements à la veille
+        de son ouverture (déjà au bilan)."""
+        for a in self._json("assets.json"):
             if a.get("purchase"):
                 continue
             in_service = self.clock.iso(a["in_service"])
@@ -550,7 +600,7 @@ class Pieces:
 
         schemes = {s["key"]: s for s in aid_service.schemes()}
         bq = self.journal("BQ")
-        for a in self.bundle.json("n/aids.json"):
+        for a in self._json("aids.json"):
             scheme = schemes.get(a.get("scheme") or "other")
             if scheme is None:
                 raise DemoLoadError(f"Aide {a['label']} : dispositif {a.get('scheme')!r} inconnu de Lyvre.")
@@ -587,10 +637,11 @@ class Pieces:
         return {"id": account.id, "code": account.code}
 
     def stock(self, previous_fy: dict):
-        """Inventaire d'ouverture de N = inventaire de clôture de N-1 (cheptel, récoltes non vendues)."""
+        """Inventaire d'ouverture de l'exercice saisi = inventaire de clôture du précédent (cheptel, récoltes non
+        vendues), quand le jeu le donne (au format 2, celui de N-2 est dans son FEC)."""
         from app.services.stock_inventory import UNIT_NAMES
 
-        for s in self.bundle.json("n/stock.json"):
+        for s in self._json("stock.json", []):
             unit = UNIT_NAMES.get(s.get("unit") or "", UNIT_NAMES.get((s.get("unit") or "").lower(), "unit"))
             self.api.call("POST", f"/fiscal-years/{previous_fy['id']}/stock/lines", {
                 "account_code": s["account"], "label": s["label"], "quantity": str(s["quantity"]),
@@ -599,7 +650,7 @@ class Pieces:
 
     def entries(self):
         journals: dict[str, dict] = {}
-        for e in self.bundle.json("n/entries.json"):
+        for e in self._json("entries.json"):
             if not self.clock.past(e["date"]):
                 self.out.skip("entries")
                 continue
@@ -627,8 +678,9 @@ def _shifted_copy(bundle: Bundle, clock: Clock, target: Path) -> dict:
         for key in ("start", "end", "first_entry"):
             if fy.get(key):
                 fy[key] = clock.iso(fy[key])
-    for key in ("start", "end"):
-        profile["current_year"][key] = clock.iso(profile["current_year"][key])
+    for year in [*profile.get("entered_years", []), profile["current_year"]]:
+        for key in ("start", "end"):
+            year[key] = clock.iso(year[key])
     (target / "profile.json").write_text(json.dumps(profile, ensure_ascii=False), encoding="utf-8")
     return profile
 
@@ -651,32 +703,54 @@ def _check_fec(bundle: Bundle, profile: dict) -> None:
                 raise DemoLoadError(f"{fy['file']} : résultat {int(got) / 100:.2f} € au lieu de {int(want) / 100:.2f} €.")
 
 
-def _open_current_year(previous_id: int) -> None:
-    """Exercice N-1 en clôture provisoire (étapes ignorées : historique repris d'un FEC), puis à-nouveaux de N."""
+def _open_next_year(previous_id: int, entered: bool) -> None:
+    """Exercice précédent clos (provisoirement), puis à-nouveaux de l'exercice suivant. Les étapes de clôture sont
+    ignorées avec un motif : historique repris d'un FEC, ou exercice saisi par le chargement (dotations et
+    inventaire passés juste avant). L'exercice N-2 importé au format 2 est déjà clos par l'import."""
     from app.extensions import db
     from app.models import FiscalYear
+    from app.models.fiscal_year import FY_OPEN
     from app.services import closing
 
     previous = db.session.get(FiscalYear, previous_id)
     for fy in FiscalYear.query:   # GAEC au réel (profil `vat_regime`) : assujetti, TVA sur les débits (biens)
         fy.vat_liable, fy.vat_on_receipts = True, False
     db.session.flush()
-    for step in closing.decided_before_close():
-        closing.set_step(previous, step, "skipped", note="Historique repris du jeu de démonstration (FEC).")
-    closing.close_provisional(previous)
+    if previous.status == FY_OPEN:
+        note = ("Exercice saisi par le chargement du jeu de démonstration." if entered
+                else "Historique repris du jeu de démonstration (FEC).")
+        for step in closing.decided_before_close():
+            closing.set_step(previous, step, "skipped", note=note)
+        closing.close_provisional(previous)
     closing.generate_opening(previous, create_next=True)
     for fy in FiscalYear.query:
         fy.vat_liable, fy.vat_on_receipts = True, False
     db.session.commit()
 
 
-def _check_pieces(bundle: Bundle, out: Loaded) -> None:
-    expected = bundle.json("expected.json").get("n") or {}
-    for kind in ("sales", "purchases", "aids", "entries", "deliveries"):
-        if kind in expected:
-            got = out.counts.get(kind, 0) + out.skipped.get(kind, 0)
-            if got != expected[kind]:
-                raise DemoLoadError(f"lyvre/n/{kind}.json : {got} pièce(s) traitée(s), {expected[kind]} attendue(s).")
+def _check_pieces(bundle: Bundle, by_folder: dict[str, Loaded]) -> None:
+    expected = bundle.json("expected.json")
+    for folder, got_out in by_folder.items():
+        want = expected.get(folder) or {}
+        for kind in ("sales", "purchases", "aids", "entries", "deliveries"):
+            if kind in want:
+                got = got_out.counts.get(kind, 0) + got_out.skipped.get(kind, 0)
+                if got != want[kind]:
+                    raise DemoLoadError(f"lyvre/{folder}/{kind}.json : {got} pièce(s) traitée(s), {want[kind]} attendue(s).")
+
+
+def _entered_years(profile: dict) -> list[dict]:
+    """Exercices saisis, dans l'ordre : `entered_years` (format 2) puis l'exercice en cours."""
+    return [*profile.get("entered_years", []), {"dir": "n", **profile["current_year"]}]
+
+
+def _diff(after: Loaded, before: Loaded) -> Loaded:
+    out = Loaded()
+    for kind, n in after.counts.items():
+        out.counts[kind] = n - before.counts.get(kind, 0)
+    for kind, n in after.skipped.items():
+        out.skipped[kind] = n - before.skipped.get(kind, 0)
+    return out
 
 
 def _service_user(db, User):
@@ -807,19 +881,32 @@ def load(ref: str | None = None, path: str | None = None, today: date | None = N
                 inst = db.session.get(Instance, staging_id)
                 g.current_instance, g.tenant_engine = inst, get_tenant_engine(inst)
                 pieces = Pieces(api, bundle, clock, inst, out)
-                opening = date.fromisoformat(profile["current_year"]["start"])
-                previous_fy = pieces.fiscal_year(opening - timedelta(days=1))
                 pieces.organization(profile)
                 pieces.tiers()
                 pieces.catalog()
-                pieces.assets(opening)
-                pieces.stock(previous_fy)
-                _open_current_year(previous_fy["id"])
-                pieces.sales()
-                pieces.purchases()
-                pieces.aids()
-                pieces.entries()
-            _check_pieces(bundle, out)
+                by_folder: dict[str, Loaded] = {}
+                previous_entered = False
+                for k, year in enumerate(_entered_years(profile)):
+                    opening = date.fromisoformat(year["start"])
+                    previous_fy = pieces.fiscal_year(opening - timedelta(days=1))
+                    pieces.folder = year["dir"]
+                    before = Loaded(counts=dict(out.counts), skipped=dict(out.skipped))
+                    if k == 0:
+                        pieces.assets(opening)   # registre repris au premier exercice saisi
+                    if previous_fy["status"] == "open":
+                        pieces.stock(previous_fy)
+                    if previous_entered:
+                        api.call("POST", f"/fiscal-years/{previous_fy['id']}/closing/depreciation")
+                    _open_next_year(previous_fy["id"], entered=previous_entered)
+                    pieces.year_end = date.fromisoformat(year["end"])
+                    pieces.run_deferred()
+                    pieces.sales()
+                    pieces.purchases()
+                    pieces.aids()
+                    pieces.entries()
+                    by_folder[year["dir"]] = _diff(out, before)
+                    previous_entered = True
+            _check_pieces(bundle, by_folder)
     except BaseException:
         with app.app_context():
             db.session.rollback()

@@ -1,9 +1,10 @@
 """Démo unifiée GAEC JOULIN (lot W4, app/services/demo_load.py) : décalage des dates, chargement complet depuis une
 copie du jeu (tests/fixtures/demo-data), remplacement tout-ou-rien, clé de Duke sur le MCP, routes de rechargement."""
 import json
+import os
 import smtplib
 import sqlite3
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,10 @@ from app.extensions import db
 from app.models import Instance, InstanceMembership, User
 from app.services import demo_load
 
-FIXTURE = Path(__file__).parent / "fixtures" / "demo-data"
+# Envoi HTTP d'origine, pris avant que la garde de la démonstration ne coupe les services externes.
+REAL_SEND = requests.Session.send
+FIXTURE = Path(__file__).parent / "fixtures" / "demo-data"          # format lyvre-demo/2 (demo-data 2026.12.3)
+FIXTURE_V1 = Path(__file__).parent / "fixtures" / "demo-data-v1"    # format lyvre-demo/1 (jusqu'à 2026.12.2)
 SERVICE_KEY = "lyv_dukedemo01_" + "s" * 43
 ADMIN_TOKEN = "t" * 40
 
@@ -82,17 +86,33 @@ def _result(db_path: Path, start: str) -> int:
             "WHERE f.start_date = ? AND (a.code LIKE '6%' OR a.code LIKE '7%')", (start,)).fetchone()[0]
 
 
+def _sum(db_path: Path, start: str, prefix: str) -> int:
+    with sqlite3.connect(db_path) as conn:
+        return conn.execute(
+            "SELECT COALESCE(SUM(l.credit_cents - l.debit_cents), 0) FROM journal_lines l "
+            "JOIN journal_entries e ON e.id = l.entry_id JOIN accounts a ON a.id = l.account_id "
+            "JOIN fiscal_years f ON f.id = e.fiscal_year_id WHERE f.start_date = ? AND a.code LIKE ? "
+            "AND e.source IS NOT 'opening'", (start, f"{prefix}%")).fetchone()[0]
+
+
+def _years(db_path: Path) -> dict[str, str]:
+    with sqlite3.connect(db_path) as conn:
+        return dict(conn.execute("SELECT label, status FROM fiscal_years ORDER BY start_date").fetchall())
+
+
 def test_full_load_then_failed_reload_keeps_the_base(demo_app, monkeypatch):
     summary = demo_load.load(path=str(FIXTURE), today=date(2026, 3, 15), app=demo_app)
     expected = json.loads((FIXTURE / "lyvre" / "expected.json").read_text("utf-8"))
     final = Path(demo_app.instance_path) / "tenants" / "gaec-joulin.db"
     assert final.exists() and not final.with_suffix(".db.part").exists()
     assert summary["delta"] == 0 and summary["service_key"] is True
-    # Au 15 mars : deux factures de lait, aucune récolte (bons et ventes de l'été écartés), tout le reste à venir.
-    assert summary["counts"]["sales"] == 2 and summary["skipped"]["deliveries"] == 5
-    assert summary["counts"]["fec_entries"] == expected["fec/FEC20241231.txt"]["entries"] + \
-        expected["fec/FEC20251231.txt"]["entries"]
-    assert _result(final, "2025-01-01") == expected["fec/FEC20251231.txt"]["result_cents"]
+    # Au 15 mars : N-1 saisi en entier (ventes, bons de l'été), N : deux factures de lait, aucune récolte (bons et
+    # ventes de l'été écartés), tout le reste à venir.
+    assert summary["counts"]["sales"] == expected["n1"]["sales"] + 2
+    assert summary["counts"]["deliveries"] == expected["n1"]["deliveries"]
+    assert summary["skipped"]["deliveries"] == expected["n"]["deliveries"]
+    assert summary["counts"]["fec_entries"] == expected["fec/FEC20241231.txt"]["entries"]
+    assert _result(final, "2024-01-01") == expected["fec/FEC20241231.txt"]["result_cents"]
 
     instance = db.session.query(Instance).filter_by(slug="gaec-joulin").one()
     assert db.session.query(Instance).filter_by(slug=demo_load.STAGING_SLUG).first() is None
@@ -135,6 +155,67 @@ def test_full_load_then_failed_reload_keeps_the_base(demo_app, monkeypatch):
     assert again["counts"] == summary["counts"] and final.stat().st_mtime_ns != before
     staging_ids = {i for (i,) in db.session.query(Instance.id)}
     assert all(m.instance_id in staging_ids for m in db.session.query(InstanceMembership))
+
+
+# Dates de M-8 (5 janvier, 15 mars, 1er juillet, 18 décembre), horloge réelle figée à ce jour-là : Lyvre refuse
+# un encaissement daté après le jour réel. 2027 décale tout d'un an.
+M8_DATES = ["01-05", "03-15", "07-01", "12-18"]
+
+
+def _check_loaded(final: Path, summary: dict, expected: dict, today: date) -> None:
+    n = today.year
+    years = _years(final)
+    assert list(years) == [str(n - 2), str(n - 1), str(n)]
+    assert years[str(n - 1)] == "provisional" and years[str(n)] == "open"
+    # Chiffre d'affaires de N-1 = factures de n1/ (au prix de chaque facture, TVA du jeu).
+    assert _sum(final, f"{n - 1}-01-01", "70") == round(float(expected["n1_totals"]["sales_untaxed"]) * 100)
+    # N a déjà des pièces le 5 janvier (achats de début d'année).
+    assert summary["counts"]["purchases"] > expected["n1"]["purchases"]
+
+
+@pytest.mark.parametrize("today", [date(2026, *map(int, d.split("-"))) for d in M8_DATES] + [date(2027, 1, 5)],
+                         ids=lambda d: d.isoformat())
+def test_load_at_any_date_shows_a_closed_entered_year(demo_app, today):
+    """Lot D2 (M-6) : à toute date, N-2 repris du FEC, N-1 saisi puis clos (ventes du jeu, inventaire), N ouvert ;
+    dès le 5 janvier, N a des pièces."""
+    time_machine = pytest.importorskip("time_machine")
+    with time_machine.travel(datetime(today.year, today.month, today.day, 10, tzinfo=demo_load.PARIS), tick=False):
+        summary = demo_load.load(path=str(FIXTURE), today=today, app=demo_app)
+    expected = json.loads((FIXTURE / "lyvre" / "expected.json").read_text("utf-8"))
+    _check_loaded(Path(demo_app.instance_path) / "tenants" / "gaec-joulin.db", summary, expected, today)
+    # Registre des immobilisations repris en N-1 (entièrement amorti dans le jeu : pas de dotation en N-1).
+    assert summary["counts"]["assets"] >= len(json.loads((FIXTURE / "lyvre" / "n1" / "assets.json").read_text("utf-8")))
+
+
+@pytest.mark.skipif(os.environ.get("LYVRE_DEMO_DATA_LATEST") != "1",
+                    reason="CI « demo-data » seulement : télécharge la dernière version publiée de ekylibre/demo-data")
+@pytest.mark.parametrize("day", M8_DATES)
+def test_latest_demo_data_release_loads(demo_app, day, tmp_path):
+    """M-2 : la dernière version publiée de demo-data se charge aux quatre dates de l'année courante."""
+    import time_machine
+
+    session = requests.Session()
+    session.send = REAL_SEND.__get__(session)
+
+    today = date(date.today().year, *map(int, day.split("-")))
+    bundle = demo_load.fetch_bundle("latest", cache=tmp_path / "cache", http=session)
+    with time_machine.travel(datetime(today.year, today.month, today.day, 10, tzinfo=demo_load.PARIS), tick=False):
+        summary = demo_load.load(path=str(bundle.root), today=today, app=demo_app)
+    expected = json.loads((bundle.lyvre / "expected.json").read_text("utf-8"))
+    if expected.get("format") == "lyvre-demo/2" or "n1" in expected:
+        _check_loaded(Path(demo_app.instance_path) / "tenants" / "gaec-joulin.db", summary, expected, today)
+
+
+def test_format_1_still_loads(demo_app):
+    """Tant que la dernière version publiée de demo-data est au format 1 : N-2 et N-1 repris du FEC."""
+    summary = demo_load.load(path=str(FIXTURE_V1), today=date(2026, 3, 15), app=demo_app)
+    expected = json.loads((FIXTURE_V1 / "lyvre" / "expected.json").read_text("utf-8"))
+    final = Path(demo_app.instance_path) / "tenants" / "gaec-joulin.db"
+    assert summary["counts"]["sales"] == 2 and summary["skipped"]["deliveries"] == 5
+    assert summary["counts"]["fec_entries"] == expected["fec/FEC20241231.txt"]["entries"] + \
+        expected["fec/FEC20251231.txt"]["entries"]
+    assert _result(final, "2025-01-01") == expected["fec/FEC20251231.txt"]["result_cents"]
+    assert _years(final)["2025"] == "provisional"
 
 
 def test_reload_routes(demo_app, monkeypatch):

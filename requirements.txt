@@ -22,6 +22,10 @@ pillow==12.*
 altcha==2.5.*
 pytest==8.3.*
 pytest-flask==1.3.*
+# Horloge figée des tests du chargeur de la démo (Lyvre refuse un encaissement daté après le jour réel).
+time-machine==3.*
+# Tests en parallèle dans la CI (pytest -n auto) : la suite dure près d'une heure sur un seul cœur.
+pytest-xdist==3.*
 google-analytics-data==0.18.*
 anthropic>=2.5,<3
 Authlib==1.*
