@@ -13,6 +13,11 @@ next:
 - kind: action
   text: Hébergeur — en recette, réglez ASSISTANT_PLATFORM_API_KEY pour que l'assistant fourni par Ekylibre fonctionne
     dans les instances où billing l'active ; rien à faire ailleurs.
+- kind: fixed
+  text: Synchronisation avec Odoo 19 — les ventes de caisse et les factures clients se synchronisent de nouveau ; elles
+    échouaient dès qu'un client était renseigné.
+  tech: champ mobile, retiré de res.partner dans Odoo 19, plus demandé (PARTNER_FIELDS de odoo_pos_sync et
+    odoo_invoice_sync) ; il n'était pas utilisé.
 versions:
 - version: 2026.12.5
   date: 2026-12-13
