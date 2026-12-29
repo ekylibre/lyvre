@@ -136,6 +136,7 @@ Le site rejoint la plateforme Eyona, dans le projet Dokploy `demo-lyvre`, à cô
     Contact, étiqueté `lyvre`.
   - Par défaut, `CONTACT_UPSTREAM` vaut `http://contact:5000`. C'est l'ancien service Brevo de
     `docker-compose.site.yml`, gardé jusqu'à la bascule DNS.
+- **Preuve anti-robot** : à l'envoi, la page demande un défi à `/api/contact/defi` et joint la solution (`src/lib/preuve.ts`, ALTCHA). Le formulaire demande donc JavaScript. `site-contact` l'exige pour les sites listés dans sa variable `CONTACT_ALTCHA_SITES`.
 - **Après la bascule** : retirer `docker-compose.site.yml` et `site/contact/`, et révoquer la clé Brevo.
 
 Essai local (Docker) :
