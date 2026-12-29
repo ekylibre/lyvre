@@ -33,7 +33,8 @@ PAYMENT_FIELDS = [
     "id", "pos_order_id", "name", "payment_method_id",
     "amount", "payment_date", "card_type", "transaction_id", "currency_id",
 ]
-PARTNER_FIELDS = ["id", "name", "email", "phone", "mobile"]
+# Pas de `mobile` : le champ n'existe plus dans Odoo 19 et le demander fait échouer toute la synchronisation.
+PARTNER_FIELDS = ["id", "name", "email", "phone"]
 
 
 def _to_cents(value):

@@ -34,7 +34,8 @@ INVOICE_LINE_FIELDS = [
     "price_subtotal", "price_total", "tax_ids",
     "account_id", "display_type",
 ]
-PARTNER_FIELDS = ["id", "name", "email", "phone", "mobile"]
+# Pas de `mobile` : le champ n'existe plus dans Odoo 19 et le demander fait échouer toute la synchronisation.
+PARTNER_FIELDS = ["id", "name", "email", "phone"]
 
 DEFAULT_DOMAIN = [("move_type", "=", "out_invoice")]
 
